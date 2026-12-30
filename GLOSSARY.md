@@ -36,6 +36,10 @@ _Avoid_: Base currency, default currency
 One place that holds money a person owns, in exactly one currency, such as a bank account, an e-wallet or cash. Two currencies at the same bank are two accounts.
 _Avoid_: Wallet, bank, login, credit card
 
+**Name Claim**:
+The hold an open account has on its name, so that no other open account of the same owner can use it.
+_Avoid_: Name lock, name reservation
+
 **Money In**:
 Money that arrived in an account from outside buckit, such as a salary.
 _Avoid_: Deposit, income, credit
@@ -62,6 +66,10 @@ _Avoid_: Initial deposit, starting income
 **Overdrawn**:
 The state of an account whose balance is below zero because of a correction.
 _Avoid_: Over-earmarked, negative
+
+**Entry**:
+One accepted change as it was recorded, with the user and the agent that made it, the date it happened, the time it was recorded and an optional note.
+_Avoid_: Transaction, log line
 
 **Reversal**:
 A new entry that cancels the effect of an earlier one. Both stay in the history.

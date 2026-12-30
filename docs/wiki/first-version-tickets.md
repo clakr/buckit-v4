@@ -5,3 +5,6 @@
 - Goals, debts, distributions, sharing, the activity log and the web app were left without tickets on purpose, to use what the first ones teach.
 - The first agent connection was moved up to the second ticket, because agents and Cloudflare working together was the riskiest part.
 - On 2026-12-30, two tickets had no blockers: *Open an account and see its balance*, for an agent, and *Set up Cloudflare and Google access*, for the user. No ticket had been started.
+- On 2026-12-30, *Open an account and see its balance* was built. The user decided that names match ignoring case and spacing, that an opening date can't be in the future anywhere in the world, and that every current ISO 4217 money currency is allowed.
+- In that ticket, the agent made these calls: a name claim is bookkeeping, not an entry, so it carries no user, agent or date. Reusing another user's account ID is refused as already in use, which reveals that the ID exists but not whose it is.
+- On 2026-12-30, a separate ticket for setting up shadcn/ui and UI SDK was filed. It waits for the user's preset.

@@ -1,0 +1,367 @@
+import { Story } from "@alchemy.run/domain/Story";
+import { expect, it } from "@effect/vitest";
+import * as DateTime from "effect/DateTime";
+import { Account } from "../src/Account/Account.aggregate.ts";
+import { AccountId } from "../src/Account/Account.id.ts";
+import { AccountDetails, AccountNotFound } from "../src/Account/AccountDetails.query.ts";
+import { AccountList } from "../src/Account/AccountList.query.ts";
+import { AccountNameClaim } from "../src/Account/AccountNameClaim.aggregate.ts";
+import { accountNameClaimId } from "../src/Account/AccountNameClaim.id.ts";
+import { AccountSummary } from "../src/Account/AccountSummary.view.ts";
+import {
+  AccountAlreadyOpen,
+  AccountNameClaimed,
+  AccountNameTaken,
+  AccountOpened,
+  BlankAccountName,
+  DateInFuture,
+  InexactAmount,
+  InvalidAccountId,
+  InvalidDate,
+  NegativeOpeningBalance,
+  NotOwner,
+  OpenAccount,
+  UnknownCurrency,
+} from "../src/Account/OpenAccount.command.ts";
+import { AgentId } from "../src/Agent.id.ts";
+import { Buckit, BuckitHandlers } from "../src/Buckit.model.ts";
+import { Currency } from "../src/Currency.ts";
+import { CurrentAgent } from "../src/CurrentAgent.context.ts";
+import { CurrentUser } from "../src/CurrentUser.context.ts";
+import { UserId } from "../src/User.id.ts";
+
+const story = Story.make(Buckit, { layer: BuckitHandlers });
+
+const ana = UserId.make("user-ana");
+const ben = UserId.make("user-ben");
+const agent = AgentId.make("agent-1");
+const savings = Account.ref(AccountId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7a01"));
+const cash = Account.ref(AccountId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7a02"));
+
+const as = (user: UserId) => Story.provide(CurrentUser, user);
+const throughAgent = Story.provide(CurrentAgent, agent);
+
+const request = {
+  accountId: savings.id,
+  ownerId: ana,
+  name: "BPI Savings",
+  currency: "PHP",
+  openingBalance: 150_050,
+  date: "2025-12-31",
+};
+
+const opened = {
+  ownerId: ana,
+  name: "BPI Savings",
+  currency: Currency.make("PHP"),
+  decimals: 2,
+  openingBalance: 150_050,
+  date: "2025-12-31",
+  userId: ana,
+  agentId: agent,
+};
+
+const listed = {
+  accountId: savings.id,
+  ownerId: ana,
+  name: "BPI Savings",
+  currency: Currency.make("PHP"),
+  decimals: 2,
+  balance: 150_050,
+};
+
+const nameOf = (owner: UserId, name: string) =>
+  AccountNameClaim.ref(accountNameClaimId(owner, name));
+
+const given = (account: typeof savings, event: AccountOpened) =>
+  [
+    Story.given(account, event),
+    Story.given(nameOf(event.ownerId, event.name), new AccountNameClaimed({ accountId: account.id })),
+  ] as const;
+
+it.effect("a user opens an account and sees it listed with its balance", () =>
+  story(
+    as(ana),
+    throughAgent,
+    Story.when(new OpenAccount(request)),
+    Story.then(savings, new AccountOpened(opened)),
+    Story.then(nameOf(ana, "BPI Savings"), new AccountNameClaimed({ accountId: savings.id })),
+    Story.query(AccountList, {}, [listed]),
+  ),
+);
+
+it.effect("the list shows each account in its own currency", () =>
+  story(
+    ...given(savings, new AccountOpened(opened)),
+    ...given(
+      cash,
+      new AccountOpened({ ...opened, name: "Cash", currency: Currency.make("JPY"), decimals: 0, openingBalance: 0 }),
+    ),
+    as(ana),
+    Story.query(AccountList, {}, [
+      listed,
+      { ...listed, accountId: cash.id, name: "Cash", currency: Currency.make("JPY"), decimals: 0, balance: 0 },
+    ]),
+  ),
+);
+
+it.effect("a user reads their own account", () =>
+  story(
+    ...given(savings, new AccountOpened(opened)),
+    as(ana),
+    Story.query(AccountDetails, { accountId: savings.id }, listed),
+  ),
+);
+
+it.effect("reading someone else's account is refused as if it did not exist", () =>
+  story(
+    ...given(savings, new AccountOpened(opened)),
+    as(ben),
+    Story.query(AccountDetails, { accountId: savings.id }),
+    Story.rejected(new AccountNotFound({ accountId: savings.id })),
+    Story.query(AccountDetails, { accountId: cash.id }),
+    Story.rejected(new AccountNotFound({ accountId: cash.id })),
+  ),
+);
+
+it.effect("the list holds only the user's own accounts", () =>
+  story(
+    ...given(savings, new AccountOpened(opened)),
+    ...given(cash, new AccountOpened({ ...opened, ownerId: ben, userId: ben, name: "Cash" })),
+    as(ana),
+    Story.query(AccountList, {}, [listed]),
+    as(UserId.make("user-new")),
+    Story.query(AccountList, {}, []),
+  ),
+);
+
+it.effect("a second open account with the same name is refused, ignoring case and spacing", () =>
+  story(
+    ...given(savings, new AccountOpened(opened)),
+    as(ana),
+    throughAgent,
+    Story.when(new OpenAccount({ ...request, accountId: cash.id })),
+    Story.rejected(new AccountNameTaken({ accountId: savings.id })),
+    Story.when(new OpenAccount({ ...request, accountId: cash.id, name: " bpi \t SAVINGS " })),
+    Story.rejected(new AccountNameTaken({ accountId: savings.id })),
+    Story.then(cash),
+    Story.then(nameOf(ana, "BPI Savings")),
+    Story.query(AccountList, {}, [listed]),
+  ),
+);
+
+it.effect("two users can each have an account with the same name", () =>
+  story(
+    ...given(savings, new AccountOpened(opened)),
+    as(ben),
+    throughAgent,
+    Story.when(new OpenAccount({ ...request, accountId: cash.id, ownerId: ben })),
+    Story.then(cash, new AccountOpened({ ...opened, ownerId: ben, userId: ben })),
+    Story.then(nameOf(ben, "BPI Savings"), new AccountNameClaimed({ accountId: cash.id })),
+  ),
+);
+
+it.effect("an account name is shown as typed", () =>
+  story(
+    as(ana),
+    throughAgent,
+    Story.when(new OpenAccount({ ...request, name: "bpi  Savings " })),
+    Story.then(savings, new AccountOpened({ ...opened, name: "bpi  Savings " })),
+    Story.then(nameOf(ana, "BPI Savings"), new AccountNameClaimed({ accountId: savings.id })),
+    Story.query(AccountDetails, { accountId: savings.id }, { ...listed, name: "bpi  Savings " }),
+  ),
+);
+
+it.effect("a blank account name is refused", () =>
+  story(
+    as(ana),
+    throughAgent,
+    Story.when(new OpenAccount({ ...request, name: "" })),
+    Story.rejected(new BlankAccountName()),
+    Story.when(new OpenAccount({ ...request, name: " \t " })),
+    Story.rejected(new BlankAccountName()),
+    Story.then(savings),
+  ),
+);
+
+it.effect("a user cannot open an account for another owner", () =>
+  story(
+    as(ben),
+    throughAgent,
+    Story.when(new OpenAccount(request)),
+    Story.rejected(new NotOwner()),
+    Story.then(savings),
+    Story.then(nameOf(ana, "BPI Savings")),
+  ),
+);
+
+it.effect("an account ID already in use is refused", () =>
+  story(
+    ...given(savings, new AccountOpened(opened)),
+    as(ana),
+    throughAgent,
+    Story.when(new OpenAccount(request)),
+    Story.rejected(new AccountAlreadyOpen({ accountId: savings.id })),
+    Story.when(new OpenAccount({ ...request, name: "Cash" })),
+    Story.rejected(new AccountAlreadyOpen({ accountId: savings.id })),
+    Story.then(savings),
+    Story.then(nameOf(ana, "Cash")),
+  ),
+);
+
+for (const [code, decimals] of [
+  ["PHP", 2],
+  ["JPY", 0],
+  ["KWD", 3],
+  ["ISK", 0],
+  ["IQD", 3],
+] as const) {
+  it.effect(`an amount in ${code} is in units of ${decimals} decimals`, () => {
+    const currency = Currency.make(code);
+    return story(
+      as(ana),
+      throughAgent,
+      Story.when(new OpenAccount({ ...request, currency, openingBalance: 1_234 })),
+      Story.then(
+        savings,
+        new AccountOpened({ ...opened, currency, decimals, openingBalance: 1_234 }),
+      ),
+      Story.then(nameOf(ana, "BPI Savings"), new AccountNameClaimed({ accountId: savings.id })),
+      Story.query(
+        AccountDetails,
+        { accountId: savings.id },
+        { ...listed, currency, decimals, balance: 1_234 },
+      ),
+    );
+  });
+}
+
+for (const currency of ["XAU", "XDR", "XTS", "XXX", "CLF", "USN", "BTC", "BGN", "php", ""]) {
+  it.effect(`"${currency}" is refused as a currency`, () =>
+    story(
+      as(ana),
+      throughAgent,
+      Story.when(new OpenAccount({ ...request, currency })),
+      Story.rejected(new UnknownCurrency({ currency })),
+      Story.then(savings),
+      Story.then(nameOf(ana, "BPI Savings")),
+    ),
+  );
+}
+
+for (const openingBalance of [0, Number.MAX_SAFE_INTEGER]) {
+  it.effect(`an account can open with ${openingBalance}`, () =>
+    story(
+      as(ana),
+      throughAgent,
+      Story.when(new OpenAccount({ ...request, openingBalance })),
+      Story.then(savings, new AccountOpened({ ...opened, openingBalance })),
+      Story.then(nameOf(ana, "BPI Savings"), new AccountNameClaimed({ accountId: savings.id })),
+      Story.query(AccountList, {}, [{ ...listed, balance: openingBalance }]),
+    ),
+  );
+}
+
+for (const amount of [0.5, 100.01, Number.MAX_SAFE_INTEGER + 1, -Number.MAX_SAFE_INTEGER - 1]) {
+  it.effect(`an opening balance of ${amount} is refused because it is not exact`, () =>
+    story(
+      as(ana),
+      throughAgent,
+      Story.when(new OpenAccount({ ...request, openingBalance: amount })),
+      Story.rejected(new InexactAmount({ amount })),
+      Story.then(savings),
+      Story.then(nameOf(ana, "BPI Savings")),
+    ),
+  );
+}
+
+it.effect("a negative opening balance is refused", () =>
+  story(
+    as(ana),
+    throughAgent,
+    Story.when(new OpenAccount({ ...request, openingBalance: -1 })),
+    Story.rejected(new NegativeOpeningBalance({ openingBalance: -1 })),
+    Story.then(savings),
+    Story.then(nameOf(ana, "BPI Savings")),
+  ),
+);
+
+for (const date of ["1998-06-12", "2024-02-29", "2026-01-01"]) {
+  it.effect(`an account can open on ${date}`, () =>
+    story(
+      Story.clock("2026-01-01T09:59:59.999Z"),
+      as(ana),
+      throughAgent,
+      Story.when(new OpenAccount({ ...request, date })),
+      Story.then(savings, new AccountOpened({ ...opened, date })),
+      Story.then(nameOf(ana, "BPI Savings"), new AccountNameClaimed({ accountId: savings.id })),
+    ),
+  );
+}
+
+it.effect("a date is refused only while it is in the future everywhere in the world", () =>
+  story(
+    Story.clock("2026-01-01T09:59:59.999Z"),
+    as(ana),
+    throughAgent,
+    Story.when(new OpenAccount({ ...request, date: "2026-01-02" })),
+    Story.rejected(new DateInFuture({ date: "2026-01-02", latest: "2026-01-01" })),
+    Story.then(savings),
+    Story.then(nameOf(ana, "BPI Savings")),
+    Story.clock("2026-01-01T10:00:00Z"),
+    Story.when(new OpenAccount({ ...request, date: "2026-01-02" })),
+    Story.then(savings, new AccountOpened({ ...opened, date: "2026-01-02" })),
+    Story.then(nameOf(ana, "BPI Savings"), new AccountNameClaimed({ accountId: savings.id })),
+  ),
+);
+
+for (const date of ["2025-02-29", "2025-04-31", "2025-13-01", "2025-1-1", "31/12/2025", ""]) {
+  it.effect(`"${date}" is refused because it is not a calendar date`, () =>
+    story(
+      as(ana),
+      throughAgent,
+      Story.when(new OpenAccount({ ...request, date })),
+      Story.rejected(new InvalidDate({ date })),
+      Story.then(savings),
+      Story.then(nameOf(ana, "BPI Savings")),
+    ),
+  );
+}
+
+it.effect("an entry records its user, agent, date, time of recording and note", () =>
+  story(
+    Story.clock("2026-01-05T08:30:00Z"),
+    as(ana),
+    throughAgent,
+    Story.when(new OpenAccount({ ...request, note: "Payroll account" })),
+    Story.then(savings, new AccountOpened({ ...opened, note: "Payroll account" })),
+    Story.then(nameOf(ana, "BPI Savings"), new AccountNameClaimed({ accountId: savings.id })),
+    Story.emitted(AccountSummary, savings, (entries) => {
+      expect(
+        entries.map(({ event, envelope }) => ({
+          event: event._tag,
+          recorded: DateTime.formatIso(DateTime.makeUnsafe(envelope.at)),
+        })),
+      ).toEqual([{ event: "AccountOpened", recorded: "2026-01-05T08:30:00.000Z" }]);
+    }),
+  ),
+);
+
+for (const id of [
+  "",
+  "savings",
+  "00000000-0000-0000-0000-000000000000",
+  "0B0E7A52-5D0C-4C53-9A53-0D6F6F0F7A01",
+]) {
+  it.effect(`"${id}" is refused as an account ID because it is not a lowercase UUID`, () => {
+    const accountId = AccountId.make(id);
+    return story(
+      as(ana),
+      throughAgent,
+      Story.when(new OpenAccount({ ...request, accountId })),
+      Story.rejected(new InvalidAccountId({ accountId })),
+      Story.then(Account.ref(accountId)),
+      Story.then(nameOf(ana, "BPI Savings")),
+    );
+  });
+}

@@ -15,7 +15,7 @@
     "@alchemy.run/cloudflare": "catalog:",
     "@alchemy.run/domain": "catalog:",
     "@buckit/server": "workspace:*",
-    "@effect/platform-node": "~4.2.3",
+    "@effect/platform-node": "catalog:",
     "@tanstack/intent": "^0.5.7",
     "@types/node": "^26.6.12",
     "alchemy": "catalog:",

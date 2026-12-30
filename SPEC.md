@@ -31,7 +31,6 @@
 
 ### Accounts
 
-- An account opens with an opening balance and a date.
 - Every movement is recorded. The balance is always derived from what was recorded.
 - Money out can name one bucket or goal, which reduces its earmark in that account. Otherwise it comes from unallocated funds.
 - Money out that exceeds unallocated funds is recorded. The account becomes over-earmarked, the agent is told, and new earmarks are refused until it is resolved.
@@ -103,14 +102,16 @@
 ## Technical choices
 
 - Domain model: Alchemy Domain (`@alchemy.run/domain`), hosted on Cloudflare.
-- Automated tests are domain stories only. Rules therefore live in the domain model. Sign-in, the MCP layer and hosting stay thin and are checked by hand.
+- Automated tests are domain stories, plus proofs of the rules a decision must always keep. Rules therefore live in the domain model. Sign-in, the MCP layer and hosting stay thin and are checked by hand.
+- Record IDs are UUIDs made by the sender, so that a retry can send the same one.
+- Currencies come from ISO 4217 List One, published by SIX, without funds and codes that have no minor unit. An account records its currency's number of decimals when it opens, so a later change to the list never changes past amounts.
 - MCP is the first interface built.
 - Web: React, client-rendered, with TanStack Router and Query. Every page except sign-in requires a session. Other TanStack libraries are added when a screen needs them.
 - Sign-in: Better Auth with Google, for the web app and as the OAuth server for MCP. Users can revoke an agent. Sign-up is invite-only at first.
 - Exchange rates: Frankfurter API v2, cached.
 - TanStack Intent is set up in one of the first commits, to load the skills that packages ship.
 - Agents supported on day one: Claude Code and OpenCode, using Client ID Metadata Documents. Dynamic Client Registration is off.
-- Repository: a pnpm workspace with `domain`, `server` and `web` packages, in a private GitHub repo.
+- Repository: a pnpm workspace with `domain`, `server` and `web` packages, in a public GitHub repo.
 - Deployments: separate dev and production, on `workers.dev` until a domain is chosen.
 - Interface: Tailwind and shadcn/ui on UI SDK, set up from a preset the user generates. Pages are built unstyled first: working content and semantic HTML, with no visual design. The user adds the design step by step from there.
 
