@@ -112,7 +112,7 @@
 - TanStack Intent is set up in one of the first commits, to load the skills that packages ship.
 - Agents supported on day one: Claude Code and OpenCode, using Client ID Metadata Documents. Dynamic Client Registration is off.
 - Repository: a pnpm workspace with `domain`, `server` and `web` packages, in a public GitHub repo.
-- Deployments: separate dev and production, on `workers.dev` until a domain is chosen.
+- Deployments: separate dev and production, on the user's own domain. Nothing is deployed until the user has that domain.
 - Interface: Tailwind and shadcn/ui on UI SDK, set up from a preset the user generates. Until that is set up, pages are plain HTML. After that they use shadcn/ui components. Either way pages are built unstyled first: working content, with no visual design added. The user adds the design step by step from there.
 
 ## Web pages
