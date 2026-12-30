@@ -6,3 +6,5 @@
 - On 2026-12-30, the user chose no ADRs, so that a future rewrite gives the same app. See [Design session](design-session.md).
 - The user's global rules, as of 2026-12-30: ask instead of assuming, check facts before asking, say when something is a judgement call, and load the `caveman-commit` skill before writing a commit message.
 - On 2026-12-30, the user chose to keep this wiki in the public repo.
+- On 2026-12-30, the user called this a crucial preference: everything in the read-only web app starts **unstyled**. Tailwind, shadcn/ui and UI SDK are still the chosen tools, but the user works up to their own design from unstyled pages. Don't add visual design they haven't asked for, and pass this on to every subagent that touches the web app.
+- On 2026-12-30, the user said they will generate the shadcn preset themselves on shadcn's website. Setting up shadcn/ui and UI SDK is its own ticket and waits for that preset.
