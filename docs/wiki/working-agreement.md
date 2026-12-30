@@ -8,3 +8,4 @@
 - On 2026-12-30, the user chose to keep this wiki in the public repo.
 - On 2026-12-30, the user called this a crucial preference: everything in the read-only web app starts **unstyled**. Tailwind, shadcn/ui and UI SDK are still the chosen tools, but the user works up to their own design from unstyled pages. Don't add visual design they haven't asked for, and pass this on to every subagent that touches the web app.
 - On 2026-12-30, the user said they will generate the shadcn preset themselves on shadcn's website. Setting up shadcn/ui and UI SDK is its own ticket and waits for that preset.
+- On 2026-12-30, the user confirmed how this works: plain HTML until shadcn/ui is installed, then shadcn/ui components, still with no styling added. They also had everything bootstrapped in the web app removed. Tailwind went with it and comes back in the shadcn/ui ticket.

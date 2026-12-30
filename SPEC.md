@@ -113,7 +113,7 @@
 - Agents supported on day one: Claude Code and OpenCode, using Client ID Metadata Documents. Dynamic Client Registration is off.
 - Repository: a pnpm workspace with `domain`, `server` and `web` packages, in a public GitHub repo.
 - Deployments: separate dev and production, on `workers.dev` until a domain is chosen.
-- Interface: Tailwind and shadcn/ui on UI SDK, set up from a preset the user generates. Pages are built unstyled first: working content and semantic HTML, with no visual design. The user adds the design step by step from there.
+- Interface: Tailwind and shadcn/ui on UI SDK, set up from a preset the user generates. Until that is set up, pages are plain HTML. After that they use shadcn/ui components. Either way pages are built unstyled first: working content, with no visual design added. The user adds the design step by step from there.
 
 ## Web pages
 
