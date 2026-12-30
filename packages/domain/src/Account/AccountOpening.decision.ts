@@ -5,7 +5,7 @@ import { isAfter, isCalendarDate, latestDateAt } from "../CalendarDate.ts";
 import { decimalsOf, isCurrency } from "../Currency.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
-import { isBlank } from "../Name.ts";
+import { isBlank, isTooLong, longestName } from "../Name.ts";
 import { isUuid } from "../Uuid.ts";
 import { Account } from "./Account.aggregate.ts";
 import { AccountNameClaim } from "./AccountNameClaim.aggregate.ts";
@@ -14,6 +14,7 @@ import {
   AccountAlreadyOpen,
   AccountNameClaimed,
   AccountNameTaken,
+  AccountNameTooLong,
   AccountOpened,
   BlankAccountName,
   DateInFuture,
@@ -41,6 +42,7 @@ export class AccountOpening extends Domain.Decision(OpenAccount, {
       return yield* new AccountAlreadyOpen({ accountId: account.id });
     }
     if (isBlank(cmd.name)) return yield* new BlankAccountName();
+    if (isTooLong(cmd.name)) return yield* new AccountNameTooLong({ longest: longestName });
     if (claim.state._tag === "Claimed") {
       return yield* new AccountNameTaken({ accountId: claim.state.accountId });
     }

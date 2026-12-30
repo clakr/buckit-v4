@@ -44,6 +44,12 @@ export class BlankAccountName extends Domain.Rejection(
   { description: "An account needs a name." },
 ) {}
 
+export class AccountNameTooLong extends Domain.Rejection(
+  "AccountNameTooLong",
+  { longest: Schema.Int },
+  { description: "An account name can't have more characters than the longest allowed." },
+) {}
+
 export class AccountNameTaken extends Domain.Rejection(
   "AccountNameTaken",
   { accountId: AccountId },
@@ -111,6 +117,7 @@ export class OpenAccount extends Domain.Command(
       InvalidAccountId,
       AccountAlreadyOpen,
       BlankAccountName,
+      AccountNameTooLong,
       AccountNameTaken,
       UnknownCurrency,
       InexactAmount,

@@ -12,6 +12,7 @@ import {
   AccountAlreadyOpen,
   AccountNameClaimed,
   AccountNameTaken,
+  AccountNameTooLong,
   AccountOpened,
   BlankAccountName,
   DateInFuture,
@@ -183,6 +184,64 @@ it.effect("a blank account name is refused", () =>
     Story.then(savings),
   ),
 );
+
+it.effect("an account name that only looks blank is refused", () =>
+  story(
+    as(ana),
+    throughAgent,
+    Story.when(new OpenAccount({ ...request, name: "\u200b" })),
+    Story.rejected(new BlankAccountName()),
+    Story.then(savings),
+  ),
+);
+
+it.effect("names that look the same are the same, however their accents are stored", () =>
+  story(
+    ...given(savings, new AccountOpened({ ...opened, name: "Caf\u00e9" })),
+    as(ana),
+    throughAgent,
+    Story.when(new OpenAccount({ ...request, accountId: cash.id, name: "Cafe\u0301" })),
+    Story.rejected(new AccountNameTaken({ accountId: savings.id })),
+    Story.when(new OpenAccount({ ...request, accountId: cash.id, name: "Cafe" })),
+    Story.then(cash, new AccountOpened({ ...opened, name: "Cafe" })),
+    Story.then(nameOf(ana, "Cafe"), new AccountNameClaimed({ accountId: cash.id })),
+  ),
+);
+
+for (const [kind, character] of [
+  ["letters", "a"],
+  ["emoji", "\u{1f416}"],
+  ["accented letters stored in two parts", "e\u0301"],
+] as const) {
+  it.effect(`an account name can have 100 ${kind} but not 101`, () => {
+    const name = character.repeat(100);
+    return story(
+      as(ana),
+      throughAgent,
+      Story.when(new OpenAccount({ ...request, name: character.repeat(101) })),
+      Story.rejected(new AccountNameTooLong({ longest: 100 })),
+      Story.then(savings),
+      Story.when(new OpenAccount({ ...request, name })),
+      Story.then(savings, new AccountOpened({ ...opened, name })),
+      Story.then(nameOf(ana, name), new AccountNameClaimed({ accountId: savings.id })),
+    );
+  });
+}
+
+it.effect("accounts are listed alphabetically by name, ignoring case", () => {
+  const third = Account.ref(AccountId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7a03"));
+  return story(
+    ...given(savings, new AccountOpened({ ...opened, name: "Wise" })),
+    ...given(cash, new AccountOpened({ ...opened, name: "cash" })),
+    ...given(third, new AccountOpened({ ...opened, name: "\u00c9cole" })),
+    as(ana),
+    Story.query(AccountList, {}, [
+      { ...listed, accountId: cash.id, name: "cash" },
+      { ...listed, accountId: third.id, name: "\u00c9cole" },
+      { ...listed, name: "Wise" },
+    ]),
+  );
+});
 
 it.effect("a user cannot open an account for another owner", () =>
   story(
