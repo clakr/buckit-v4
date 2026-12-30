@@ -121,8 +121,8 @@ Overview, accounts, buckets, goals, debts, distributions, activity and settings.
 ## Build order
 
 1. Project setup and TanStack Intent.
-2. Accounts, buckets and earmarks, with their stories.
-3. Sign-in and MCP, deployed and usable with real money. History carries forward from here.
+2. Accounts, buckets and earmarks, with their stories. An agent connects locally from the start, so each change adds its rules and its tools together.
+3. Sign-in and deployment, then real money. History carries forward from here.
 4. Goals, debts, distributions, sharing and the activity log.
 5. The web app.
 
