@@ -129,7 +129,6 @@ Overview, accounts, buckets, goals, debts, distributions, activity and settings.
 
 - Which MCP protocol versions Claude Code and OpenCode send, and that one Worker can serve them all.
 - That Better Auth can fetch client metadata documents safely on Workers. Its bundled fetcher is for Node.js.
-- That TanStack Intent finds the skill shipped in `@alchemy.run/domain`.
 - That a deployed Alchemy Domain beta can be upgraded without losing recorded history, before real money is recorded.
 
 ## Later

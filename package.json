@@ -16,9 +16,16 @@
     "@alchemy.run/domain": "catalog:",
     "@buckit/server": "workspace:*",
     "@effect/platform-node": "~4.2.3",
+    "@tanstack/intent": "^0.5.7",
     "@types/node": "^26.6.12",
     "alchemy": "catalog:",
     "effect": "catalog:",
     "typescript": "catalog:"
+  },
+  "intent": {
+    "skills": [
+      "@alchemy.run/domain",
+      "@tanstack/*"
+    ]
   }
 }
