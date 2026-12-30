@@ -1,0 +1,147 @@
+# Buckit specification
+
+`GLOSSARY.md` defines the language. Executable stories define the behaviour. This file holds only what those two can't: scope, product rules not yet covered by a story, and technical choices. There are no ADRs. A rewrite is the same app when it uses the same glossary and passes the same stories.
+
+## Product
+
+- Agent-first. Agents do the writing, through MCP.
+- The web app is read-only for money at first. Signing in, accepting a share and revoking an agent are allowed there.
+- Many users. Accounts, buckets and goals can be shared. Debts, distributions and distribution plans can't.
+
+## Rules
+
+### Identity and names
+
+- Each concept has one name and one definition across the app.
+- Every record has a globally unique ID.
+- Names are unique per owner within each type. When a shared thing has the same name as another the user can see, it is shown with its owner.
+- A request that matches several things is rejected with the matches listed. It is never guessed.
+
+### Sharing
+
+- Things are shared one at a time. There is no household.
+- Members can record and earmark. Only the owner can invite, remove members, rename or close.
+- Everyone on an account sees every earmark's amount and who made it. A bucket or goal they are not a member of appears only as private.
+- Members of a bucket or goal see how much each person set aside, but not the name or balance of an account they are not a member of.
+- Sharing is by the other user's email. The invitation appears in buckit. No email is sent.
+- A new member sees the full history of what they joined.
+- When a member leaves an account, their earmarks in it are released. When a member leaves a bucket or goal, what they set aside from accounts that aren't shared with it is released. Past entries stay.
+- An owner must hand over ownership or close the thing before leaving.
+- An earmark can be reduced by the person who made it or by the account's owner.
+
+### Accounts
+
+- An account opens with an opening balance and a date.
+- Every movement is recorded. The balance is always derived from what was recorded.
+- Money out can name one bucket or goal, which reduces its earmark in that account. Otherwise it comes from unallocated funds.
+- Money out that exceeds unallocated funds is recorded. The account becomes over-earmarked, the agent is told, and new earmarks are refused until it is resolved.
+- Money out that exceeds the balance is refused.
+- Transfers out and debt payments follow the same balance and over-earmarking rules as money out.
+- Money out that names a bucket or goal holding less than the amount uses what is there and takes the rest from unallocated funds. The agent is told.
+- Corrections (reversals and reconciliations) are never refused. They can leave an account overdrawn or over-earmarked.
+- An earmark can move between buckets and goals within one account in one step.
+- A transfer leaves earmarks behind unless it names a bucket or goal. Then the earmark moves with the money.
+- An account closes only at zero balance with no earmarks.
+- Closing a bucket releases its earmarks.
+- Closed things are hidden from lists, keep their history, and free their names for reuse.
+- A movement between currencies records both real amounts. The rate is derived from them. A fee is a separate money out.
+
+### Goals
+
+- The target is in one currency.
+- Progress across currencies is an estimate from the latest exchange rate, always shown beside the real amounts.
+- A goal is never achieved automatically.
+- An achieved goal takes no new earmarks but can still be spent from. Abandoning a goal releases everything.
+- A goal past its deadline stays open and is overdue.
+- The owner can change the target or deadline at any time. The activity log keeps the old values.
+
+### Debts
+
+- A debt can start with or without an account movement.
+- Lending and repaying from an account are real movements.
+- A debt can be written off without a payment.
+- Repaying more than a debt's outstanding amount is refused.
+- The other person is a contact, not a buckit user.
+
+### Distributions
+
+- Bucket and goal lines create earmarks. Debt lines record real payments.
+- All lines succeed or none do. The remainder stays unallocated.
+- Lines that exceed the amount are refused.
+- Reversing a distribution reverses all its lines.
+- A plan has one currency and applies only to money in that currency.
+- Percentages are of the full amount, not of what is left.
+
+### Agent writes
+
+- Writes take effect immediately. Buckit has no approval step.
+- Nothing is deleted. A mistake is reversed by a new entry that points to it.
+- Every entry records the user and the agent that made it, the date it happened and the time it was recorded. A note is optional.
+- Every write carries a request ID. Repeating a request ID records nothing new.
+
+### MCP tools
+
+- One tool per action, plus an overview tool to call first.
+- Tools accept a name or an ID.
+
+### Activity log
+
+- It holds every accepted change: money movements, earmarks, debts, distributions, reversals, sharing, renames and closures. Refused attempts are left out.
+- Each entry shows what changed, the user, the agent, when it happened and when it was recorded.
+- Users see their own activity and everyone's activity on things shared with them. Private names stay hidden.
+- It is readable through MCP and the web app.
+
+### Totals and dates
+
+- Each user has a home currency and a time zone.
+- The overview shows real amounts per currency and one estimated total in the home currency.
+
+### Exchange rates
+
+- Rates are fetched daily and used only for estimates. They never change a recorded amount.
+
+## Technical choices
+
+- Domain model: Alchemy Domain (`@alchemy.run/domain`), hosted on Cloudflare.
+- MCP is the first interface built.
+- Web: React, client-rendered, with TanStack Router and Query. Every page except sign-in requires a session. Other TanStack libraries are added when a screen needs them.
+- Sign-in: Better Auth with Google, for the web app and as the OAuth server for MCP. Users can revoke an agent. Sign-up is invite-only at first.
+- Exchange rates: Frankfurter API v2, cached.
+- TanStack Intent is set up in one of the first commits, to load the skills that packages ship.
+- Agents supported on day one: Claude Code and OpenCode, using Client ID Metadata Documents. Dynamic Client Registration is off.
+- Repository: a pnpm workspace with `domain`, `server` and `web` packages, in a private GitHub repo.
+- Deployments: separate dev and production, on `workers.dev` until a domain is chosen.
+- Interface: Tailwind and shadcn/ui.
+
+## Web pages
+
+Overview, accounts, buckets, goals, debts, distributions, activity and settings.
+
+## Build order
+
+1. Project setup and TanStack Intent.
+2. Accounts, buckets and earmarks, with their stories.
+3. Sign-in and MCP, deployed and usable with real money. History carries forward from here.
+4. Goals, debts, distributions, sharing and the activity log.
+5. The web app.
+
+## Verify early
+
+- Which MCP protocol versions Claude Code and OpenCode send, and that one Worker can serve them all.
+- That Better Auth can fetch client metadata documents safely on Workers. Its bundled fetcher is for Node.js.
+- That TanStack Intent finds the skill shipped in `@alchemy.run/domain`.
+- That a deployed Alchemy Domain beta can be upgraded without losing recorded history, before real money is recorded.
+
+## Later
+
+Deliberately left out of the first version, to revisit:
+
+- Web app writes
+- Spending categories
+- Budgets
+- Recurring entries
+- Bank syncing
+- Statement import
+- Notifications
+- Interest on debts
+- Shared debts

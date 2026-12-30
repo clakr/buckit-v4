@@ -1,0 +1,134 @@
+# Buckit
+
+Buckit tracks the money people own, what that money is set aside for, and what they owe or are owed. Each term below has exactly one meaning across the whole app.
+
+## Language
+
+### People
+
+**User**:
+A person who signs in to buckit.
+_Avoid_: Account, customer
+
+**Owner**:
+The one user an account, bucket or goal belongs to.
+_Avoid_: Admin, creator
+
+**Member**:
+A user the owner has shared an account, bucket or goal with.
+_Avoid_: Collaborator, guest, participant
+
+**Agent**:
+Software that acts in buckit on behalf of a user.
+_Avoid_: Bot, assistant, client
+
+**Contact**:
+Someone a user owes or is owed by, known only by name. A contact is not a user.
+_Avoid_: Counterparty, person, friend
+
+**Home Currency**:
+The currency a user sees estimated totals in.
+_Avoid_: Base currency, default currency
+
+### Money you own
+
+**Account**:
+One place that holds money a person owns, in exactly one currency, such as a bank account, an e-wallet or cash. Two currencies at the same bank are two accounts.
+_Avoid_: Wallet, bank, login, credit card
+
+**Money In**:
+Money that arrived in an account from outside buckit, such as a salary.
+_Avoid_: Deposit, income, credit
+
+**Money Out**:
+Money that left an account to somewhere outside buckit, such as a purchase.
+_Avoid_: Withdrawal, expense, debit
+
+**Transfer**:
+Money moved from one account to another account in buckit.
+_Avoid_: Money in, money out
+
+**Balance**:
+The amount an account holds, as the result of everything recorded on it.
+
+**Reconciliation**:
+A correction that brings an account's balance in line with what the account really holds.
+_Avoid_: Adjustment, sync
+
+**Opening Balance**:
+What an account already held when it was added to buckit. It is not money in.
+_Avoid_: Initial deposit, starting income
+
+**Overdrawn**:
+The state of an account whose balance is below zero because of a correction.
+_Avoid_: Over-earmarked, negative
+
+**Reversal**:
+A new entry that cancels the effect of an earlier one. Both stay in the history.
+_Avoid_: Delete, undo, edit
+
+**Activity Log**:
+The history of every accepted change a user is allowed to see.
+_Avoid_: Audit log, statement, feed
+
+### Setting money aside
+
+**Earmark**:
+An amount in one account that is set aside for a bucket or a goal. The money stays in the account.
+_Avoid_: Allocation, reservation, envelope
+
+**Release**:
+Returning earmarked money to unallocated funds.
+_Avoid_: Withdraw, free up, unassign
+
+**Unallocated Funds**:
+The part of an account's balance that is not earmarked.
+_Avoid_: Available balance, free money, leftover
+
+**Over-earmarked**:
+The state of an account whose earmarks add up to more than its balance.
+_Avoid_: Overdrawn, overspent
+
+**Bucket**:
+An open-ended purpose that money is earmarked for, across any number of accounts and currencies.
+_Avoid_: Category, envelope, fund
+
+**Goal**:
+A purpose with a target amount and a deadline that money is earmarked for, across any number of accounts and currencies.
+_Avoid_: Bucket with a deadline, savings target
+
+**Target**:
+The amount a goal aims for, in one currency.
+_Avoid_: Limit, goal amount
+
+**Achieved**:
+The state of a goal that a user has declared met. It takes no new earmarks but keeps its money to spend.
+_Avoid_: Completed, done, reached
+
+**Abandoned**:
+The state of a goal that was given up. Its earmarks are released.
+_Avoid_: Cancelled, deleted, failed
+
+**Overdue**:
+The state of an open goal whose deadline has passed.
+_Avoid_: Expired, late, failed
+
+### Money owed
+
+**Debt**:
+One loan between a user and a contact, in one currency, that is either owed by the user or owed to the user.
+_Avoid_: Loan, IOU, credit
+
+**Write-off**:
+Ending what remains of a debt without a payment.
+_Avoid_: Forgiveness, cancellation
+
+### Splitting money
+
+**Distribution**:
+One act of splitting a specific amount of money across buckets, goals and debts.
+_Avoid_: Allocation, split, budget
+
+**Distribution Plan**:
+A saved set of rules for making distributions. Changing it never changes past distributions.
+_Avoid_: Template, budget, distribution
