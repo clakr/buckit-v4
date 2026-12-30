@@ -103,6 +103,7 @@
 ## Technical choices
 
 - Domain model: Alchemy Domain (`@alchemy.run/domain`), hosted on Cloudflare.
+- Automated tests are domain stories only. Rules therefore live in the domain model. Sign-in, the MCP layer and hosting stay thin and are checked by hand.
 - MCP is the first interface built.
 - Web: React, client-rendered, with TanStack Router and Query. Every page except sign-in requires a session. Other TanStack libraries are added when a screen needs them.
 - Sign-in: Better Auth with Google, for the web app and as the OAuth server for MCP. Users can revoke an agent. Sign-up is invite-only at first.

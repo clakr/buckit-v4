@@ -17,3 +17,17 @@ Before editing files for a substantial task:
 - Stories in `packages/domain/test` define behaviour. Write or change the story first.
 - Don't write ADRs. A new term goes in `GLOSSARY.md`, a rule in a story, anything else in `SPEC.md`.
 - Check a change with `pnpm check` and `pnpm test`.
+
+## Agent skills
+
+### Issue tracker
+
+Specs and tickets live in the Buckit project in noteit, not in GitHub Issues. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default roles, mapped onto noteit because it has no labels. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md`, plus `SPEC.md`. No ADRs. See `docs/agents/domain.md`.
