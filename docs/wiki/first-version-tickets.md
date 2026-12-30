@@ -1,0 +1,7 @@
+# First version tickets
+
+- On 2026-12-30, the spec *Buckit, first version* was published in noteit with 79 user stories.
+- On 2026-12-30, the user approved 15 tickets under it, covering accounts, buckets, earmarks, sign-in and the move to real money.
+- Goals, debts, distributions, sharing, the activity log and the web app were left without tickets on purpose, to use what the first ones teach.
+- The first agent connection was moved up to the second ticket, because agents and Cloudflare working together was the riskiest part.
+- On 2026-12-30, two tickets had no blockers: *Open an account and see its balance*, for an agent, and *Set up Cloudflare and Google access*, for the user. No ticket had been started.
