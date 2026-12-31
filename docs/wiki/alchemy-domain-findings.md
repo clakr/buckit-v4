@@ -84,3 +84,14 @@ Found on 2026-12-31 while building *Transfer between accounts*, on the same vers
 - A decision's receipt is kept on one instance: the first, by name, of those it reads. For a transfer that can be either account.
 - All decisions share one list of receipts on an instance, whatever their command. An ID used for a transfer and then for an earmark on the same account got the transfer's reply, which didn't fit the earmark's schema, so the agent saw an internal server error. Nothing was recorded. Every decision now replies in one shape that names its command, and the server refuses the ID. Stories can't show this: in memory, each decision keeps its own receipts.
 - The prover found that two linked entries on one account would have been accepted as a transfer's two sides. No recorded history could hold such a pair, but the decision now refuses it.
+
+## From moving earmarks
+
+Found on 2026-12-31 while building *Move earmarks*, on the same version.
+
+- Once a transfer could carry an earmark, the proof of its reversal ran out of the solver's 2 GB of memory. It tried every entry and every bucket on both accounts together. A longer time limit doesn't help.
+- The prover can place what an `opaque` function returned in an event as it is, and can branch on whether it is true. It can't read a field of it, or add to it, because nothing says a number from it is whole. A rule it can't follow is reported as `NotTranslated`, and the proof finishes quickly, so look at the verdicts and not only at the time.
+- So the proof of a transfer's reversal takes what happens to buckets as given, one part at a time through `partOf`, and proves the balances and that both sides are reversed. The stories cover the buckets. The account's own proof still looks inside for every other reversal.
+- The proof of a transfer hides what one bucket holds in the same way. It is only compared or recorded there, so every rule is still proved, for any number of buckets, including what all buckets hold together.
+- `Math.max` is one value to the prover, while a condition is two cases to try.
+- The prover found that a shortcut for reversing earmark moves ignored a change to the balance. It also found that two additions to buckets at once could be rounded before the limit was checked. No recorded entry could do either, but the code now handles both.

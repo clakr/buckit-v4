@@ -18,7 +18,7 @@ import { NotItsOtherSide, ReverseTransfer } from "../src/Account/ReverseTransfer
 import { TransferReceived, TransferSent } from "../src/Account/TransferMoney.command.ts";
 import { Buckit } from "../src/Buckit.model.ts";
 import { NoteTooLong } from "../src/NoteTooLong.rejection.ts";
-import { agent, ana, as, ben, cash, given, handlers, opened, openedDollars, savings, throughAgent } from "./fixtures.ts";
+import { agent, ana, as, ben, cash, forTithes, given, givenTithesInSavings, handlers, opened, openedDollars, savings, throughAgent, tithes } from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
 
@@ -266,6 +266,8 @@ it.effect("a transfer's reversal answers with what it recorded, and sending it a
   const recorded = {
     command: "ReverseTransfer",
     input: { entryId: inSavings(2), otherEntryId: inCash(2), note: "Never happened" },
+    notTakenBack: 0,
+    otherNotTakenBack: 0,
   };
   return story(
     ...givenTransfer,
@@ -280,3 +282,161 @@ it.effect("a transfer's reversal answers with what it recorded, and sending it a
     Story.then(cash),
   );
 });
+
+const earmark = (change: number, heldAfter: number) => ({
+  bucketId: tithes.id,
+  change,
+  heldAfter,
+  earmarkedAfter: heldAfter,
+});
+
+/** The same transfer, which moved tithes: 1,160.00 of the 1,400.00 in savings became USD 20.00. */
+const givenTithesTransfer = [
+  Story.clock("2026-01-20T08:00:00Z"),
+  ...given(savings, new AccountOpened(opened)),
+  ...given(cash, new AccountOpened(openedDollars)),
+  ...givenTithesInSavings,
+  Story.given(
+    savings,
+    new TransferSent({
+      ...entry,
+      amount: 116_000,
+      balanceAfter: 34_050,
+      otherSide: { entryId: inCash(2), accountId: cash.id, amount: 2_000 },
+      earmark: earmark(-116_000, 24_000),
+    }),
+  ),
+  Story.given(
+    cash,
+    new TransferReceived({
+      ...entry,
+      amount: 2_000,
+      balanceAfter: 12_000,
+      otherSide: { entryId: inSavings(3), accountId: savings.id, amount: 116_000 },
+      earmark: earmark(2_000, 2_000),
+    }),
+  ),
+] as const;
+const reverseTithes = new ReverseTransfer({ entryId: inSavings(3), otherEntryId: inCash(2) });
+const tithesGivenBack = new EntryReversed({
+  ...givenBack,
+  reverses: inSavings(3),
+  earmark: { ...earmark(116_000, 140_000), notTakenBack: 0 },
+});
+const tithesTakenBack = new EntryReversed({
+  ...takenBack,
+  otherSide: { ...takenBack.otherSide!, entryId: inSavings(4) },
+  earmark: { ...earmark(-2_000, 0), notTakenBack: 0 },
+});
+
+it.effect("reversing a transfer that moved an earmark moves the earmark back", () =>
+  story(
+    ...givenTithesTransfer,
+    ...anaAsks,
+    Story.when(reverseTithes),
+    Story.replied({
+      command: "ReverseTransfer",
+      input: { entryId: inSavings(3), otherEntryId: inCash(2) },
+      notTakenBack: 0,
+      otherNotTakenBack: 0,
+    }),
+    Story.then(savings, tithesGivenBack),
+    Story.then(cash, tithesTakenBack),
+    Story.query(
+      AccountDetails,
+      { account: savings.id },
+      { balance: 150_050, unallocated: 10_050, earmarks: [forTithes(140_000)] },
+    ),
+    Story.query(
+      AccountDetails,
+      { account: cash.id },
+      { balance: 10_000, unallocated: 10_000, earmarks: [] },
+    ),
+    Story.query(EntryList, { account: cash.id }, ({ entries: [latest] }) => {
+      expect(latest).toMatchObject({
+        kind: "reversal",
+        earmark: { bucketId: tithes.id, change: -2_000 },
+      });
+    }),
+  ),
+);
+
+for (const [side, input, missing] of [
+  [
+    "sent",
+    { entryId: inSavings(3), otherEntryId: inCash(2) },
+    { notTakenBack: 0, otherNotTakenBack: 1_500 },
+  ],
+  [
+    "received",
+    { entryId: inCash(2), otherEntryId: inSavings(3) },
+    { notTakenBack: 1_500, otherNotTakenBack: 0 },
+  ],
+] as const) {
+  it.effect(`reversing a transfer from the account that ${side} it takes back only what the bucket still holds, and gives back all it took`, () =>
+    story(
+      ...givenTithesTransfer,
+      Story.given(
+        cash,
+        new MoneyOutRecorded({
+          ...entry,
+          amount: 1_500,
+          balanceAfter: 10_500,
+          earmark: earmark(-1_500, 500),
+        }),
+      ),
+      ...anaAsks,
+      Story.when(new ReverseTransfer(input)),
+      Story.replied({ command: "ReverseTransfer", input, ...missing }),
+      Story.then(
+        savings,
+        new EntryReversed({
+          ...tithesGivenBack,
+          otherSide: { ...tithesGivenBack.otherSide!, entryId: inCash(4) },
+        }),
+      ),
+      Story.then(
+        cash,
+        new EntryReversed({
+          ...tithesTakenBack,
+          balanceAfter: 8_500,
+          earmark: { ...earmark(-500, 0), notTakenBack: 1_500 },
+        }),
+      ),
+      Story.query(AccountDetails, { account: savings.id }, { earmarks: [forTithes(140_000)] }),
+      Story.query(AccountDetails, { account: cash.id }, { balance: 8_500, earmarks: [] }),
+    ),
+  );
+}
+
+it.effect("reversing the reversal of a transfer that moved an earmark moves the earmark again", () =>
+  story(
+    ...givenTithesTransfer,
+    Story.given(savings, tithesGivenBack),
+    Story.given(cash, tithesTakenBack),
+    ...anaAsks,
+    Story.when(new ReverseTransfer({ entryId: inCash(3), otherEntryId: inSavings(4) })),
+    Story.then(
+      savings,
+      new EntryReversed({
+        ...entry,
+        reverses: inSavings(4),
+        change: -116_000,
+        balanceAfter: 34_050,
+        otherSide: { entryId: inCash(4), accountId: cash.id, amount: 2_000 },
+        earmark: { ...earmark(-116_000, 24_000), notTakenBack: 0 },
+      }),
+    ),
+    Story.then(
+      cash,
+      new EntryReversed({
+        ...entry,
+        reverses: inCash(3),
+        change: 2_000,
+        balanceAfter: 12_000,
+        otherSide: { entryId: inSavings(5), accountId: savings.id, amount: -116_000 },
+        earmark: { ...earmark(2_000, 2_000), notTakenBack: 0 },
+      }),
+    ),
+  ),
+);

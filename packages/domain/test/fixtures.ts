@@ -5,6 +5,7 @@ import { Account } from "../src/Account/Account.aggregate.ts";
 import { AccountId } from "../src/Account/Account.id.ts";
 import { AccountNameClaim } from "../src/Account/AccountNameClaim.aggregate.ts";
 import { accountNameClaimId } from "../src/Account/AccountNameClaim.id.ts";
+import { MoneyEarmarked } from "../src/Account/EarmarkMoney.command.ts";
 import { AccountNameClaimed, AccountOpened } from "../src/Account/OpenAccount.command.ts";
 import { AgentId } from "../src/Agent.id.ts";
 import { Bucket } from "../src/Bucket/Bucket.aggregate.ts";
@@ -90,6 +91,22 @@ export const givenBucket = (bucket: typeof tithes, event: BucketCreated) =>
       new BucketNameClaimed({ bucketId: bucket.id }),
     ),
   ] as const;
+
+const savingsTithes = {
+  bucketId: tithes.id,
+  amount: 140_000,
+  heldAfter: 140_000,
+  earmarkedAfter: 140_000,
+};
+
+/** Of the PHP 1,500.50 in savings, 1,400.00 is for tithes. */
+export const givenTithesInSavings = [
+  ...givenBucket(tithes, new BucketCreated(created)),
+  Story.given(
+    savings,
+    new MoneyEarmarked({ ...savingsTithes, date: "2026-01-15", userId: ana, agentId: agent }),
+  ),
+] as const;
 
 // Story.rejected takes only what a command declares, and the framework adds this one to them all.
 export const refusedAsReused = (commandId: string): Step =>

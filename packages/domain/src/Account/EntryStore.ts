@@ -5,9 +5,9 @@ import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
 import { entryFields } from "../Entry.ts";
 import { AccountId } from "./Account.id.ts";
+import { EarmarkChange } from "./earmarks.ts";
 import { EntryId } from "./Entry.id.ts";
 import { OtherSide } from "./otherSide.ts";
-import { EarmarkChange } from "./pastEntries.ts";
 
 export const AccountEntry = Schema.Struct({
   entryId: EntryId,
@@ -22,14 +22,19 @@ export const AccountEntry = Schema.Struct({
     "reconciliation",
     "earmark",
     "release",
+    "earmarkMove",
   ]),
   amount: Amount.annotate({
     description:
-      "In the currency's smallest unit. For a reversal or a reconciliation, it is above zero when it raised the balance and below when it lowered it. An earmark or a release leaves the balance alone.",
+      "In the currency's smallest unit. For a reversal or a reconciliation, it is above zero when it raised the balance and below when it lowered it. An earmark, a release or an earmark move leaves the balance alone.",
   }),
   earmark: Schema.optionalKey(EarmarkChange).annotate({
     description:
       "What the entry did to a bucket: above zero when it set money aside, below when it took some back.",
+  }),
+  otherEarmark: Schema.optionalKey(EarmarkChange).annotate({
+    description:
+      "What the entry did to a second bucket, for an earmark move or the reversal of one: there, `earmark` is the bucket the money moved to and this the one it came from.",
   }),
   otherSide: Schema.optionalKey(OtherSide).annotate({
     description: "For a transfer or the reversal of one, its entry on the other account.",

@@ -5,6 +5,7 @@ import { AccountList } from "@buckit/domain/Account/AccountList.query";
 import { EarmarkMoney } from "@buckit/domain/Account/EarmarkMoney.command";
 import { EntryList, entryPageSize } from "@buckit/domain/Account/EntryList.query";
 import { AccountEntry } from "@buckit/domain/Account/EntryStore";
+import { MoveEarmark } from "@buckit/domain/Account/MoveEarmark.command";
 import { OpenAccount } from "@buckit/domain/Account/OpenAccount.command";
 import { accountIdOf, type EntryId } from "@buckit/domain/Account/Entry.id";
 import { ReconcileAccount } from "@buckit/domain/Account/ReconcileAccount.command";
@@ -37,8 +38,9 @@ const requestId = Schema.NonEmptyString.annotate({
 const { _tag, ownerId, ...openAccountInput } = OpenAccount.fields;
 const { _tag: _, ...reverseEntryInput } = ReverseEntry.fields;
 const { _tag: __, ownerId: ___, ...createBucketInput } = CreateBucket.fields;
-const { _tag: ____, fromAccountId, toAccountId, ...transferInput } = TransferMoney.fields;
+const { _tag: ____, fromAccountId, toAccountId, bucketId, ...transferInput } = TransferMoney.fields;
 const { account: accountInput } = AccountDetails.definition.input!;
+const { bucket: bucketInput } = BucketDetails.definition.input!;
 
 const accountNow =
   "Answers with the account as it now stands. After a ConsistencyTimeout the entry is already recorded: send the same request again to see the account.";
@@ -122,7 +124,7 @@ const tools = Toolkit.make(
     {
       ...AccountDetails.definition.input!,
       amount: RecordMoneyOut.fields.amount,
-      bucket: Schema.optionalKey(BucketDetails.definition.input!.bucket),
+      bucket: Schema.optionalKey(bucketInput),
       date: RecordMoneyOut.fields.date,
       note: RecordMoneyOut.fields.note,
     },
@@ -136,8 +138,17 @@ const tools = Toolkit.make(
   writeTool(
     "transfer_money",
     `${TransferMoney.annotations.description} Answers with both accounts as they now stand. After a ConsistencyTimeout the transfer is already recorded: send the same request again to see them.`,
-    { fromAccount: accountInput, toAccount: accountInput, ...transferInput },
-    [...TransferMoney.rejects, ...AccountDetails.definition.rejects!],
+    {
+      fromAccount: accountInput,
+      toAccount: accountInput,
+      bucket: Schema.optionalKey(bucketInput),
+      ...transferInput,
+    },
+    [
+      ...TransferMoney.rejects,
+      ...AccountDetails.definition.rejects!,
+      ...BucketDetails.definition.rejects!,
+    ],
     Schema.Struct({ fromAccount: ShownAccount, toAccount: ShownAccount }),
   ),
   accountTool("reconcile_account", ReconcileAccount, { balance: ReconcileAccount.fields.balance }),
@@ -152,8 +163,11 @@ const tools = Toolkit.make(
     Schema.Struct({
       ...ShownAccount.fields,
       ...ReverseEntry.reply.fields,
-      otherAccount: Schema.optionalKey(ShownAccount).annotate({
-        description: "For a transfer, which is reversed on both accounts, the other one.",
+      otherAccount: Schema.optionalKey(
+        Schema.Struct({ ...ShownAccount.fields, ...ReverseEntry.reply.fields }),
+      ).annotate({
+        description:
+          "For a transfer, which is reversed on both accounts, the other one, with what its bucket no longer held.",
       }),
     }),
   ),
@@ -166,6 +180,24 @@ const tools = Toolkit.make(
   ),
   earmarkTool("earmark_money", EarmarkMoney),
   earmarkTool("release_earmark", ReleaseEarmark),
+  writeTool(
+    "move_earmark",
+    `${MoveEarmark.annotations.description} ${accountNow}`,
+    {
+      ...AccountDetails.definition.input!,
+      fromBucket: bucketInput,
+      toBucket: bucketInput,
+      amount: MoveEarmark.fields.amount,
+      date: MoveEarmark.fields.date,
+      note: MoveEarmark.fields.note,
+    },
+    [
+      ...MoveEarmark.rejects,
+      ...AccountDetails.definition.rejects!,
+      ...BucketDetails.definition.rejects!,
+    ],
+    ShownAccount,
+  ),
   Tool.make("list_buckets", {
     description: BucketList.annotations.description,
     success: Schema.Struct({ buckets: Schema.Array(ShownBucket) }),
@@ -290,6 +322,13 @@ const bucketAfter = Effect.fn(function* (
   );
 });
 
+/** The ID of the bucket that a request names, when it names one. */
+const namedBucket = Effect.fn(function* (client: BuckitClient, bucket: string | undefined) {
+  if (bucket === undefined) return {};
+  const { bucketId } = yield* client.BucketDetails({ bucket });
+  return { bucketId };
+});
+
 /**
  * Refuses a request ID that was used before for something else. The framework does so only for a
  * command that one aggregate decides. For one that reads several, it answers as it first did, so
@@ -341,21 +380,24 @@ const ToolsLive = tools.toLayer(
       record_money_out: Effect.fn(function* ({ requestId, account, bucket, ...input }) {
         const client = yield* buckit;
         const { accountId } = yield* client.AccountDetails({ account });
-        const named =
-          bucket === undefined
-            ? {}
-            : { bucketId: (yield* client.BucketDetails({ bucket })).bucketId };
+        const named = yield* namedBucket(client, bucket);
         const receipt = yield* client.RecordMoneyOut(
           { ...input, ...named, accountId },
           { commandId: requestId },
         );
         return { ...(yield* accountAfter(client, accountId, receipt)), ...receipt.reply };
       }, inProcess, Effect.scoped),
-      transfer_money: Effect.fn(function* ({ requestId, fromAccount, toAccount, ...input }) {
+      transfer_money: Effect.fn(function* ({ requestId, fromAccount, toAccount, bucket, ...input }) {
         const client = yield* buckit;
         const from = yield* client.AccountDetails({ account: fromAccount });
         const to = yield* client.AccountDetails({ account: toAccount });
-        const asked = { ...input, fromAccountId: from.accountId, toAccountId: to.accountId };
+        const named = yield* namedBucket(client, bucket);
+        const asked = {
+          ...input,
+          ...named,
+          fromAccountId: from.accountId,
+          toAccountId: to.accountId,
+        };
         const receipt = yield* client.TransferMoney(asked, { commandId: requestId });
         yield* unlessReused(
           requestId,
@@ -382,7 +424,12 @@ const ToolsLive = tools.toLayer(
             accountIdOf(otherEntryId),
             receipt,
           );
-          return { ...account, notTakenBack: 0, otherAccount };
+          const { notTakenBack = 0, otherNotTakenBack = 0 } = receipt.reply;
+          return {
+            ...account,
+            notTakenBack,
+            otherAccount: { ...otherAccount, notTakenBack: otherNotTakenBack },
+          };
         });
         return yield* client.ReverseEntry(input, { commandId: requestId }).pipe(
           Effect.flatMap((receipt) =>
@@ -429,6 +476,20 @@ const ToolsLive = tools.toLayer(
             { commandId: requestId },
           );
         }),
+      ),
+      move_earmark: onAccount(
+        (client, accountId, { requestId, account, fromBucket, toBucket, ...input }) =>
+          Effect.gen(function* () {
+            const from = yield* client.BucketDetails({ bucket: fromBucket });
+            const to = yield* client.BucketDetails({ bucket: toBucket });
+            const asked = { ...input, fromBucketId: from.bucketId, toBucketId: to.bucketId };
+            const receipt = yield* client.MoveEarmark(
+              { ...asked, accountId },
+              { commandId: requestId },
+            );
+            yield* unlessReused(requestId, "MoveEarmark", asked, receipt);
+            return receipt;
+          }),
       ),
       list_buckets: Effect.fn(function* () {
         const client = yield* buckit;

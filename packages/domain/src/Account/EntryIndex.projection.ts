@@ -3,8 +3,10 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { Account } from "./Account.aggregate.ts";
 import { MoneyEarmarked } from "./EarmarkMoney.command.ts";
+import type { EarmarkChange, EntryOutcome } from "./earmarks.ts";
 import { entryId } from "./Entry.id.ts";
 import { EntryStore } from "./EntryStore.ts";
+import { EarmarkMoved } from "./MoveEarmark.command.ts";
 import { AccountOpened } from "./OpenAccount.command.ts";
 import { AccountReconciled } from "./ReconcileAccount.command.ts";
 import { MoneyInRecorded } from "./RecordMoneyIn.command.ts";
@@ -23,6 +25,7 @@ const indexed = [
   AccountReconciled,
   MoneyEarmarked,
   EarmarkReleased,
+  EarmarkMoved,
 ] as const;
 
 export class EntryIndex extends Domain.Projection("EntryIndex", {
@@ -31,10 +34,12 @@ export class EntryIndex extends Domain.Projection("EntryIndex", {
   on: indexed,
 }) {}
 
-const bucketChange = ({ earmark }: Pick<MoneyOutRecorded | EntryReversed, "earmark">) =>
-  earmark === undefined
-    ? {}
-    : { earmark: { bucketId: earmark.bucketId, change: earmark.change } };
+const changeOf = ({ bucketId, change }: typeof EarmarkChange.Type) => ({ bucketId, change });
+
+const bucketChanges = ({ earmark, otherEarmark }: Omit<EntryOutcome, "balanceAfter">) => ({
+  ...(earmark === undefined ? {} : { earmark: changeOf(earmark) }),
+  ...(otherEarmark === undefined ? {} : { otherEarmark: changeOf(otherEarmark) }),
+});
 
 const whatItRecords = (event: InstanceType<(typeof indexed)[number]>) => {
   switch (event._tag) {
@@ -43,18 +48,28 @@ const whatItRecords = (event: InstanceType<(typeof indexed)[number]>) => {
     case "MoneyInRecorded":
       return { kind: "moneyIn", amount: event.amount } as const;
     case "MoneyOutRecorded":
-      return { kind: "moneyOut", amount: event.amount, ...bucketChange(event) } as const;
+      return { kind: "moneyOut", amount: event.amount, ...bucketChanges(event) } as const;
     case "TransferSent":
-      return { kind: "transferOut", amount: event.amount, otherSide: event.otherSide } as const;
+      return {
+        kind: "transferOut",
+        amount: event.amount,
+        otherSide: event.otherSide,
+        ...bucketChanges(event),
+      } as const;
     case "TransferReceived":
-      return { kind: "transferIn", amount: event.amount, otherSide: event.otherSide } as const;
+      return {
+        kind: "transferIn",
+        amount: event.amount,
+        otherSide: event.otherSide,
+        ...bucketChanges(event),
+      } as const;
     case "EntryReversed":
       return {
         kind: "reversal",
         amount: event.change,
         reverses: event.reverses,
         ...(event.otherSide === undefined ? {} : { otherSide: event.otherSide }),
-        ...bucketChange(event),
+        ...bucketChanges(event),
       } as const;
     case "AccountReconciled":
       return { kind: "reconciliation", amount: event.difference } as const;
@@ -69,6 +84,13 @@ const whatItRecords = (event: InstanceType<(typeof indexed)[number]>) => {
         kind: "release",
         amount: event.amount,
         earmark: { bucketId: event.bucketId, change: 0 - event.amount },
+      } as const;
+    case "EarmarkMoved":
+      return {
+        kind: "earmarkMove",
+        amount: event.amount,
+        earmark: { bucketId: event.to.bucketId, change: event.amount },
+        otherEarmark: { bucketId: event.from.bucketId, change: 0 - event.amount },
       } as const;
   }
 };

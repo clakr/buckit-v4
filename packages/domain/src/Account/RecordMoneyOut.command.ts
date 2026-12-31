@@ -4,15 +4,14 @@ import { Amount } from "../Amount.ts";
 import { BucketId } from "../Bucket/Bucket.id.ts";
 import { entryFields } from "../Entry.ts";
 import { Session } from "../Session.middleware.ts";
-import { earmarkedFields } from "./earmarks.ts";
-import { EarmarkChange } from "./pastEntries.ts";
+import { EarmarkOutcome } from "./earmarks.ts";
 import { recordMoneyInput, recordMoneyRejects } from "./recordMoney.ts";
 
 export class MoneyOutRecorded extends Domain.Event("MoneyOutRecorded", {
   amount: Amount,
   balanceAfter: Amount,
   /** What it took from the bucket it names, when that bucket held something in the account. */
-  earmark: Schema.optionalKey(Schema.Struct({ ...EarmarkChange.fields, ...earmarkedFields })),
+  earmark: Schema.optionalKey(EarmarkOutcome),
   ...entryFields,
 }) {}
 

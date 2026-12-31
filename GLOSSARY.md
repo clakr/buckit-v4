@@ -97,6 +97,10 @@ _Avoid_: Allocation, reservation, envelope
 Returning earmarked money to unallocated funds.
 _Avoid_: Withdraw, free up, unassign
 
+**Earmark Move**:
+Changing what earmarked money in one account is for, from one bucket or goal to another. The money stays in the account.
+_Avoid_: Transfer, reallocation
+
 **Unallocated Funds**:
 The part of an account's balance that is not earmarked.
 _Avoid_: Available balance, free money, leftover

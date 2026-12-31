@@ -1,8 +1,7 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import { whole } from "../Amount.ts";
-import { Bucket } from "../Bucket/Bucket.aggregate.ts";
-import { BucketNotFound } from "../Bucket/BucketNotFound.rejection.ts";
+import { Bucket, ownBucket } from "../Bucket/Bucket.aggregate.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { entryOf } from "../Entry.ts";
@@ -19,9 +18,8 @@ export class Earmarking extends Domain.Decision(EarmarkMoney, {
     const agentId = yield* CurrentAgent;
     const state = accountFor(account.state, cmd, userId, now);
     if (state._tag !== "Open") return yield* state;
-    if (bucket.state._tag !== "Open" || bucket.state.ownerId !== userId) {
-      return yield* new BucketNotFound({ bucket: cmd.bucketId, similar: [] });
-    }
+    const owned = ownBucket(bucket.state, cmd.bucketId, userId);
+    if (owned._tag !== "Open") return yield* owned;
     const unallocated = state.balance - state.earmarked;
     if (cmd.amount > unallocated) {
       return yield* new UnallocatedFundsExceeded({ unallocated, amount: cmd.amount });

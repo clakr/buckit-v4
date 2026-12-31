@@ -1,20 +1,25 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
+import { BucketId } from "../Bucket/Bucket.id.ts";
 import { Currency } from "../Currency.ts";
 import { entryFields, entryInput } from "../Entry.ts";
 import { recordedReply } from "../recorded.ts";
 import { Session } from "../Session.middleware.ts";
 import { AccountId } from "./Account.id.ts";
 import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
+import { EarmarkOutcome } from "./earmarks.ts";
 import { OtherSide } from "./otherSide.ts";
 import { BalanceExceeded } from "./RecordMoneyOut.command.ts";
 import { recordMoneyRejects } from "./recordMoney.ts";
+import { EarmarkExceeded } from "./ReleaseEarmark.command.ts";
 
 const transferFields = {
   amount: Amount,
   balanceAfter: Amount,
   otherSide: OtherSide,
+  /** What it did to the bucket it names. */
+  earmark: Schema.optionalKey(EarmarkOutcome),
   ...entryFields,
 };
 
@@ -61,6 +66,7 @@ export class TransferMoney extends Domain.Command(
         description:
           "What arrived in the second account, in its currency's smallest unit. Needed only when the accounts have different currencies.",
       }),
+      bucketId: Schema.optionalKey(BucketId),
       ...entryInput,
     },
     events: [TransferSent, TransferReceived],
@@ -70,11 +76,13 @@ export class TransferMoney extends Domain.Command(
       ArrivedAmountMissing,
       ArrivedAmountDiffers,
       BalanceExceeded,
+      EarmarkExceeded,
       BalanceTooLarge,
     ],
     reply: recordedReply,
   },
   {
     description:
-      "Move money from one of the user's accounts to another. It is neither money in nor money out. Every earmark stays behind, so a transfer that exceeds unallocated funds is still recorded, and leaves the first account over-earmarked: ask the user which earmarks to release. A fee is a separate money out." },
+      "Move money from one of the user's accounts to another. It is neither money in nor money out. It can name a bucket whose earmark moves with the money, and is refused when the bucket holds less than the amount in the first account. Without one, every earmark stays behind, so a transfer that exceeds unallocated funds is still recorded, and leaves the first account over-earmarked: ask the user which earmarks to release. A fee is a separate money out.",
+  },
 ) {}

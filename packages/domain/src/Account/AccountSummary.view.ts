@@ -6,8 +6,7 @@ import { Currency } from "../Currency.ts";
 import { UserId } from "../User.id.ts";
 import { Account } from "./Account.aggregate.ts";
 import { AccountId } from "./Account.id.ts";
-import type { MoneyOutRecorded } from "./RecordMoneyOut.command.ts";
-import type { EntryReversed } from "./ReverseEntry.command.ts";
+import type { EntryOutcome } from "./earmarks.ts";
 
 export const AccountSummaryState = Schema.Struct({
   accountId: AccountId,
@@ -44,11 +43,10 @@ const withBalance = (account: Summary | null, balance: number) =>
 const withEarmark = (
   account: Summary | null,
   { bucketId, heldAfter }: { readonly bucketId: BucketId; readonly heldAfter: number },
-  balance = account?.balance ?? 0,
 ) =>
   account && {
     ...account,
-    ...holding(balance, [
+    ...holding(account.balance, [
       ...account.earmarks.filter((earmark) => earmark.bucketId !== bucketId),
       ...(heldAfter === 0 ? [] : [{ bucketId, amount: heldAfter }]),
     ]),
@@ -56,11 +54,12 @@ const withEarmark = (
 
 const withMovement = (
   account: Summary | null,
-  { balanceAfter, earmark }: Pick<MoneyOutRecorded | EntryReversed, "balanceAfter" | "earmark">,
-) =>
-  earmark === undefined
-    ? withBalance(account, balanceAfter)
-    : withEarmark(account, earmark, balanceAfter);
+  { balanceAfter, earmark, otherEarmark }: EntryOutcome,
+) => {
+  const moved = withBalance(account, balanceAfter);
+  const changed = earmark === undefined ? moved : withEarmark(moved, earmark);
+  return otherEarmark === undefined ? changed : withEarmark(changed, otherEarmark);
+};
 
 export class AccountSummary extends Domain.View("AccountSummary", {
   from: [Account],
@@ -78,11 +77,12 @@ export class AccountSummary extends Domain.View("AccountSummary", {
     }),
     MoneyInRecorded: (account, e) => withBalance(account, e.balanceAfter),
     MoneyOutRecorded: (account, e) => withMovement(account, e),
-    TransferSent: (account, e) => withBalance(account, e.balanceAfter),
-    TransferReceived: (account, e) => withBalance(account, e.balanceAfter),
+    TransferSent: (account, e) => withMovement(account, e),
+    TransferReceived: (account, e) => withMovement(account, e),
     AccountReconciled: (account, e) => withBalance(account, e.balanceAfter),
     EntryReversed: (account, e) => withMovement(account, e),
     MoneyEarmarked: (account, e) => withEarmark(account, e),
     EarmarkReleased: (account, e) => withEarmark(account, e),
+    EarmarkMoved: (account, e) => withEarmark(withEarmark(account, e.from), e.to),
   },
 }) {}

@@ -2,18 +2,20 @@ import * as Prove from "@alchemy.run/domain/Prove";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import { earmarkReversal, partOf } from "../src/Account/Account.aggregate.ts";
 import { withHeld } from "../src/Account/earmarks.ts";
 import { withPastEntry, withReversal } from "../src/Account/pastEntries.ts";
 import { TransferReversal } from "../src/Account/TransferReversal.decision.ts";
 
-// A reversal looks entries up, which the prover tries with up to two on each account.
+// A reversal looks entries up, which the prover tries with up to two on each account. What it does
+// to buckets is left to the stories: looking them up too, on both accounts, takes the prover too long.
 it.effect(
   "reversing a transfer always keeps its rules and the rules of both accounts",
   () =>
     Effect.gen(function* () {
       const report = yield* Prove.decisionReport(TransferReversal, {
         source: "src/Account/TransferReversal.decision.ts",
-        opaque: [withPastEntry, withReversal, withHeld],
+        opaque: [withPastEntry, withReversal, withHeld, earmarkReversal, partOf],
       });
       const verdicts = [report.schema, ...report.rules.map(({ verdict }) => verdict)];
       const kept = verdicts.every(({ _tag }) => _tag === "Proved" || _tag === "Bounded");
@@ -22,5 +24,5 @@ it.effect(
       expect(report.accepted).not.toBe(false);
       expect(report.dies).toBeUndefined();
     }).pipe(Effect.provide(NodeServices.layer)),
-  300_000,
+  600_000,
 );

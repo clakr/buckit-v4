@@ -16,6 +16,7 @@ export class BuckitApi extends Domain.Api(
       "CreateBucket",
       "EarmarkMoney",
       "ReleaseEarmark",
+      "MoveEarmark",
     ],
     views: [],
     streams: [],

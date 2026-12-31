@@ -18,10 +18,11 @@ import { AccountNotFound } from "./AccountNotFound.rejection.ts";
 import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
 import { DateBeforeOpening } from "./DateBeforeOpening.rejection.ts";
 import { EarmarkMoney, MoneyEarmarked } from "./EarmarkMoney.command.ts";
-import { Earmarks, heldFor, withHeld } from "./earmarks.ts";
+import { type EarmarkChange, Earmarks, heldFor, type EntryOutcome, outcomeOf, reversalOf, withHeld } from "./earmarks.ts";
 import { accountIdOf, type EntryId, entryId, placeOf } from "./Entry.id.ts";
+import { EarmarkMoved, type MoveEarmark } from "./MoveEarmark.command.ts";
 import { AccountOpened } from "./OpenAccount.command.ts";
-import { PastEntries, pastEntry, withPastEntry, withReversal } from "./pastEntries.ts";
+import { PastEntries, type PastEntry, pastEntry, withPastEntry, withReversal } from "./pastEntries.ts";
 import { AccountReconciled, DatePassed, ReconcileAccount } from "./ReconcileAccount.command.ts";
 import { MoneyInRecorded, RecordMoneyIn } from "./RecordMoneyIn.command.ts";
 import { BalanceExceeded, MoneyOutRecorded, RecordMoneyOut } from "./RecordMoneyOut.command.ts";
@@ -71,7 +72,7 @@ export const ownEntry = (
     : { _tag: "Found" as const, account, entry };
 };
 
-type MovesMoney = RecordMoneyIn | RecordMoneyOut | EarmarkMoney | ReleaseEarmark;
+type MovesMoney = RecordMoneyIn | RecordMoneyOut | EarmarkMoney | ReleaseEarmark | MoveEarmark;
 
 /** Why an entry can't have the date and note it was asked for. */
 export const accountEntryRefusal = (
@@ -108,6 +109,72 @@ export const accountFor = (
 export const areExact = (balance: number, earmarked: number) =>
   isExact(balance) && isExact(earmarked) && isExact(balance - earmarked);
 
+/** What reversing a change to one bucket does to it, and whether the account can then be exact. */
+export const earmarkReversal = (
+  account: typeof Open.Type,
+  changed: typeof EarmarkChange.Type,
+  balanceAfter: number,
+) => {
+  const reversed = reversalOf(account.earmarks, changed);
+  const earmarkedAfter = account.earmarked + reversed.change;
+  return { ...reversed, earmarkedAfter, exact: areExact(balanceAfter, earmarkedAfter) };
+};
+
+/** One part of that. The proof of a transfer's reversal can take over a part, but not look inside. */
+export const partOf = <Part extends keyof ReturnType<typeof earmarkReversal>>(
+  reversal: ReturnType<typeof earmarkReversal>,
+  part: Part,
+) => reversal[part];
+
+/** What reversing an entry of one bucket, or none, does to its account, or why it can't be exact. */
+export const reversalOn = (account: typeof Open.Type, entry: typeof PastEntry.Type) => {
+  const change = 0 - entry.change;
+  const balanceAfter = account.balance + change;
+  const refusal = new BalanceTooLarge({ balance: account.balance, amount: change });
+  if (entry.earmark === undefined) {
+    return areExact(balanceAfter, account.earmarked)
+      ? { _tag: "Reversed" as const, does: { change, balanceAfter } }
+      : refusal;
+  }
+  const reversal = earmarkReversal(account, entry.earmark, balanceAfter);
+  if (!partOf(reversal, "exact")) return refusal;
+  const earmark = {
+    bucketId: entry.earmark.bucketId,
+    change: partOf(reversal, "change"),
+    notTakenBack: partOf(reversal, "notTakenBack"),
+    heldAfter: partOf(reversal, "heldAfter"),
+    earmarkedAfter: partOf(reversal, "earmarkedAfter"),
+  };
+  return { _tag: "Reversed" as const, does: { change, balanceAfter, earmark } };
+};
+
+/** What reversing an entry of two buckets does to its account, or why it can't be exact. */
+const moveReversalOn = (
+  account: typeof Open.Type,
+  entry: typeof PastEntry.Type,
+  to: typeof EarmarkChange.Type,
+  from: typeof EarmarkChange.Type,
+) => {
+  const change = 0 - entry.change;
+  const balanceAfter = account.balance + change;
+  const earmark = reversalOf(account.earmarks, to);
+  const otherEarmark = reversalOf(account.earmarks, from);
+  // Together first: they cancel out, and one alone could pass the largest exact number.
+  const together = earmark.change + otherEarmark.change;
+  const earmarkedAfter = account.earmarked + together;
+  return isExact(together) && areExact(balanceAfter, earmarkedAfter)
+    ? {
+        _tag: "Reversed" as const,
+        does: {
+          change,
+          balanceAfter,
+          earmark: { ...earmark, earmarkedAfter },
+          otherEarmark: { ...otherEarmark, earmarkedAfter },
+        },
+      }
+    : new BalanceTooLarge({ balance: account.balance, amount: change });
+};
+
 /** How much of an amount a bucket can cover with what it holds in the account. */
 const coveredBy = (held: number, amount: number) => (held < amount ? held : amount);
 
@@ -140,19 +207,24 @@ const withEarmark = (
   earmarks: withHeld(account.earmarks, bucketId, heldAfter),
 });
 
-/** The open account once an entry changed its balance and, for some, what a bucket holds in it. */
+/** The open account once an entry changed its balance and, for some, what one bucket or two hold. */
 const withMovement = (
   account: typeof Open.Type,
   place: number,
   entry: { readonly change: number; readonly date: string; readonly otherEntryId?: EntryId },
-  { balanceAfter, earmark }: Pick<MoneyOutRecorded | EntryReversed, "balanceAfter" | "earmark">,
+  { balanceAfter, earmark, otherEarmark }: EntryOutcome,
 ) => {
   if (earmark === undefined) return withEntry(account, place, entry, balanceAfter);
-  const { bucketId, change } = earmark;
+  const changed = withEarmark(account, earmark);
+  const change = { bucketId: earmark.bucketId, change: earmark.change };
+  if (otherEarmark === undefined) {
+    return withEntry(changed, place, { ...entry, earmark: change }, balanceAfter);
+  }
+  const otherChange = { bucketId: otherEarmark.bucketId, change: otherEarmark.change };
   return withEntry(
-    withEarmark(account, earmark),
+    withEarmark(changed, otherEarmark),
     place,
-    { ...entry, earmark: { bucketId, change } },
+    { ...entry, earmark: change, otherEarmark: otherChange },
     balanceAfter,
   );
 };
@@ -162,7 +234,7 @@ export class Account extends Domain.Aggregate("Account", {
   state: AccountState,
   initial: { _tag: "Unopened" },
   commands: [RecordMoneyIn, RecordMoneyOut, ReconcileAccount, ReverseEntry, ReleaseEarmark],
-  events: [AccountOpened, MoneyEarmarked, TransferSent, TransferReceived],
+  events: [AccountOpened, MoneyEarmarked, EarmarkMoved, TransferSent, TransferReceived],
   keyOf: (cmd) =>
     cmd._tag === "ReverseEntry" ? accountIdOf(cmd.entryId) : cmd.accountId,
   decide: {
@@ -204,12 +276,7 @@ export class Account extends Domain.Aggregate("Account", {
       return [
         new MoneyOutRecorded({
           ...recorded,
-          earmark: {
-            bucketId,
-            change: 0 - taken,
-            heldAfter: held - taken,
-            earmarkedAfter: account.earmarked - taken,
-          },
+          earmark: outcomeOf(account, { bucketId, change: 0 - taken }),
         }),
       ];
     }),
@@ -252,38 +319,16 @@ export class Account extends Domain.Aggregate("Account", {
       }
       const refusal = noteRefusal(cmd);
       if (refusal !== undefined) return yield* refusal;
-      const change = 0 - entry.change;
-      const balanceAfter = account.balance + change;
-      const reversal = {
-        reverses: cmd.entryId,
-        change,
-        balanceAfter,
-        ...entryOf({ ...cmd, date: entry.date }, userId, agentId),
-      };
-      if (entry.earmark === undefined) {
-        if (!areExact(balanceAfter, account.earmarked)) {
-          return yield* new BalanceTooLarge({ balance: account.balance, amount: change });
-        }
-        return [new EntryReversed(reversal)];
-      }
-      const { bucketId } = entry.earmark;
-      const wanted = 0 - entry.earmark.change;
-      const held = heldFor(account.earmarks, bucketId);
-      const earmarkChange = held + wanted < 0 ? 0 - held : wanted;
-      const earmarkedAfter = account.earmarked + earmarkChange;
-      if (!areExact(balanceAfter, earmarkedAfter)) {
-        return yield* new BalanceTooLarge({ balance: account.balance, amount: change });
-      }
+      const reversed =
+        entry.earmark === undefined || entry.otherEarmark === undefined
+          ? reversalOn(account, entry)
+          : moveReversalOn(account, entry, entry.earmark, entry.otherEarmark);
+      if (reversed._tag !== "Reversed") return yield* reversed;
       return [
         new EntryReversed({
-          ...reversal,
-          earmark: {
-            bucketId,
-            change: earmarkChange,
-            notTakenBack: earmarkChange - wanted,
-            heldAfter: held + earmarkChange,
-            earmarkedAfter,
-          },
+          reverses: cmd.entryId,
+          ...reversed.does,
+          ...entryOf({ ...cmd, date: entry.date }, userId, agentId),
         }),
       ];
     }),
@@ -329,20 +374,17 @@ export class Account extends Domain.Aggregate("Account", {
       if (s._tag !== "Open") return s;
       return withMovement(s, seq, { change: 0 - whole(e.amount), date: e.date }, e);
     },
-    TransferSent: (s, e, { seq }) =>
-      withEntry(
-        s,
-        seq,
-        { change: 0 - whole(e.amount), date: e.date, otherEntryId: e.otherSide.entryId },
-        e.balanceAfter,
-      ),
-    TransferReceived: (s, e, { seq }) =>
-      withEntry(
-        s,
-        seq,
-        { change: e.amount, date: e.date, otherEntryId: e.otherSide.entryId },
-        e.balanceAfter,
-      ),
+    TransferSent: (s, e, { seq }) => {
+      if (s._tag !== "Open") return s;
+      const { otherSide, date } = e;
+      const change = 0 - whole(e.amount);
+      return withMovement(s, seq, { change, date, otherEntryId: otherSide.entryId }, e);
+    },
+    TransferReceived: (s, e, { seq }) => {
+      if (s._tag !== "Open") return s;
+      const { otherSide, date } = e;
+      return withMovement(s, seq, { change: e.amount, date, otherEntryId: otherSide.entryId }, e);
+    },
     AccountReconciled: (s, e, { seq }) =>
       withEntry(s, seq, { change: e.difference, date: e.date }, e.balanceAfter),
     EntryReversed: (s, e, { seq }) => {
@@ -351,13 +393,12 @@ export class Account extends Domain.Aggregate("Account", {
         ...s,
         entries: withReversal(s.entries, placeOf(e.reverses), String(seq)),
       };
-      const entry = { change: e.change, date: e.date };
-      return withMovement(
-        reversed,
-        seq,
-        e.otherSide === undefined ? entry : { ...entry, otherEntryId: e.otherSide.entryId },
-        e,
-      );
+      const entry = {
+        change: e.change,
+        date: e.date,
+        ...(e.otherSide === undefined ? {} : { otherEntryId: e.otherSide.entryId }),
+      };
+      return withMovement(reversed, seq, entry, e);
     },
     MoneyEarmarked: (s, e, { seq }) => {
       if (s._tag !== "Open") return s;
@@ -369,6 +410,22 @@ export class Account extends Domain.Aggregate("Account", {
       const earmark = { bucketId: e.bucketId, change: 0 - whole(e.amount) };
       return withEntry(withEarmark(s, e), seq, { change: 0, date: e.date, earmark }, s.balance);
     },
+    EarmarkMoved: (s, e, { seq }) => {
+      if (s._tag !== "Open") return s;
+      const earmarkedAfter = s.earmarked;
+      const taken = withEarmark(s, { ...e.from, earmarkedAfter });
+      return withEntry(
+        withEarmark(taken, { ...e.to, earmarkedAfter }),
+        seq,
+        {
+          change: 0,
+          date: e.date,
+          earmark: { bucketId: e.to.bucketId, change: e.amount },
+          otherEarmark: { bucketId: e.from.bucketId, change: 0 - whole(e.amount) },
+        },
+        s.balance,
+      );
+    },
   },
   reply: {
     RecordMoneyOut: (_, events) => {
@@ -377,8 +434,8 @@ export class Account extends Domain.Aggregate("Account", {
       return { fromBucket: 0 - change, fromUnallocated: amount + change };
     },
     ReverseEntry: (_, events) => {
-      const [{ earmark }] = events as readonly [EntryReversed];
-      return { notTakenBack: earmark?.notTakenBack ?? 0 };
+      const [{ earmark, otherEarmark }] = events as readonly [EntryReversed];
+      return { notTakenBack: (earmark?.notTakenBack ?? 0) + (otherEarmark?.notTakenBack ?? 0) };
     },
   },
   transitions: {

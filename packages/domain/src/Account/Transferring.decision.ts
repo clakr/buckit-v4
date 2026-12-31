@@ -9,8 +9,10 @@ import { entryOf } from "../Entry.ts";
 import { noteOf } from "../recorded.ts";
 import { Account, accountEntryRefusal, amountRefusal, areExact, ownAccount } from "./Account.aggregate.ts";
 import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
+import { heldFor, outcomeOf } from "./earmarks.ts";
 import { otherSideOn } from "./otherSide.ts";
 import { BalanceExceeded } from "./RecordMoneyOut.command.ts";
+import { EarmarkExceeded } from "./ReleaseEarmark.command.ts";
 import {
   ArrivedAmountDiffers,
   ArrivedAmountMissing,
@@ -59,8 +61,23 @@ export class Transferring extends Domain.Decision(TransferMoney, {
     if (cmd.amount > sender.balance) {
       return yield* new BalanceExceeded({ balance: sender.balance, amount: cmd.amount });
     }
+    const { bucketId } = cmd;
+    if (bucketId !== undefined) {
+      const held = heldFor(sender.earmarks, bucketId);
+      if (cmd.amount > held) {
+        return yield* new EarmarkExceeded({ bucketId, held, amount: cmd.amount });
+      }
+    }
+    const taken =
+      bucketId === undefined
+        ? {}
+        : { earmark: outcomeOf(sender, { bucketId, change: 0 - whole(cmd.amount) }) };
+    const added =
+      bucketId === undefined
+        ? {}
+        : { earmark: outcomeOf(receiver, { bucketId, change: whole(amountArrived) }) };
     const receiverBalance = receiver.balance + whole(amountArrived);
-    if (!areExact(receiverBalance, receiver.earmarked)) {
+    if (!areExact(receiverBalance, added.earmark?.earmarkedAfter ?? receiver.earmarked)) {
       return yield* new BalanceTooLarge({ balance: receiver.balance, amount: amountArrived });
     }
     const entry = entryOf(cmd, userId, agentId);
@@ -70,6 +87,7 @@ export class Transferring extends Domain.Decision(TransferMoney, {
           amount: cmd.amount,
           balanceAfter: sender.balance - whole(cmd.amount),
           otherSide: otherSideOn(to, amountArrived),
+          ...taken,
           ...entry,
         }),
       ),
@@ -78,6 +96,7 @@ export class Transferring extends Domain.Decision(TransferMoney, {
           amount: amountArrived,
           balanceAfter: receiverBalance,
           otherSide: otherSideOn(from, cmd.amount),
+          ...added,
           ...entry,
         }),
       ),
@@ -92,6 +111,7 @@ export class Transferring extends Domain.Decision(TransferMoney, {
         toAccountId: sent.otherSide.accountId,
         amount: sent.amount,
         amountArrived: received.amount,
+        ...(sent.earmark === undefined ? {} : { bucketId: sent.earmark.bucketId }),
         date: sent.date,
         ...noteOf(sent),
       },
@@ -116,12 +136,20 @@ export class Transferring extends Domain.Decision(TransferMoney, {
       after.to._tag === "Open" &&
       (!countAlike(before.from, before.to) ||
         after.from.balance + after.to.balance === before.from.balance + before.to.balance),
-    ATransferLeavesEarmarks: ({ before, after }) =>
-      before.from._tag === "Open" &&
-      before.to._tag === "Open" &&
-      after.from._tag === "Open" &&
-      after.to._tag === "Open" &&
-      after.from.earmarked === before.from.earmarked &&
-      after.to.earmarked === before.to.earmarked,
+    ATransferMovesEarmarksOnlyForTheBucketItNames: ({ before, after, command }) => {
+      if (before.from._tag !== "Open" || before.to._tag !== "Open") return false;
+      if (after.from._tag !== "Open" || after.to._tag !== "Open") return false;
+      const named = command.bucketId !== undefined;
+      const left = named ? whole(command.amount) : 0;
+      const arrived = named ? whole(command.amountArrived ?? command.amount) : 0;
+      return (
+        after.from.earmarked === before.from.earmarked - left &&
+        after.to.earmarked === before.to.earmarked + arrived
+      );
+    },
+    ATransferNeverTakesMoreThanItsBucketHolds: ({ before, command }) =>
+      command.bucketId === undefined ||
+      (before.from._tag === "Open" &&
+        whole(command.amount) <= heldFor(before.from.earmarks, command.bucketId)),
   },
 }) {}

@@ -2,17 +2,16 @@ import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
-import { BucketId } from "../Bucket/Bucket.id.ts";
 import { CalendarDate } from "../CalendarDate.ts";
+import { EarmarkChange } from "./earmarks.ts";
 import { EntryId } from "./Entry.id.ts";
 
-/** What an entry did to what a bucket holds: above zero when it set money aside. */
-export const EarmarkChange = Schema.Struct({ bucketId: BucketId, change: Amount });
-
-const PastEntry = Schema.Struct({
+export const PastEntry = Schema.Struct({
   /** What it did to the balance. */
   change: Amount,
   earmark: Schema.optionalKey(EarmarkChange),
+  /** What it did to a second bucket, for an earmark move or the reversal of one. */
+  otherEarmark: Schema.optionalKey(EarmarkChange),
   date: CalendarDate,
   /** The ID of its other side, for a transfer or the reversal of one. */
   otherEntryId: Schema.optionalKey(EntryId),

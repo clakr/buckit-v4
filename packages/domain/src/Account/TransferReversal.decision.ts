@@ -4,8 +4,7 @@ import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { entryOf, noteRefusal } from "../Entry.ts";
 import { noteOf } from "../recorded.ts";
-import { Account, areExact, ownEntry } from "./Account.aggregate.ts";
-import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
+import { Account, ownEntry, reversalOn } from "./Account.aggregate.ts";
 import { accountIdOf, entryId, placeOf } from "./Entry.id.ts";
 import { otherSideOn } from "./otherSide.ts";
 import { pastEntry } from "./pastEntries.ts";
@@ -18,19 +17,15 @@ export class TransferReversal extends Domain.Decision(ReverseTransfer, {
   decide: Effect.fn(function* ({ one, other }, cmd) {
     const userId = yield* CurrentUser;
     const agentId = yield* CurrentAgent;
-    const first = ownEntry(one.state, one.id, cmd.entryId, userId);
+    const { entryId: oneEntryId, otherEntryId } = cmd;
+    const notItsOtherSide = new NotItsOtherSide({ entryId: oneEntryId, otherEntryId });
+    if (one.id === other.id) return yield* notItsOtherSide;
+    const first = ownEntry(one.state, one.id, oneEntryId, userId);
     if (first._tag !== "Found") return yield* first;
-    const second = ownEntry(other.state, other.id, cmd.otherEntryId, userId);
+    const second = ownEntry(other.state, other.id, otherEntryId, userId);
     if (second._tag !== "Found") return yield* second;
-    if (
-      one.id === other.id ||
-      first.entry.otherEntryId !== cmd.otherEntryId ||
-      second.entry.otherEntryId !== cmd.entryId
-    ) {
-      return yield* new NotItsOtherSide({
-        entryId: cmd.entryId,
-        otherEntryId: cmd.otherEntryId,
-      });
+    if (first.entry.otherEntryId !== otherEntryId || second.entry.otherEntryId !== oneEntryId) {
+      return yield* notItsOtherSide;
     }
     // Both sides are always reversed together, so one tells for both.
     if (first.entry.reversedBy !== undefined) {
@@ -41,36 +36,25 @@ export class TransferReversal extends Domain.Decision(ReverseTransfer, {
     }
     const refusal = noteRefusal(cmd);
     if (refusal !== undefined) return yield* refusal;
-    const oneChange = 0 - first.entry.change;
-    const oneBalance = first.account.balance + oneChange;
-    if (!areExact(oneBalance, first.account.earmarked)) {
-      return yield* new BalanceTooLarge({ balance: first.account.balance, amount: oneChange });
-    }
-    const otherChange = 0 - second.entry.change;
-    const otherBalance = second.account.balance + otherChange;
-    if (!areExact(otherBalance, second.account.earmarked)) {
-      return yield* new BalanceTooLarge({
-        balance: second.account.balance,
-        amount: otherChange,
-      });
-    }
+    const oneReversed = reversalOn(first.account, first.entry);
+    if (oneReversed._tag !== "Reversed") return yield* oneReversed;
+    const otherReversed = reversalOn(second.account, second.entry);
+    if (otherReversed._tag !== "Reversed") return yield* otherReversed;
     const entry = entryOf({ ...cmd, date: first.entry.date }, userId, agentId);
     return [
       one.record(
         new EntryReversed({
           reverses: cmd.entryId,
-          change: oneChange,
-          balanceAfter: oneBalance,
-          otherSide: otherSideOn(other, otherChange),
+          ...oneReversed.does,
+          otherSide: otherSideOn(other, otherReversed.does.change),
           ...entry,
         }),
       ),
       other.record(
         new EntryReversed({
           reverses: cmd.otherEntryId,
-          change: otherChange,
-          balanceAfter: otherBalance,
-          otherSide: otherSideOn(one, oneChange),
+          ...otherReversed.does,
+          otherSide: otherSideOn(one, oneReversed.does.change),
           ...entry,
         }),
       ),
@@ -81,6 +65,8 @@ export class TransferReversal extends Domain.Decision(ReverseTransfer, {
     return {
       command: "ReverseTransfer",
       input: { entryId: one.reverses, otherEntryId: other.reverses, ...noteOf(one) },
+      notTakenBack: one.earmark?.notTakenBack ?? 0,
+      otherNotTakenBack: other.earmark?.notTakenBack ?? 0,
     };
   },
   transitions: {

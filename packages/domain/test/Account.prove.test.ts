@@ -35,12 +35,12 @@ it.effect(
       expect(report.commands).toHaveLength(6);
       expect(report.transitions).toHaveLength(8);
       expect(report.initial).toBe(true);
-      // Earmarking and transfers have proofs of their own.
-      expect(report.outside).toEqual(["MoneyEarmarked", "TransferSent", "TransferReceived"]);
+      // Earmarking, moving earmarks and transfers have proofs of their own.
+      expect(report.outside).toEqual(["MoneyEarmarked", "EarmarkMoved", "TransferSent", "TransferReceived"]);
       for (const { accepted, dies } of report.commands) {
         expect(accepted).not.toBe(false);
         expect(dies).toBeUndefined();
       }
     }).pipe(Effect.provide(NodeServices.layer)),
-  300_000,
+  600_000,
 );

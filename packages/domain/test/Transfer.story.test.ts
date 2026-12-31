@@ -8,7 +8,8 @@ import { MoneyEarmarked } from "../src/Account/EarmarkMoney.command.ts";
 import { EntryId } from "../src/Account/Entry.id.ts";
 import { EntryList } from "../src/Account/EntryList.query.ts";
 import { AccountOpened } from "../src/Account/OpenAccount.command.ts";
-import { BalanceExceeded } from "../src/Account/RecordMoneyOut.command.ts";
+import { BalanceExceeded, MoneyOutRecorded } from "../src/Account/RecordMoneyOut.command.ts";
+import { EarmarkExceeded } from "../src/Account/ReleaseEarmark.command.ts";
 import {
   ArrivedAmountDiffers,
   ArrivedAmountMissing,
@@ -18,14 +19,13 @@ import {
   TransferSent,
 } from "../src/Account/TransferMoney.command.ts";
 import { AmountNotPositive } from "../src/AmountNotPositive.rejection.ts";
-import { BucketCreated } from "../src/Bucket/CreateBucket.command.ts";
 import { Buckit } from "../src/Buckit.model.ts";
 import { Currency } from "../src/Currency.ts";
 import { DateInFuture } from "../src/DateInFuture.rejection.ts";
 import { InexactAmount } from "../src/InexactAmount.rejection.ts";
 import { InvalidDate } from "../src/InvalidDate.rejection.ts";
 import { NoteTooLong } from "../src/NoteTooLong.rejection.ts";
-import { agent, ana, as, ben, cash, created, forTithes, given, givenBucket, handlers, opened, openedDollars, savings, throughAgent, tithes } from "./fixtures.ts";
+import { agent, ana, as, ben, cash, forTithes, given, givenTithesInSavings, handlers, opened, openedDollars, savings, throughAgent, tithes, trip } from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
 
@@ -50,6 +50,7 @@ const givenCurrencies = [
   ...given(savings, new AccountOpened(opened)),
   ...given(cash, new AccountOpened(openedDollars)),
 ] as const;
+const forBucket = { ...request, bucketId: tithes.id };
 const anaAsks = [as(ana), throughAgent] as const;
 
 const sent = new TransferSent({
@@ -210,20 +211,10 @@ it.effect("a transfer can take the whole balance but not more", () =>
   ),
 );
 
-it.effect("a transfer beyond unallocated funds is recorded, leaves every earmark behind and the account over-earmarked", () =>
+it.effect("a transfer beyond unallocated funds that names no bucket is recorded, leaves every earmark behind and the account over-earmarked", () =>
   story(
     ...givenAccounts,
-    ...givenBucket(tithes, new BucketCreated(created)),
-    Story.given(
-      savings,
-      new MoneyEarmarked({
-        ...entry,
-        bucketId: tithes.id,
-        amount: 140_000,
-        heldAfter: 140_000,
-        earmarkedAfter: 140_000,
-      }),
-    ),
+    ...givenTithesInSavings,
     ...anaAsks,
     Story.when(new TransferMoney(request)),
     Story.then(savings, sent),
@@ -245,6 +236,211 @@ it.effect("a transfer beyond unallocated funds is recorded, leaves every earmark
       },
     ),
     Story.query(AccountDetails, { account: cash.id }, { unallocated: 30_000, earmarks: [] }),
+  ),
+);
+
+it.effect("a transfer that names a bucket moves its earmark with the money", () =>
+  story(
+    ...givenAccounts,
+    ...givenTithesInSavings,
+    ...anaAsks,
+    Story.when(new TransferMoney(forBucket)),
+    Story.then(
+      savings,
+      new TransferSent({
+        ...sent,
+        earmark: {
+          bucketId: tithes.id,
+          change: -20_000,
+          heldAfter: 120_000,
+          earmarkedAfter: 120_000,
+        },
+      }),
+    ),
+    Story.then(
+      cash,
+      new TransferReceived({
+        ...received,
+        otherSide: { ...received.otherSide, entryId: id(savings, 3) },
+        earmark: {
+          bucketId: tithes.id,
+          change: 20_000,
+          heldAfter: 20_000,
+          earmarkedAfter: 20_000,
+        },
+      }),
+    ),
+    Story.query(
+      AccountDetails,
+      { account: savings.id },
+      { balance: 130_050, unallocated: 10_050, earmarks: [forTithes(120_000)] },
+    ),
+    Story.query(
+      AccountDetails,
+      { account: cash.id },
+      { balance: 30_000, unallocated: 10_000, earmarks: [forTithes(20_000)] },
+    ),
+    Story.query(EntryList, { account: savings.id }, ({ entries: [latest] }) => {
+      expect(latest).toMatchObject({
+        kind: "transferOut",
+        earmark: { bucketId: tithes.id, change: -20_000 },
+      });
+    }),
+    Story.query(EntryList, { account: cash.id }, ({ entries: [latest] }) => {
+      expect(latest).toMatchObject({
+        kind: "transferIn",
+        earmark: { bucketId: tithes.id, change: 20_000 },
+      });
+    }),
+  ),
+);
+
+it.effect("between currencies, the bucket gives what left and holds what arrived", () =>
+  story(
+    ...givenCurrencies,
+    ...givenTithesInSavings,
+    ...anaAsks,
+    Story.when(new TransferMoney({ ...forBucket, amount: 116_000, amountArrived: 2_000 })),
+    Story.then(
+      savings,
+      new TransferSent({
+        ...entry,
+        amount: 116_000,
+        balanceAfter: 34_050,
+        otherSide: { entryId: id(cash, 2), accountId: cash.id, amount: 2_000 },
+        earmark: {
+          bucketId: tithes.id,
+          change: -116_000,
+          heldAfter: 24_000,
+          earmarkedAfter: 24_000,
+        },
+      }),
+    ),
+    Story.then(
+      cash,
+      new TransferReceived({
+        ...entry,
+        amount: 2_000,
+        balanceAfter: 12_000,
+        otherSide: { entryId: id(savings, 3), accountId: savings.id, amount: 116_000 },
+        earmark: { bucketId: tithes.id, change: 2_000, heldAfter: 2_000, earmarkedAfter: 2_000 },
+      }),
+    ),
+  ),
+);
+
+it.effect("a transfer that names a bucket can't carry more than the bucket holds in that account", () =>
+  story(
+    ...givenAccounts,
+    ...givenTithesInSavings,
+    ...anaAsks,
+    Story.when(new TransferMoney({ ...forBucket, amount: 140_001 })),
+    Story.rejected(new EarmarkExceeded({ bucketId: tithes.id, held: 140_000, amount: 140_001 })),
+    Story.when(new TransferMoney({ ...forBucket, bucketId: trip.id })),
+    Story.rejected(new EarmarkExceeded({ bucketId: trip.id, held: 0, amount: 20_000 })),
+    Story.when(new TransferMoney({ ...forBucket, amount: 150_051 })),
+    Story.rejected(new BalanceExceeded({ balance: 150_050, amount: 150_051 })),
+    Story.then(savings),
+    Story.then(cash),
+  ),
+);
+
+it.effect("an earmark can arrive in an over-earmarked account, on top of what the bucket holds there", () => {
+  const spentTo = (balanceAfter: number, amount: number) =>
+    new MoneyOutRecorded({ ...entry, amount, balanceAfter });
+  return story(
+    ...givenAccounts,
+    ...givenTithesInSavings,
+    Story.given(
+      cash,
+      new MoneyEarmarked({
+        ...entry,
+        bucketId: tithes.id,
+        amount: 10_000,
+        heldAfter: 10_000,
+        earmarkedAfter: 10_000,
+      }),
+      spentTo(4_000, 6_000),
+    ),
+    ...anaAsks,
+    Story.when(new TransferMoney(forBucket)),
+    Story.then(
+      savings,
+      new TransferSent({
+        ...sent,
+        otherSide: { ...sent.otherSide, entryId: id(cash, 4) },
+        earmark: {
+          bucketId: tithes.id,
+          change: -20_000,
+          heldAfter: 120_000,
+          earmarkedAfter: 120_000,
+        },
+      }),
+    ),
+    Story.then(
+      cash,
+      new TransferReceived({
+        ...received,
+        balanceAfter: 24_000,
+        otherSide: { ...received.otherSide, entryId: id(savings, 3) },
+        earmark: {
+          bucketId: tithes.id,
+          change: 20_000,
+          heldAfter: 30_000,
+          earmarkedAfter: 30_000,
+        },
+      }),
+    ),
+    Story.query(
+      AccountDetails,
+      { account: cash.id },
+      { unallocated: -6_000, overEarmarked: true, earmarks: [forTithes(30_000)] },
+    ),
+  );
+});
+
+it.effect("a transfer that names a bucket answers with the bucket too", () =>
+  story(
+    ...givenAccounts,
+    ...givenTithesInSavings,
+    ...anaAsks,
+    Story.when(new TransferMoney({ ...forBucket, amount: 140_000 })),
+    Story.replied({
+      command: "TransferMoney",
+      input: {
+        fromAccountId: savings.id,
+        toAccountId: cash.id,
+        amount: 140_000,
+        amountArrived: 140_000,
+        bucketId: tithes.id,
+        date: "2026-01-15",
+      },
+    }),
+    Story.then(
+      savings,
+      new TransferSent({
+        ...sent,
+        amount: 140_000,
+        balanceAfter: 10_050,
+        otherSide: { ...sent.otherSide, amount: 140_000 },
+        earmark: { bucketId: tithes.id, change: -140_000, heldAfter: 0, earmarkedAfter: 0 },
+      }),
+    ),
+    Story.then(
+      cash,
+      new TransferReceived({
+        ...received,
+        amount: 140_000,
+        balanceAfter: 150_000,
+        otherSide: { entryId: id(savings, 3), accountId: savings.id, amount: 140_000 },
+        earmark: {
+          bucketId: tithes.id,
+          change: 140_000,
+          heldAfter: 140_000,
+          earmarkedAfter: 140_000,
+        },
+      }),
+    ),
   ),
 );
 
@@ -273,6 +469,32 @@ it.effect("a transfer that would make the receiving balance inexact is refused",
     Story.then(cash),
   ),
 );
+
+it.effect("a transfer that names a bucket is refused when the receiving account couldn't hold its earmarks exactly", () => {
+  const most = Number.MAX_SAFE_INTEGER;
+  return story(
+    Story.clock("2026-01-20T08:00:00Z"),
+    ...given(savings, new AccountOpened(opened)),
+    ...given(cash, new AccountOpened({ ...opened, name: "Cash", openingBalance: most })),
+    ...givenTithesInSavings,
+    Story.given(
+      cash,
+      new MoneyEarmarked({
+        ...entry,
+        bucketId: tithes.id,
+        amount: most,
+        heldAfter: most,
+        earmarkedAfter: most,
+      }),
+      new MoneyOutRecorded({ ...entry, amount: most, balanceAfter: 0 }),
+    ),
+    ...anaAsks,
+    Story.when(new TransferMoney(forBucket)),
+    Story.rejected(new BalanceTooLarge({ balance: 0, amount: 20_000 })),
+    Story.then(savings),
+    Story.then(cash),
+  );
+});
 
 it.effect("a transfer from or to someone else's account is refused as if the account did not exist", () =>
   story(
