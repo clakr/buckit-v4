@@ -6,6 +6,8 @@ import { Currency } from "../Currency.ts";
 import { UserId } from "../User.id.ts";
 import { Account } from "./Account.aggregate.ts";
 import { AccountId } from "./Account.id.ts";
+import type { MoneyOutRecorded } from "./RecordMoneyOut.command.ts";
+import type { EntryReversed } from "./ReverseEntry.command.ts";
 
 export const AccountSummaryState = Schema.Struct({
   accountId: AccountId,
@@ -16,7 +18,10 @@ export const AccountSummaryState = Schema.Struct({
   balance: Amount,
   overdrawn: Schema.Boolean,
   unallocated: Amount,
-  overEarmarked: Schema.Boolean,
+  overEarmarked: Schema.Boolean.annotate({
+    description:
+      "When true, unallocated funds are below zero and say by how much. New earmarks are refused until enough is released.",
+  }),
   earmarks: Schema.Array(Schema.Struct({ bucketId: BucketId, amount: Amount })),
 });
 
@@ -49,6 +54,14 @@ const withEarmark = (
     ]),
   };
 
+const withMovement = (
+  account: Summary | null,
+  { balanceAfter, earmark }: Pick<MoneyOutRecorded | EntryReversed, "balanceAfter" | "earmark">,
+) =>
+  earmark === undefined
+    ? withBalance(account, balanceAfter)
+    : withEarmark(account, earmark, balanceAfter);
+
 export class AccountSummary extends Domain.View("AccountSummary", {
   from: [Account],
   key: Account,
@@ -64,12 +77,9 @@ export class AccountSummary extends Domain.View("AccountSummary", {
       ...holding(e.openingBalance, []),
     }),
     MoneyInRecorded: (account, e) => withBalance(account, e.balanceAfter),
-    MoneyOutRecorded: (account, e) => withBalance(account, e.balanceAfter),
+    MoneyOutRecorded: (account, e) => withMovement(account, e),
     AccountReconciled: (account, e) => withBalance(account, e.balanceAfter),
-    EntryReversed: (account, e) =>
-      e.earmark === undefined
-        ? withBalance(account, e.balanceAfter)
-        : withEarmark(account, e.earmark, e.balanceAfter),
+    EntryReversed: (account, e) => withMovement(account, e),
     MoneyEarmarked: (account, e) => withEarmark(account, e),
     EarmarkReleased: (account, e) => withEarmark(account, e),
   },

@@ -1,12 +1,18 @@
 import * as Domain from "@alchemy.run/domain";
+import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
+import { BucketId } from "../Bucket/Bucket.id.ts";
 import { entryFields } from "../Entry.ts";
 import { Session } from "../Session.middleware.ts";
+import { earmarkedFields } from "./earmarks.ts";
+import { EarmarkChange } from "./pastEntries.ts";
 import { recordMoneyInput, recordMoneyRejects } from "./recordMoney.ts";
 
 export class MoneyOutRecorded extends Domain.Event("MoneyOutRecorded", {
   amount: Amount,
   balanceAfter: Amount,
+  /** What it took from the bucket it names, when that bucket held something in the account. */
+  earmark: Schema.optionalKey(Schema.Struct({ ...EarmarkChange.fields, ...earmarkedFields })),
   ...entryFields,
 }) {}
 
@@ -23,12 +29,26 @@ export class RecordMoneyOut extends Domain.Command(
   "RecordMoneyOut",
   {
     middleware: [Session],
-    input: recordMoneyInput,
+    input: {
+      ...recordMoneyInput,
+      bucketId: Schema.optionalKey(BucketId),
+    },
     events: [MoneyOutRecorded],
     rejects: [
       ...recordMoneyRejects,
       BalanceExceeded,
     ],
+    reply: {
+      fromBucket: Amount.annotate({
+        description: "How much of the amount came from what the bucket held in this account.",
+      }),
+      fromUnallocated: Amount.annotate({
+        description: "How much of the amount came from unallocated funds.",
+      }),
+    },
   },
-  { description: "Record money that left an account to somewhere outside buckit, such as a purchase." },
+  {
+    description:
+      "Record money that left an account to somewhere outside buckit, such as a purchase. It can name the bucket it was for, which then holds that much less in the account. What the bucket doesn't hold there comes from unallocated funds, as does everything when no bucket is named. Money out that exceeds unallocated funds is still recorded, and leaves the account over-earmarked: ask the user which earmarks to release.",
+  },
 ) {}

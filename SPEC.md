@@ -37,7 +37,7 @@
 - Money out that exceeds unallocated funds is recorded. The account becomes over-earmarked, the agent is told, and new earmarks are refused until it is resolved.
 - Money out that exceeds the balance is refused.
 - Transfers out and debt payments follow the same balance and over-earmarking rules as money out.
-- Money out that names a bucket or goal holding less than the amount uses what is there and takes the rest from unallocated funds. The agent is told.
+- Money out that names a bucket or goal holding less than the amount uses what is there and takes the rest from unallocated funds. The agent is told. The entry lists the bucket or goal only when something was taken from it.
 - Corrections (reversals and reconciliations) are never refused for what they do to the balance, unless the balance or the difference would be too large to be exact. They can leave an account overdrawn or over-earmarked.
 - An earmark can move between buckets and goals within one account in one step.
 - A transfer leaves earmarks behind unless it names a bucket or goal. Then the earmark moves with the money.

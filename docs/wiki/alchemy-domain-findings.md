@@ -68,3 +68,9 @@ Found on 2026-12-31 while building *Set money aside in buckets*, on the same ver
 - Receipts of decisions and of aggregate commands are kept apart, even on one instance. A request ID used for money in and then for an earmark on the same account records both.
 - `Prove.report` can't find a second decision when files it needs were loaded for the first one. Each decision has a proof file of its own, which also checks the account's rules.
 - Every event a story's `when` commits has to be asserted, or the story fails. Setup goes in `given`.
+
+## From spending from a bucket
+
+Found on 2026-12-31 while building *Spend from a bucket*, on the same version.
+
+- Money out now looks up what its bucket holds, so its rules are `Bounded` in the proof, tried with up to two buckets, instead of proved for any number. The account's proof takes about 100 seconds, so its time limit is 300.

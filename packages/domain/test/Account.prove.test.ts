@@ -16,7 +16,7 @@ const proving = Prove.report(Account, {
 
 // The prover tries a map from the state with up to two entries. Only these commands look inside one,
 // so their rules are checked that far, and everything else is proved for any number of entries.
-const looksInside = ["ReverseEntry", "ReleaseEarmark"];
+const looksInside = ["RecordMoneyOut", "ReverseEntry", "ReleaseEarmark"];
 
 it.effect(
   "recording money and correcting it always keep the account's rules",
@@ -33,7 +33,7 @@ it.effect(
       );
       expect(kept, Prove.render(report)).toBe(true);
       expect(report.commands).toHaveLength(6);
-      expect(report.transitions).toHaveLength(7);
+      expect(report.transitions).toHaveLength(8);
       expect(report.initial).toBe(true);
       // Earmarking has a proof of its own.
       expect(report.outside).toEqual(["MoneyEarmarked"]);
@@ -42,5 +42,5 @@ it.effect(
         expect(dies).toBeUndefined();
       }
     }).pipe(Effect.provide(NodeServices.layer)),
-  120_000,
+  300_000,
 );

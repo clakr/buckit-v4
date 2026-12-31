@@ -36,7 +36,7 @@ import { DateInFuture } from "../src/DateInFuture.rejection.ts";
 import { InexactAmount } from "../src/InexactAmount.rejection.ts";
 import { InvalidDate } from "../src/InvalidDate.rejection.ts";
 import { NoteTooLong } from "../src/NoteTooLong.rejection.ts";
-import { agent, ana, as, ben, cash, created, given, givenBucket, handlers, listed, opened, refusedAsReused, savings, throughAgent, tithes, trip } from "./fixtures.ts";
+import { agent, ana, as, ben, cash, created, forTithes, forTrip, given, givenBucket, handlers, listed, opened, refusedAsReused, savings, throughAgent, tithes, trip } from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
 
@@ -65,8 +65,6 @@ const setAside = {
 const earmarked = new MoneyEarmarked(setAside);
 const released = (amount: number, left: number) =>
   new EarmarkReleased({ ...setAside, amount, heldAfter: left, earmarkedAfter: left });
-const forTithes = (amount: number) => ({ bucketId: tithes.id, name: "Tithes", amount });
-const forTrip = (amount: number) => ({ bucketId: trip.id, name: "Trip", amount });
 const givenEarmark = [...givenAll, Story.given(savings, earmarked)] as const;
 
 it.effect("an earmark sets money aside for a bucket while it stays in the account", () =>

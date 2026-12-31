@@ -8,7 +8,7 @@ import { BucketId } from "../Bucket/Bucket.id.ts";
 export const Earmarks = Schema.HashMap(BucketId, Amount);
 type Earmarks = typeof Earmarks.Type;
 
-/** What recording an earmark or a release leaves set aside in the account. */
+/** What an entry that changed a bucket leaves set aside in the account. */
 export const earmarkedFields = {
   heldAfter: Amount.annotate({ description: "What the bucket then holds in this account." }),
   earmarkedAfter: Amount.annotate({ description: "What all buckets then hold in this account." }),

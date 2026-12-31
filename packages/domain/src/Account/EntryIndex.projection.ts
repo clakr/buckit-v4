@@ -28,6 +28,11 @@ export class EntryIndex extends Domain.Projection("EntryIndex", {
   on: indexed,
 }) {}
 
+const bucketChange = ({ earmark }: Pick<MoneyOutRecorded | EntryReversed, "earmark">) =>
+  earmark === undefined
+    ? {}
+    : { earmark: { bucketId: earmark.bucketId, change: earmark.change } };
+
 const whatItRecords = (event: InstanceType<(typeof indexed)[number]>) => {
   switch (event._tag) {
     case "AccountOpened":
@@ -35,15 +40,13 @@ const whatItRecords = (event: InstanceType<(typeof indexed)[number]>) => {
     case "MoneyInRecorded":
       return { kind: "moneyIn", amount: event.amount } as const;
     case "MoneyOutRecorded":
-      return { kind: "moneyOut", amount: event.amount } as const;
+      return { kind: "moneyOut", amount: event.amount, ...bucketChange(event) } as const;
     case "EntryReversed":
       return {
         kind: "reversal",
         amount: event.change,
         reverses: event.reverses,
-        ...(event.earmark === undefined
-          ? {}
-          : { earmark: { bucketId: event.earmark.bucketId, change: event.earmark.change } }),
+        ...bucketChange(event),
       } as const;
     case "AccountReconciled":
       return { kind: "reconciliation", amount: event.difference } as const;

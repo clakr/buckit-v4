@@ -84,6 +84,9 @@ export const accountFor = (
 const areExact = (balance: number, earmarked: number) =>
   isExact(balance) && isExact(earmarked) && isExact(balance - earmarked);
 
+/** How much of an amount a bucket can cover with what it holds in the account. */
+const coveredBy = (held: number, amount: number) => (held < amount ? held : amount);
+
 /** The account once an entry was recorded on it. */
 const withEntry = (
   account: typeof AccountState.Type,
@@ -112,6 +115,23 @@ const withEarmark = (
   earmarked: earmarkedAfter,
   earmarks: withHeld(account.earmarks, bucketId, heldAfter),
 });
+
+/** The open account once an entry changed its balance and, for some, what a bucket holds in it. */
+const withMovement = (
+  account: typeof Open.Type,
+  place: number,
+  entry: { readonly change: number; readonly date: string },
+  { balanceAfter, earmark }: Pick<MoneyOutRecorded | EntryReversed, "balanceAfter" | "earmark">,
+) => {
+  if (earmark === undefined) return withEntry(account, place, entry, balanceAfter);
+  const { bucketId, change } = earmark;
+  return withEntry(
+    withEarmark(account, earmark),
+    place,
+    { ...entry, earmark: { bucketId, change } },
+    balanceAfter,
+  );
+};
 
 export class Account extends Domain.Aggregate("Account", {
   id: AccountId,
@@ -147,11 +167,25 @@ export class Account extends Domain.Aggregate("Account", {
       if (cmd.amount > account.balance) {
         return yield* new BalanceExceeded({ balance: account.balance, amount: cmd.amount });
       }
+      const recorded = {
+        amount: cmd.amount,
+        balanceAfter: account.balance - whole(cmd.amount),
+        ...entryOf(cmd, userId, agentId),
+      };
+      if (cmd.bucketId === undefined) return [new MoneyOutRecorded(recorded)];
+      const { bucketId } = cmd;
+      const held = heldFor(account.earmarks, bucketId);
+      if (held === 0) return [new MoneyOutRecorded(recorded)];
+      const taken = coveredBy(held, whole(cmd.amount));
       return [
         new MoneyOutRecorded({
-          amount: cmd.amount,
-          balanceAfter: account.balance - whole(cmd.amount),
-          ...entryOf(cmd, userId, agentId),
+          ...recorded,
+          earmark: {
+            bucketId,
+            change: 0 - taken,
+            heldAfter: held - taken,
+            earmarkedAfter: account.earmarked - taken,
+          },
         }),
       ];
     }),
@@ -263,8 +297,10 @@ export class Account extends Domain.Aggregate("Account", {
     }),
     MoneyInRecorded: (s, e, { seq }) =>
       withEntry(s, seq, { change: e.amount, date: e.date }, e.balanceAfter),
-    MoneyOutRecorded: (s, e, { seq }) =>
-      withEntry(s, seq, { change: 0 - whole(e.amount), date: e.date }, e.balanceAfter),
+    MoneyOutRecorded: (s, e, { seq }) => {
+      if (s._tag !== "Open") return s;
+      return withMovement(s, seq, { change: 0 - whole(e.amount), date: e.date }, e);
+    },
     AccountReconciled: (s, e, { seq }) =>
       withEntry(s, seq, { change: e.difference, date: e.date }, e.balanceAfter),
     EntryReversed: (s, e, { seq }) => {
@@ -273,15 +309,7 @@ export class Account extends Domain.Aggregate("Account", {
         ...s,
         entries: withReversal(s.entries, placeOf(e.reverses), String(seq)),
       };
-      const entry = { change: e.change, date: e.date };
-      if (e.earmark === undefined) return withEntry(reversed, seq, entry, e.balanceAfter);
-      const { bucketId, change } = e.earmark;
-      return withEntry(
-        withEarmark(reversed, e.earmark),
-        seq,
-        { ...entry, earmark: { bucketId, change } },
-        e.balanceAfter,
-      );
+      return withMovement(reversed, seq, { change: e.change, date: e.date }, e);
     },
     MoneyEarmarked: (s, e, { seq }) => {
       if (s._tag !== "Open") return s;
@@ -295,6 +323,11 @@ export class Account extends Domain.Aggregate("Account", {
     },
   },
   reply: {
+    RecordMoneyOut: (_, events) => {
+      const [{ amount, earmark }] = events as readonly [MoneyOutRecorded];
+      const change = earmark?.change ?? 0;
+      return { fromBucket: 0 - change, fromUnallocated: amount + change };
+    },
     ReverseEntry: (_, events) => {
       const [{ earmark }] = events as readonly [EntryReversed];
       return { notTakenBack: earmark?.notTakenBack ?? 0 };
@@ -333,9 +366,15 @@ export class Account extends Domain.Aggregate("Account", {
         after._tag === "Open" &&
         after.balance === before.balance &&
         after.earmarked === before.earmarked - whole(command.amount)),
-    MoneyInAndOutAndReconciliationsLeaveEarmarks: ({ before, after, command }) =>
+    MoneyOutTakesFromEarmarksOnlyWhatItsBucketHolds: ({ before, after, command }) => {
+      if (command._tag !== "RecordMoneyOut") return true;
+      if (before._tag !== "Open" || after._tag !== "Open") return false;
+      const held =
+        command.bucketId === undefined ? 0 : heldFor(before.earmarks, command.bucketId);
+      return after.earmarked === before.earmarked - coveredBy(held, whole(command.amount));
+    },
+    MoneyInAndReconciliationsLeaveEarmarks: ({ before, after, command }) =>
       (command._tag !== "RecordMoneyIn" &&
-        command._tag !== "RecordMoneyOut" &&
         command._tag !== "ReconcileAccount") ||
       (before._tag === "Open" &&
         after._tag === "Open" &&

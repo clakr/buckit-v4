@@ -67,6 +67,10 @@ export const given = (account: typeof savings, event: AccountOpened) =>
 
 export const created = { ownerId: ana, name: "Tithes", userId: ana, agentId: agent };
 
+/** What an account shows it holds for a bucket. */
+export const forTithes = (amount: number) => ({ bucketId: tithes.id, name: "Tithes", amount });
+export const forTrip = (amount: number) => ({ bucketId: trip.id, name: "Trip", amount });
+
 export const bucketNameOf = (owner: UserId, name: string) =>
   BucketNameClaim.ref(bucketNameClaimId(owner, name));
 

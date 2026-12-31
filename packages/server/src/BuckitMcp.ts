@@ -71,7 +71,7 @@ const writeTool = <
 /** A tool that records an entry on an account given by its name or ID. */
 const accountTool = <const Name extends string, Amounts extends Schema.Struct.Fields>(
   name: Name,
-  command: typeof RecordMoneyIn | typeof RecordMoneyOut | typeof ReconcileAccount,
+  command: typeof RecordMoneyIn | typeof ReconcileAccount,
   amounts: Amounts,
 ) =>
   writeTool(
@@ -112,7 +112,23 @@ const earmarkTool = <const Name extends string>(
 
 const tools = Toolkit.make(
   accountTool("record_money_in", RecordMoneyIn, { amount: RecordMoneyIn.fields.amount }),
-  accountTool("record_money_out", RecordMoneyOut, { amount: RecordMoneyOut.fields.amount }),
+  writeTool(
+    "record_money_out",
+    `${RecordMoneyOut.annotations.description} ${accountNow}`,
+    {
+      ...AccountDetails.definition.input!,
+      amount: RecordMoneyOut.fields.amount,
+      bucket: Schema.optionalKey(BucketDetails.definition.input!.bucket),
+      date: RecordMoneyOut.fields.date,
+      note: RecordMoneyOut.fields.note,
+    },
+    [
+      ...RecordMoneyOut.rejects,
+      ...AccountDetails.definition.rejects!,
+      ...BucketDetails.definition.rejects!,
+    ],
+    Schema.Struct({ ...ShownAccount.fields, ...RecordMoneyOut.reply.fields }),
+  ),
   accountTool("reconcile_account", ReconcileAccount, { balance: ReconcileAccount.fields.balance }),
   writeTool(
     "reverse_entry",
@@ -279,9 +295,19 @@ const ToolsLive = tools.toLayer(
       record_money_in: onAccount((client, accountId, { requestId, account, ...input }) =>
         client.RecordMoneyIn({ ...input, accountId }, { commandId: requestId }),
       ),
-      record_money_out: onAccount((client, accountId, { requestId, account, ...input }) =>
-        client.RecordMoneyOut({ ...input, accountId }, { commandId: requestId }),
-      ),
+      record_money_out: Effect.fn(function* ({ requestId, account, bucket, ...input }) {
+        const client = yield* buckit;
+        const { accountId } = yield* client.AccountDetails({ account });
+        const named =
+          bucket === undefined
+            ? {}
+            : { bucketId: (yield* client.BucketDetails({ bucket })).bucketId };
+        const receipt = yield* client.RecordMoneyOut(
+          { ...input, ...named, accountId },
+          { commandId: requestId },
+        );
+        return { ...(yield* accountAfter(client, accountId, receipt)), ...receipt.reply };
+      }, inProcess, Effect.scoped),
       reconcile_account: onAccount((client, accountId, { requestId, account, ...input }) =>
         client.ReconcileAccount({ ...input, accountId }, { commandId: requestId }),
       ),
