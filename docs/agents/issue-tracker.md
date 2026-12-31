@@ -9,12 +9,12 @@ This repo is public and noteit is private. Never put noteit user, space or sourc
 ## Conventions
 
 - **Find the project**: `ListProjects`, then the one named Buckit.
-- **Create a ticket**: `CreateTask`. The first line of the description is its triage role: see `triage-labels.md`.
+- **Create a ticket**: `CreateTask`, with its triage role in `labels`: see `triage-labels.md`.
 - **Read a ticket**: `TaskContext`. It takes the full id or its first 8 characters.
 - **List tickets**: `ProjectOutline` with `leaveOutCompleted: true`.
 - **Make a ticket part of a spec**: create it with the spec's task as `parentId`.
 - **Blocking**: `AddBlocker`. A subtask can't be blocked by its parent.
-- **Find work that can start**: `ReadyTasks`, then keep those whose role is `ready-for-agent`.
+- **Find work that can start**: `ReadyTasks` with `label: ready-for-agent`.
 - **Comment**: `AddNote`.
 - **Claim**: `StartTask`, before any other work.
 - **Close**: `CompleteTask` with an `outcome`. Then check `parentReady` in the reply.

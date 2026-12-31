@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import { Account } from "../src/Account/Account.aggregate.ts";
 import { AccountId } from "../src/Account/Account.id.ts";
-import { AccountDetails, AccountNotFound } from "../src/Account/AccountDetails.query.ts";
+import { AccountDetails, AccountNotFound, SeveralAccountsMatch } from "../src/Account/AccountDetails.query.ts";
 import { AccountList } from "../src/Account/AccountList.query.ts";
 import { AccountNameClaim } from "../src/Account/AccountNameClaim.aggregate.ts";
 import { accountNameClaimId } from "../src/Account/AccountNameClaim.id.ts";
@@ -110,7 +110,52 @@ it.effect("a user reads their own account", () =>
   story(
     ...given(savings, new AccountOpened(opened)),
     as(ana),
-    Story.query(AccountDetails, { accountId: savings.id }, listed),
+    Story.query(AccountDetails, { account: savings.id }, listed),
+  ),
+);
+
+it.effect("a user reads an account by its name, ignoring case and spacing", () =>
+  story(
+    ...given(savings, new AccountOpened(opened)),
+    as(ana),
+    Story.query(AccountDetails, { account: "BPI Savings" }, listed),
+    Story.query(AccountDetails, { account: " bpi  SAVINGS " }, listed),
+  ),
+);
+
+it.effect("part of a name is never enough, but the refusal lists the accounts it is part of", () =>
+  story(
+    ...given(savings, new AccountOpened(opened)),
+    ...given(cash, new AccountOpened({ ...opened, name: "Cash" })),
+    as(ana),
+    Story.query(AccountDetails, { account: "bpi" }),
+    Story.rejected(
+      new AccountNotFound({
+        account: "bpi",
+        similar: [{ accountId: savings.id, name: "BPI Savings" }],
+      }),
+    ),
+    Story.query(AccountDetails, { account: "Wise" }),
+    Story.rejected(new AccountNotFound({ account: "Wise", similar: [] })),
+  ),
+);
+
+it.effect("a request that matches several accounts is refused with the matches listed", () =>
+  story(
+    ...given(savings, new AccountOpened(opened)),
+    ...given(cash, new AccountOpened({ ...opened, name: savings.id })),
+    as(ana),
+    Story.query(AccountDetails, { account: savings.id }),
+    Story.rejected(
+      new SeveralAccountsMatch({
+        account: savings.id,
+        matches: [
+          { accountId: cash.id, name: savings.id },
+          { accountId: savings.id, name: "BPI Savings" },
+        ],
+      }),
+    ),
+    Story.query(AccountDetails, { account: "BPI Savings" }, listed),
   ),
 );
 
@@ -118,10 +163,10 @@ it.effect("reading someone else's account is refused as if it did not exist", ()
   story(
     ...given(savings, new AccountOpened(opened)),
     as(ben),
-    Story.query(AccountDetails, { accountId: savings.id }),
-    Story.rejected(new AccountNotFound({ accountId: savings.id })),
-    Story.query(AccountDetails, { accountId: cash.id }),
-    Story.rejected(new AccountNotFound({ accountId: cash.id })),
+    ...[savings.id, cash.id, "BPI Savings", "BPI"].flatMap((account) => [
+      Story.query(AccountDetails, { account }),
+      Story.rejected(new AccountNotFound({ account, similar: [] })),
+    ]),
   ),
 );
 
@@ -169,7 +214,7 @@ it.effect("an account name is shown as typed", () =>
     Story.when(new OpenAccount({ ...request, name: "bpi  Savings " })),
     Story.then(savings, new AccountOpened({ ...opened, name: "bpi  Savings " })),
     Story.then(nameOf(ana, "BPI Savings"), new AccountNameClaimed({ accountId: savings.id })),
-    Story.query(AccountDetails, { accountId: savings.id }, { ...listed, name: "bpi  Savings " }),
+    Story.query(AccountDetails, { account: savings.id }, { ...listed, name: "bpi  Savings " }),
   ),
 );
 
@@ -268,6 +313,34 @@ it.effect("an account ID already in use is refused", () =>
   ),
 );
 
+it.effect("repeating a request ID records nothing new", () =>
+  story(
+    as(ana),
+    throughAgent,
+    Story.when(new OpenAccount(request), { commandId: "request-1" }),
+    Story.then(savings, new AccountOpened(opened)),
+    Story.then(nameOf(ana, "BPI Savings"), new AccountNameClaimed({ accountId: savings.id })),
+    Story.when(new OpenAccount(request), { commandId: "request-1" }),
+    Story.then(savings),
+    Story.then(nameOf(ana, "BPI Savings")),
+    Story.query(AccountList, {}, [listed]),
+  ),
+);
+
+it.effect("repeating a request ID records nothing new, even when the rest of the request changed", () =>
+  story(
+    as(ana),
+    throughAgent,
+    Story.when(new OpenAccount(request), { commandId: "request-1" }),
+    Story.then(savings, new AccountOpened(opened)),
+    Story.then(nameOf(ana, "BPI Savings"), new AccountNameClaimed({ accountId: savings.id })),
+    Story.when(new OpenAccount({ ...request, openingBalance: 1 }), { commandId: "request-1" }),
+    Story.then(savings),
+    Story.then(nameOf(ana, "BPI Savings")),
+    Story.query(AccountList, {}, [listed]),
+  ),
+);
+
 for (const [code, decimals] of [
   ["PHP", 2],
   ["JPY", 0],
@@ -288,7 +361,7 @@ for (const [code, decimals] of [
       Story.then(nameOf(ana, "BPI Savings"), new AccountNameClaimed({ accountId: savings.id })),
       Story.query(
         AccountDetails,
-        { accountId: savings.id },
+        { account: savings.id },
         { ...listed, currency, decimals, balance: 1_234 },
       ),
     );

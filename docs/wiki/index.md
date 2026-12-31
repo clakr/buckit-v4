@@ -11,7 +11,7 @@ This wiki is public. Keep out personal details, secrets and noteit ids.
 ## Decisions
 
 - [Design session](design-session.md): why the main product and technical choices were made.
-- [Tracker without labels](tracker-without-labels.md): why the triage role is a line in the description.
+- [Tracker without labels](tracker-without-labels.md): why the triage role was a line in the description until noteit got labels.
 
 ## Progress
 

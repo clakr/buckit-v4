@@ -26,7 +26,7 @@ Specs and tickets live in the Buckit project in noteit, not in GitHub Issues. Se
 
 ### Triage labels
 
-The five default roles, mapped onto noteit because it has no labels. See `docs/agents/triage-labels.md`.
+The five default roles, as labels in noteit. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
