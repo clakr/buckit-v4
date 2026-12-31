@@ -10,3 +10,4 @@
 - On 2026-12-30, the user said they will generate the shadcn preset themselves on shadcn's website. Setting up shadcn/ui and UI SDK is its own ticket and waits for that preset.
 - On 2026-12-30, the user confirmed how this works: plain HTML until shadcn/ui is installed, then shadcn/ui components, still with no styling added. They also had everything bootstrapped in the web app removed. Tailwind went with it and comes back in the shadcn/ui ticket.
 - On 2026-12-30, the user said they want buckit deployed only after they have finished shopping for a domain. This replaced the plan to start on `workers.dev`. Work that runs locally carries on meanwhile.
+- On 2026-12-31, the user gave their shadcn preset, `buFzX60`, and approved the setup plan. The preset's own global styling (font, colours and Tailwind's reset) is kept, nothing is added beyond it, no component is installed before a page needs it, and UI SDK is pinned to an exact version while it is in beta.
