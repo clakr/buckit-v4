@@ -7,7 +7,7 @@ import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { entryOf } from "../Entry.ts";
-import { noteOf } from "../recorded.ts";
+import { noteOf, recorded } from "../recorded.ts";
 import { Account, accountFor } from "./Account.aggregate.ts";
 import { heldFor, isClosedIn } from "./earmarks.ts";
 import { EarmarkMoved, MoveEarmark, SameBucket } from "./MoveEarmark.command.ts";
@@ -49,7 +49,7 @@ export class EarmarkMoving extends Domain.Decision(MoveEarmark, {
     ];
   }),
   reply: (_, events) => {
-    const [moved] = events as readonly [EarmarkMoved];
+    const moved = recorded(events, "EarmarkMoved");
     const { from, to, amount, date } = moved;
     return {
       command: "MoveEarmark",

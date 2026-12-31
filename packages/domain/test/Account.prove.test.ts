@@ -29,7 +29,8 @@ it.effect(
       ];
       const kept = rules.every(
         ({ command, verdict }) =>
-          verdict._tag === "Proved" || (looksInside.includes(command) && verdict._tag === "Bounded"),
+          verdict._tag === "Proved" ||
+          (looksInside.includes(command) && verdict._tag === "Bounded"),
       );
       expect(kept, Prove.render(report)).toBe(true);
       expect(report.commands).toHaveLength(6);

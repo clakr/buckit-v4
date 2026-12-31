@@ -52,9 +52,7 @@ export class Bucket extends Domain.Aggregate("Bucket", {
     BucketUsedInAccount: (s, e) =>
       s._tag === "Open" ? { ...s, accounts: withAccount(s.accounts, e.accountId) } : s,
     BucketClosed: (s) =>
-      s._tag === "Open"
-        ? { _tag: "Closed" as const, ownerId: s.ownerId, accounts: s.accounts }
-        : s,
+      s._tag === "Open" ? { _tag: "Closed" as const, ownerId: s.ownerId, accounts: s.accounts } : s,
   },
   transitions: {
     AClosedBucketStaysClosed: ({ before, after }) =>

@@ -6,6 +6,7 @@ import { CurrentUser } from "../CurrentUser.context.ts";
 import { isBlank, isTooLong, longestName } from "../Name.ts";
 import { NameTooLong } from "../NameTooLong.rejection.ts";
 import { NotOwner } from "../NotOwner.rejection.ts";
+import { recorded } from "../recorded.ts";
 import { isUuid } from "../Uuid.ts";
 import { Bucket } from "./Bucket.aggregate.ts";
 import { BucketNameClaim } from "./BucketNameClaim.aggregate.ts";
@@ -44,7 +45,7 @@ export class BucketCreation extends Domain.Decision(CreateBucket, {
     ];
   }),
   reply: (_, events) => {
-    const [{ ownerId, name }] = events as readonly [BucketCreated, BucketNameClaimed];
+    const { ownerId, name } = recorded(events, "BucketCreated");
     return { command: "CreateBucket", input: { ownerId, name } };
   },
   transitions: {

@@ -28,7 +28,19 @@ import { NameTooLong } from "../src/NameTooLong.rejection.ts";
 import { NoteTooLong } from "../src/NoteTooLong.rejection.ts";
 import { NotOwner } from "../src/NotOwner.rejection.ts";
 import { UserId } from "../src/User.id.ts";
-import { ana, as, ben, cash, given, handlers, listed, nameOf, opened, savings, throughAgent } from "./fixtures.ts";
+import {
+  ana,
+  as,
+  ben,
+  cash,
+  given,
+  handlers,
+  listed,
+  nameOf,
+  opened,
+  savings,
+  throughAgent,
+} from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
 
@@ -57,12 +69,26 @@ it.effect("the list shows each account in its own currency", () =>
     ...given(savings, new AccountOpened(opened)),
     ...given(
       cash,
-      new AccountOpened({ ...opened, name: "Cash", currency: Currency.make("JPY"), decimals: 0, openingBalance: 0 }),
+      new AccountOpened({
+        ...opened,
+        name: "Cash",
+        currency: Currency.make("JPY"),
+        decimals: 0,
+        openingBalance: 0,
+      }),
     ),
     as(ana),
     Story.query(AccountList, {}, [
       listed,
-      { ...listed, accountId: cash.id, name: "Cash", currency: Currency.make("JPY"), decimals: 0, balance: 0, unallocated: 0 },
+      {
+        ...listed,
+        accountId: cash.id,
+        name: "Cash",
+        currency: Currency.make("JPY"),
+        decimals: 0,
+        balance: 0,
+        unallocated: 0,
+      },
     ]),
   ),
 );
@@ -288,18 +314,20 @@ it.effect("sending the same write again with its request ID records nothing new"
   ),
 );
 
-it.effect("repeating a request ID for the same account records nothing new, even with another balance", () =>
-  story(
-    as(ana),
-    throughAgent,
-    Story.when(new OpenAccount(request), { commandId: "request-1" }),
-    Story.then(savings, new AccountOpened(opened)),
-    Story.then(nameOf(ana, "BPI Savings"), new AccountNameClaimed({ accountId: savings.id })),
-    Story.when(new OpenAccount({ ...request, openingBalance: 1 }), { commandId: "request-1" }),
-    Story.then(savings),
-    Story.then(nameOf(ana, "BPI Savings")),
-    Story.query(AccountList, {}, [listed]),
-  ),
+it.effect(
+  "repeating a request ID for the same account records nothing new, even with another balance",
+  () =>
+    story(
+      as(ana),
+      throughAgent,
+      Story.when(new OpenAccount(request), { commandId: "request-1" }),
+      Story.then(savings, new AccountOpened(opened)),
+      Story.then(nameOf(ana, "BPI Savings"), new AccountNameClaimed({ accountId: savings.id })),
+      Story.when(new OpenAccount({ ...request, openingBalance: 1 }), { commandId: "request-1" }),
+      Story.then(savings),
+      Story.then(nameOf(ana, "BPI Savings")),
+      Story.query(AccountList, {}, [listed]),
+    ),
 );
 
 for (const [code, decimals] of [
@@ -350,7 +378,9 @@ for (const openingBalance of [0, Number.MAX_SAFE_INTEGER]) {
       Story.when(new OpenAccount({ ...request, openingBalance })),
       Story.then(savings, new AccountOpened({ ...opened, openingBalance })),
       Story.then(nameOf(ana, "BPI Savings"), new AccountNameClaimed({ accountId: savings.id })),
-      Story.query(AccountList, {}, [{ ...listed, balance: openingBalance, unallocated: openingBalance }]),
+      Story.query(AccountList, {}, [
+        { ...listed, balance: openingBalance, unallocated: openingBalance },
+      ]),
     ),
   );
 }

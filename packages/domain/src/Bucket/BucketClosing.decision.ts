@@ -70,9 +70,15 @@ export class BucketClosing extends Domain.Decision(CloseBucket, {
     const { date } = cmd;
     if (holding.length > 0) {
       if (date === undefined) {
-        return yield* new BucketStillHolds({ accountIds: holding.map(({ account }) => account.id) });
+        return yield* new BucketStillHolds({
+          accountIds: holding.map(({ account }) => account.id),
+        });
       }
-      const refusal = releaseRefusal(date, holding.map(({ state }) => state.opened), now);
+      const refusal = releaseRefusal(
+        date,
+        holding.map(({ state }) => state.opened),
+        now,
+      );
       if (refusal !== undefined) return yield* refusal;
     }
     return [
@@ -107,8 +113,7 @@ export class BucketClosing extends Domain.Decision(CloseBucket, {
     AClosedBucketHoldsNothingInAnyAccount: ({ after, command }) =>
       after.bucket._tag === "Closed" &&
       after.accounts.every(
-        (account) =>
-          account._tag !== "Open" || heldFor(account.earmarks, command.bucketId) === 0,
+        (account) => account._tag !== "Open" || heldFor(account.earmarks, command.bucketId) === 0,
       ),
     AClosedBucketFreesItsName: ({ after }) => after.claim._tag === "Free",
     ABucketIsClosedOnlyByItsOwner: Effect.fn(function* ({ before }) {

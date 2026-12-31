@@ -1,15 +1,11 @@
 import { Story } from "@alchemy.run/domain/Story";
 import { it } from "@effect/vitest";
-import { AccountId } from "../src/Account/Account.id.ts";
 import { AccountDetails } from "../src/Account/AccountDetails.query.ts";
 import { AccountNotFound } from "../src/Account/AccountNotFound.rejection.ts";
 import { BalanceTooLarge } from "../src/Account/BalanceTooLarge.rejection.ts";
 import { DateBeforeOpening } from "../src/Account/DateBeforeOpening.rejection.ts";
 import { AccountOpened } from "../src/Account/OpenAccount.command.ts";
-import {
-  MoneyInRecorded,
-  RecordMoneyIn,
-} from "../src/Account/RecordMoneyIn.command.ts";
+import { MoneyInRecorded, RecordMoneyIn } from "../src/Account/RecordMoneyIn.command.ts";
 import {
   BalanceExceeded,
   MoneyOutRecorded,
@@ -21,7 +17,20 @@ import { DateInFuture } from "../src/DateInFuture.rejection.ts";
 import { InexactAmount } from "../src/InexactAmount.rejection.ts";
 import { InvalidDate } from "../src/InvalidDate.rejection.ts";
 import { NoteTooLong } from "../src/NoteTooLong.rejection.ts";
-import { agent, ana, as, ben, cash, given, handlers, listed, opened, refusedAsReused, savings, throughAgent } from "./fixtures.ts";
+import {
+  agent,
+  ana,
+  as,
+  ben,
+  cash,
+  given,
+  handlers,
+  listed,
+  opened,
+  refusedAsReused,
+  savings,
+  throughAgent,
+} from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
 
@@ -39,7 +48,11 @@ it.effect("money in raises the balance", () =>
     throughAgent,
     Story.when(new RecordMoneyIn(request)),
     Story.then(savings, new MoneyInRecorded({ ...entry, amount: 50_000, balanceAfter: 200_050 })),
-    Story.query(AccountDetails, { account: "BPI Savings" }, { ...listed, balance: 200_050, unallocated: 200_050 }),
+    Story.query(
+      AccountDetails,
+      { account: "BPI Savings" },
+      { ...listed, balance: 200_050, unallocated: 200_050 },
+    ),
   ),
 );
 
@@ -51,25 +64,31 @@ it.effect("money out lowers the balance", () =>
     throughAgent,
     Story.when(new RecordMoneyOut(request)),
     Story.then(savings, new MoneyOutRecorded({ ...entry, amount: 50_000, balanceAfter: 100_050 })),
-    Story.query(AccountDetails, { account: "BPI Savings" }, { ...listed, balance: 100_050, unallocated: 100_050 }),
+    Story.query(
+      AccountDetails,
+      { account: "BPI Savings" },
+      { ...listed, balance: 100_050, unallocated: 100_050 },
+    ),
   ),
 );
 
-it.effect("money out can take the whole balance but not more, and the refusal says the balance", () =>
-  story(
-    today,
-    ...givenSavings,
-    as(ana),
-    throughAgent,
-    Story.when(new RecordMoneyOut({ ...request, amount: 150_051 })),
-    Story.rejected(new BalanceExceeded({ balance: 150_050, amount: 150_051 })),
-    Story.then(savings),
-    Story.when(new RecordMoneyOut({ ...request, amount: 150_050 })),
-    Story.then(savings, new MoneyOutRecorded({ ...entry, amount: 150_050, balanceAfter: 0 })),
-    Story.when(new RecordMoneyOut({ ...request, amount: 1 })),
-    Story.rejected(new BalanceExceeded({ balance: 0, amount: 1 })),
-    Story.then(savings),
-  ),
+it.effect(
+  "money out can take the whole balance but not more, and the refusal says the balance",
+  () =>
+    story(
+      today,
+      ...givenSavings,
+      as(ana),
+      throughAgent,
+      Story.when(new RecordMoneyOut({ ...request, amount: 150_051 })),
+      Story.rejected(new BalanceExceeded({ balance: 150_050, amount: 150_051 })),
+      Story.then(savings),
+      Story.when(new RecordMoneyOut({ ...request, amount: 150_050 })),
+      Story.then(savings, new MoneyOutRecorded({ ...entry, amount: 150_050, balanceAfter: 0 })),
+      Story.when(new RecordMoneyOut({ ...request, amount: 1 })),
+      Story.rejected(new BalanceExceeded({ balance: 0, amount: 1 })),
+      Story.then(savings),
+    ),
 );
 
 it.effect("money out is held against the balance as it is now, whatever its date", () =>

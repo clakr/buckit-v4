@@ -26,7 +26,24 @@ import { DateInFuture } from "../src/DateInFuture.rejection.ts";
 import { InexactAmount } from "../src/InexactAmount.rejection.ts";
 import { InvalidDate } from "../src/InvalidDate.rejection.ts";
 import { NoteTooLong } from "../src/NoteTooLong.rejection.ts";
-import { agent, ana, as, ben, created, forTithes, forTrip, given, givenBucket, handlers, opened, savings, throughAgent, tithes, trip, usedIn } from "./fixtures.ts";
+import {
+  agent,
+  ana,
+  as,
+  ben,
+  created,
+  forTithes,
+  forTrip,
+  given,
+  givenBucket,
+  handlers,
+  opened,
+  savings,
+  throughAgent,
+  tithes,
+  trip,
+  usedIn,
+} from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
 
@@ -88,33 +105,35 @@ it.effect("an earmark moves from one bucket to another, and unallocated funds st
   ),
 );
 
-it.effect("an earmark can move in full but not beyond what the bucket holds there, and the refusal says how much", () =>
-  story(
-    ...givenEarmark,
-    Story.given(savings, moved),
-    Story.given(trip, usedIn(savings)),
-    ...anaAsks,
-    Story.when(new MoveEarmark({ ...request, amount: 30_001 })),
-    Story.rejected(new EarmarkExceeded({ bucketId: tithes.id, held: 30_000, amount: 30_001 })),
-    Story.then(savings),
-    Story.when(new MoveEarmark({ ...request, amount: 30_000 })),
-    Story.then(
-      savings,
-      new EarmarkMoved({
-        ...entry,
-        amount: 30_000,
-        from: { bucketId: tithes.id, heldAfter: 0 },
-        to: { bucketId: trip.id, heldAfter: 50_000 },
-      }),
+it.effect(
+  "an earmark can move in full but not beyond what the bucket holds there, and the refusal says how much",
+  () =>
+    story(
+      ...givenEarmark,
+      Story.given(savings, moved),
+      Story.given(trip, usedIn(savings)),
+      ...anaAsks,
+      Story.when(new MoveEarmark({ ...request, amount: 30_001 })),
+      Story.rejected(new EarmarkExceeded({ bucketId: tithes.id, held: 30_000, amount: 30_001 })),
+      Story.then(savings),
+      Story.when(new MoveEarmark({ ...request, amount: 30_000 })),
+      Story.then(
+        savings,
+        new EarmarkMoved({
+          ...entry,
+          amount: 30_000,
+          from: { bucketId: tithes.id, heldAfter: 0 },
+          to: { bucketId: trip.id, heldAfter: 50_000 },
+        }),
+      ),
+      Story.query(
+        AccountDetails,
+        { account: savings.id },
+        { unallocated: 100_050, earmarks: [forTrip(50_000)] },
+      ),
+      Story.when(new MoveEarmark({ ...request, amount: 1 })),
+      Story.rejected(new EarmarkExceeded({ bucketId: tithes.id, held: 0, amount: 1 })),
     ),
-    Story.query(
-      AccountDetails,
-      { account: savings.id },
-      { unallocated: 100_050, earmarks: [forTrip(50_000)] },
-    ),
-    Story.when(new MoveEarmark({ ...request, amount: 1 })),
-    Story.rejected(new EarmarkExceeded({ bucketId: tithes.id, held: 0, amount: 1 })),
-  ),
 );
 
 it.effect("an earmark can move within an over-earmarked account", () =>
@@ -221,50 +240,52 @@ it.effect("reversing a moved earmark moves it back, once", () =>
   ),
 );
 
-it.effect("reversing a moved earmark takes back only what is left, but the first bucket gets its full amount back", () =>
-  story(
-    ...givenEarmark,
-    Story.given(
-      savings,
-      moved,
-      new MoneyOutRecorded({
-        ...entry,
-        amount: 105_050,
-        balanceAfter: 45_000,
-        earmark: { bucketId: trip.id, change: -15_000, heldAfter: 5_000, earmarkedAfter: 35_000 },
-      }),
+it.effect(
+  "reversing a moved earmark takes back only what is left, but the first bucket gets its full amount back",
+  () =>
+    story(
+      ...givenEarmark,
+      Story.given(
+        savings,
+        moved,
+        new MoneyOutRecorded({
+          ...entry,
+          amount: 105_050,
+          balanceAfter: 45_000,
+          earmark: { bucketId: trip.id, change: -15_000, heldAfter: 5_000, earmarkedAfter: 35_000 },
+        }),
+      ),
+      ...anaAsks,
+      Story.when(new ReverseEntry({ entryId: id(3) })),
+      Story.replied({ notTakenBack: 15_000 }),
+      Story.then(
+        savings,
+        new EntryReversed({
+          ...reversal,
+          balanceAfter: 45_000,
+          reverses: id(3),
+          earmark: {
+            bucketId: trip.id,
+            change: -5_000,
+            notTakenBack: 15_000,
+            heldAfter: 0,
+            earmarkedAfter: 50_000,
+          },
+          otherEarmark: {
+            bucketId: tithes.id,
+            change: 20_000,
+            notTakenBack: 0,
+            heldAfter: 50_000,
+            earmarkedAfter: 50_000,
+          },
+        }),
+      ),
+      Story.query(
+        AccountDetails,
+        { account: savings.id },
+        { unallocated: -5_000, overEarmarked: true, earmarks: [forTithes(50_000)] },
+      ),
     ),
-    ...anaAsks,
-    Story.when(new ReverseEntry({ entryId: id(3) })),
-    Story.replied({ notTakenBack: 15_000 }),
-    Story.then(
-      savings,
-      new EntryReversed({
-        ...reversal,
-        balanceAfter: 45_000,
-        reverses: id(3),
-        earmark: {
-          bucketId: trip.id,
-          change: -5_000,
-          notTakenBack: 15_000,
-          heldAfter: 0,
-          earmarkedAfter: 50_000,
-        },
-        otherEarmark: {
-          bucketId: tithes.id,
-          change: 20_000,
-          notTakenBack: 0,
-          heldAfter: 50_000,
-          earmarkedAfter: 50_000,
-        },
-      }),
-    ),
-    Story.query(
-      AccountDetails,
-      { account: savings.id },
-      { unallocated: -5_000, overEarmarked: true, earmarks: [forTithes(50_000)] },
-    ),
-  ),
 );
 
 it.effect("reversing the reversal of a moved earmark moves it again", () =>
@@ -279,8 +300,20 @@ it.effect("reversing the reversal of a moved earmark moves it again", () =>
       new EntryReversed({
         ...reversal,
         reverses: id(4),
-        earmark: { ...movedBack.earmark!, change: 20_000, heldAfter: 20_000 },
-        otherEarmark: { ...movedBack.otherEarmark!, change: -20_000, heldAfter: 30_000 },
+        earmark: {
+          bucketId: trip.id,
+          change: 20_000,
+          notTakenBack: 0,
+          heldAfter: 20_000,
+          earmarkedAfter: 50_000,
+        },
+        otherEarmark: {
+          bucketId: tithes.id,
+          change: -20_000,
+          notTakenBack: 0,
+          heldAfter: 30_000,
+          earmarkedAfter: 50_000,
+        },
       }),
     ),
     Story.query(
@@ -306,7 +339,13 @@ it.effect("reversing a reversal that took back only part moves only that part ag
       new EntryReversed({
         ...movedBack,
         balanceAfter: 135_050,
-        earmark: { ...movedBack.earmark!, change: -5_000, notTakenBack: 15_000 },
+        earmark: {
+          bucketId: trip.id,
+          change: -5_000,
+          notTakenBack: 15_000,
+          heldAfter: 0,
+          earmarkedAfter: 50_000,
+        },
       }),
     ),
     ...anaAsks,
@@ -337,56 +376,59 @@ it.effect("reversing a reversal that took back only part moves only that part ag
   ),
 );
 
-it.effect("an earmark moves back and forth exactly, even when the largest exact amount is earmarked", () => {
-  const most = Number.MAX_SAFE_INTEGER;
-  const change = (bucket: typeof tithes, by: number, heldAfter: number) => ({
-    bucketId: bucket.id,
-    change: by,
-    notTakenBack: 0,
-    heldAfter,
-    earmarkedAfter: most,
-  });
-  const exact = { ...reversal, balanceAfter: most };
-  return story(
-    Story.clock("2026-01-20T08:00:00Z"),
-    ...givenBucket(tithes, new BucketCreated(created)),
-    ...givenBucket(trip, new BucketCreated({ ...created, name: "Trip" })),
-    ...given(savings, new AccountOpened({ ...opened, openingBalance: most })),
-    Story.given(
-      savings,
-      new MoneyEarmarked({
-        ...entry,
-        bucketId: tithes.id,
-        amount: most,
-        heldAfter: most,
-        earmarkedAfter: most,
-      }),
-      new EarmarkMoved({
-        ...entry,
-        amount: 4,
-        from: { bucketId: tithes.id, heldAfter: most - 4 },
-        to: { bucketId: trip.id, heldAfter: 4 },
-      }),
-      new EntryReversed({
-        ...exact,
-        reverses: id(3),
-        earmark: change(trip, -4, 0),
-        otherEarmark: change(tithes, 4, most),
-      }),
-    ),
-    ...anaAsks,
-    Story.when(new ReverseEntry({ entryId: id(4) })),
-    Story.then(
-      savings,
-      new EntryReversed({
-        ...exact,
-        reverses: id(4),
-        earmark: change(trip, 4, 4),
-        otherEarmark: change(tithes, -4, most - 4),
-      }),
-    ),
-  );
-});
+it.effect(
+  "an earmark moves back and forth exactly, even when the largest exact amount is earmarked",
+  () => {
+    const most = Number.MAX_SAFE_INTEGER;
+    const change = (bucket: typeof tithes, by: number, heldAfter: number) => ({
+      bucketId: bucket.id,
+      change: by,
+      notTakenBack: 0,
+      heldAfter,
+      earmarkedAfter: most,
+    });
+    const exact = { ...reversal, balanceAfter: most };
+    return story(
+      Story.clock("2026-01-20T08:00:00Z"),
+      ...givenBucket(tithes, new BucketCreated(created)),
+      ...givenBucket(trip, new BucketCreated({ ...created, name: "Trip" })),
+      ...given(savings, new AccountOpened({ ...opened, openingBalance: most })),
+      Story.given(
+        savings,
+        new MoneyEarmarked({
+          ...entry,
+          bucketId: tithes.id,
+          amount: most,
+          heldAfter: most,
+          earmarkedAfter: most,
+        }),
+        new EarmarkMoved({
+          ...entry,
+          amount: 4,
+          from: { bucketId: tithes.id, heldAfter: most - 4 },
+          to: { bucketId: trip.id, heldAfter: 4 },
+        }),
+        new EntryReversed({
+          ...exact,
+          reverses: id(3),
+          earmark: change(trip, -4, 0),
+          otherEarmark: change(tithes, 4, most),
+        }),
+      ),
+      ...anaAsks,
+      Story.when(new ReverseEntry({ entryId: id(4) })),
+      Story.then(
+        savings,
+        new EntryReversed({
+          ...exact,
+          reverses: id(4),
+          earmark: change(trip, 4, 4),
+          otherEarmark: change(tithes, -4, most - 4),
+        }),
+      ),
+    );
+  },
+);
 
 const inexact = Number.MAX_SAFE_INTEGER + 1;
 for (const [what, input, refusal] of [
@@ -417,30 +459,35 @@ for (const [what, input, refusal] of [
   );
 }
 
-it.effect("moving an earmark in someone else's account is refused as if the account did not exist", () =>
-  story(
-    ...givenEarmark,
-    as(ben),
-    throughAgent,
-    Story.when(new MoveEarmark(request)),
-    Story.rejected(new AccountNotFound({ account: savings.id, similar: [] })),
-    Story.then(savings),
-  ),
+it.effect(
+  "moving an earmark in someone else's account is refused as if the account did not exist",
+  () =>
+    story(
+      ...givenEarmark,
+      as(ben),
+      throughAgent,
+      Story.when(new MoveEarmark(request)),
+      Story.rejected(new AccountNotFound({ account: savings.id, similar: [] })),
+      Story.then(savings),
+    ),
 );
 
-it.effect("moving an earmark answers with what it recorded, and sending it again records nothing new", () => {
-  const { accountId, ...input } = request;
-  const recorded = { command: "MoveEarmark", input: { ...input, note: "Trip first" } };
-  const noted = new MoveEarmark({ ...request, note: "Trip first" });
-  return story(
-    ...givenEarmark,
-    ...anaAsks,
-    Story.when(noted, { commandId: "request-1" }),
-    Story.replied(recorded),
-    Story.then(savings, new EarmarkMoved({ ...moved, note: "Trip first" })),
-    Story.then(trip, usedIn(savings)),
-    Story.when(noted, { commandId: "request-1" }),
-    Story.replied(recorded),
-    Story.then(savings),
-  );
-});
+it.effect(
+  "moving an earmark answers with what it recorded, and sending it again records nothing new",
+  () => {
+    const { accountId, ...input } = request;
+    const recorded = { command: "MoveEarmark", input: { ...input, note: "Trip first" } };
+    const noted = new MoveEarmark({ ...request, note: "Trip first" });
+    return story(
+      ...givenEarmark,
+      ...anaAsks,
+      Story.when(noted, { commandId: "request-1" }),
+      Story.replied(recorded),
+      Story.then(savings, new EarmarkMoved({ ...moved, note: "Trip first" })),
+      Story.then(trip, usedIn(savings)),
+      Story.when(noted, { commandId: "request-1" }),
+      Story.replied(recorded),
+      Story.then(savings),
+    );
+  },
+);

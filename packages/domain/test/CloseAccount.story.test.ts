@@ -6,7 +6,11 @@ import { AccountList } from "../src/Account/AccountList.query.ts";
 import { AccountNameClaimed } from "../src/Account/AccountNameClaimed.event.ts";
 import { AccountNameFreed } from "../src/Account/AccountNameFreed.event.ts";
 import { AccountNotFound } from "../src/Account/AccountNotFound.rejection.ts";
-import { AccountClosed, AccountNotEmpty, CloseAccount } from "../src/Account/CloseAccount.command.ts";
+import {
+  AccountClosed,
+  AccountNotEmpty,
+  CloseAccount,
+} from "../src/Account/CloseAccount.command.ts";
 import { EarmarkMoney } from "../src/Account/EarmarkMoney.command.ts";
 import { EntryId } from "../src/Account/Entry.id.ts";
 import { EntryList } from "../src/Account/EntryList.query.ts";
@@ -24,12 +28,34 @@ import { RenameAccount } from "../src/Account/RenameAccount.command.ts";
 import { ReverseEntry } from "../src/Account/ReverseEntry.command.ts";
 import { ReverseTransfer } from "../src/Account/ReverseTransfer.command.ts";
 import { SeveralAccountsMatch } from "../src/Account/SeveralAccountsMatch.rejection.ts";
-import { TransferMoney, TransferReceived, TransferSent } from "../src/Account/TransferMoney.command.ts";
+import {
+  TransferMoney,
+  TransferReceived,
+  TransferSent,
+} from "../src/Account/TransferMoney.command.ts";
 import { BucketCreated } from "../src/Bucket/CreateBucket.command.ts";
 import { Buckit } from "../src/Buckit.model.ts";
 import { NameChanged } from "../src/NameChanged.rejection.ts";
 import { NotOwner } from "../src/NotOwner.rejection.ts";
-import { agent, ana, as, ben, cash, created, given, givenBucket, givenTithesInSavings, handlers, listed, nameOf, opened, savings, throughAgent, tithes, trip } from "./fixtures.ts";
+import {
+  agent,
+  ana,
+  as,
+  ben,
+  cash,
+  created,
+  given,
+  givenBucket,
+  givenTithesInSavings,
+  handlers,
+  listed,
+  nameOf,
+  opened,
+  savings,
+  throughAgent,
+  tithes,
+  trip,
+} from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
 
@@ -82,18 +108,20 @@ it.effect("an account that still holds money can't close, and the refusal says h
   ),
 );
 
-it.effect("an account at zero that still has earmarks can't close, and the refusal lists them", () =>
-  story(
-    ...givenSavings,
-    ...givenTithesInSavings,
-    Story.given(savings, spent(150_050, 0)),
-    ...anaAsks,
-    Story.when(new CloseAccount(request)),
-    Story.rejected(
-      new AccountNotEmpty({ balance: 0, earmarks: [{ bucketId: tithes.id, amount: 140_000 }] }),
+it.effect(
+  "an account at zero that still has earmarks can't close, and the refusal lists them",
+  () =>
+    story(
+      ...givenSavings,
+      ...givenTithesInSavings,
+      Story.given(savings, spent(150_050, 0)),
+      ...anaAsks,
+      Story.when(new CloseAccount(request)),
+      Story.rejected(
+        new AccountNotEmpty({ balance: 0, earmarks: [{ bucketId: tithes.id, amount: 140_000 }] }),
+      ),
+      Story.then(savings),
     ),
-    Story.then(savings),
-  ),
 );
 
 it.effect("a closed account's name can be used again, and then finds the open one", () =>
@@ -117,26 +145,28 @@ it.effect("a closed account's name can be used again, and then finds the open on
   ),
 );
 
-it.effect("a name that only closed accounts had finds one, or lists them when there are several", () =>
-  story(
-    ...givenClosed,
-    ...given(cash, new AccountOpened({ ...opened, openingBalance: 0 })),
-    Story.given(cash, closed),
-    Story.given(nameOf(ana, "BPI Savings"), new AccountNameFreed({ accountId: cash.id })),
-    as(ana),
-    Story.query(AccountDetails, { account: "BPI Savings" }),
-    Story.rejected(
-      new SeveralAccountsMatch({
-        account: "BPI Savings",
-        matches: [
-          { accountId: savings.id, name: "BPI Savings" },
-          { accountId: cash.id, name: "BPI Savings" },
-        ],
-      }),
+it.effect(
+  "a name that only closed accounts had finds one, or lists them when there are several",
+  () =>
+    story(
+      ...givenClosed,
+      ...given(cash, new AccountOpened({ ...opened, openingBalance: 0 })),
+      Story.given(cash, closed),
+      Story.given(nameOf(ana, "BPI Savings"), new AccountNameFreed({ accountId: cash.id })),
+      as(ana),
+      Story.query(AccountDetails, { account: "BPI Savings" }),
+      Story.rejected(
+        new SeveralAccountsMatch({
+          account: "BPI Savings",
+          matches: [
+            { accountId: savings.id, name: "BPI Savings" },
+            { accountId: cash.id, name: "BPI Savings" },
+          ],
+        }),
+      ),
+      Story.query(AccountDetails, { account: "BPI" }),
+      Story.rejected(new AccountNotFound({ account: "BPI", similar: [] })),
     ),
-    Story.query(AccountDetails, { account: "BPI" }),
-    Story.rejected(new AccountNotFound({ account: "BPI", similar: [] })),
-  ),
 );
 
 it.effect("a closed account's ID can't be used for a new account", () =>
@@ -162,12 +192,31 @@ const money = { accountId: savings.id, amount: 1, date: "2026-01-15" };
 for (const [what, command] of [
   ["money in", new RecordMoneyIn(money)],
   ["money out", new RecordMoneyOut(money)],
-  ["a reconciliation", new ReconcileAccount({ accountId: savings.id, balance: 0, date: "2026-01-20" })],
+  [
+    "a reconciliation",
+    new ReconcileAccount({ accountId: savings.id, balance: 0, date: "2026-01-20" }),
+  ],
   ["an earmark", new EarmarkMoney({ ...money, bucketId: tithes.id })],
   ["a release", new ReleaseEarmark({ ...money, bucketId: tithes.id })],
   ["an earmark move", new MoveEarmark({ ...money, fromBucketId: tithes.id, toBucketId: trip.id })],
-  ["a transfer from it", new TransferMoney({ fromAccountId: savings.id, toAccountId: cash.id, amount: 1, date: "2026-01-15" })],
-  ["a transfer to it", new TransferMoney({ fromAccountId: cash.id, toAccountId: savings.id, amount: 1, date: "2026-01-15" })],
+  [
+    "a transfer from it",
+    new TransferMoney({
+      fromAccountId: savings.id,
+      toAccountId: cash.id,
+      amount: 1,
+      date: "2026-01-15",
+    }),
+  ],
+  [
+    "a transfer to it",
+    new TransferMoney({
+      fromAccountId: cash.id,
+      toAccountId: savings.id,
+      amount: 1,
+      date: "2026-01-15",
+    }),
+  ],
   ["a reversal", new ReverseEntry({ entryId: inSavings(2) })],
   ["a new name", new RenameAccount({ ...request, name: "Other" })],
   ["another closing", new CloseAccount(request)],
@@ -191,35 +240,37 @@ for (const [from, input] of [
   ["closed", { entryId: inSavings(2), otherEntryId: inCash(2) }],
   ["open", { entryId: inCash(2), otherEntryId: inSavings(2) }],
 ] as const) {
-  it.effect(`a transfer can't be reversed from its ${from} side once either account is closed`, () =>
-    story(
-      ...givenSavings,
-      ...given(cash, new AccountOpened({ ...opened, name: "Cash", openingBalance: 0 })),
-      Story.given(
-        savings,
-        new TransferSent({
-          ...entry,
-          amount: 150_050,
-          balanceAfter: 0,
-          otherSide: { entryId: inCash(2), accountId: cash.id, amount: 150_050 },
-        }),
-        closed,
+  it.effect(
+    `a transfer can't be reversed from its ${from} side once either account is closed`,
+    () =>
+      story(
+        ...givenSavings,
+        ...given(cash, new AccountOpened({ ...opened, name: "Cash", openingBalance: 0 })),
+        Story.given(
+          savings,
+          new TransferSent({
+            ...entry,
+            amount: 150_050,
+            balanceAfter: 0,
+            otherSide: { entryId: inCash(2), accountId: cash.id, amount: 150_050 },
+          }),
+          closed,
+        ),
+        Story.given(
+          cash,
+          new TransferReceived({
+            ...entry,
+            amount: 150_050,
+            balanceAfter: 150_050,
+            otherSide: { entryId: inSavings(2), accountId: savings.id, amount: 150_050 },
+          }),
+        ),
+        ...anaAsks,
+        Story.when(new ReverseTransfer(input)),
+        Story.rejected(new AccountIsClosed({ accountId: savings.id })),
+        Story.then(savings),
+        Story.then(cash),
       ),
-      Story.given(
-        cash,
-        new TransferReceived({
-          ...entry,
-          amount: 150_050,
-          balanceAfter: 150_050,
-          otherSide: { entryId: inSavings(2), accountId: savings.id, amount: 150_050 },
-        }),
-      ),
-      ...anaAsks,
-      Story.when(new ReverseTransfer(input)),
-      Story.rejected(new AccountIsClosed({ accountId: savings.id })),
-      Story.then(savings),
-      Story.then(cash),
-    ),
   );
 }
 
@@ -233,24 +284,27 @@ it.effect("closing an account by a name it no longer has is refused with its nam
   ),
 );
 
-it.effect("closing or using someone else's closed account is refused as if it did not exist", () => {
-  const notFound = new AccountNotFound({ account: savings.id, similar: [] });
-  return story(
-    ...givenClosed,
-    as(ben),
-    throughAgent,
-    Story.when(new CloseAccount({ ...request, ownerId: ben })),
-    Story.rejected(notFound),
-    Story.when(new CloseAccount(request)),
-    Story.rejected(new NotOwner()),
-    Story.when(new RecordMoneyIn(money)),
-    Story.rejected(notFound),
-    Story.query(AccountDetails, { account: savings.id }),
-    Story.rejected(notFound),
-    Story.query(AccountList, { includeClosed: true }, []),
-    Story.then(savings),
-  );
-});
+it.effect(
+  "closing or using someone else's closed account is refused as if it did not exist",
+  () => {
+    const notFound = new AccountNotFound({ account: savings.id, similar: [] });
+    return story(
+      ...givenClosed,
+      as(ben),
+      throughAgent,
+      Story.when(new CloseAccount({ ...request, ownerId: ben })),
+      Story.rejected(notFound),
+      Story.when(new CloseAccount(request)),
+      Story.rejected(new NotOwner()),
+      Story.when(new RecordMoneyIn(money)),
+      Story.rejected(notFound),
+      Story.query(AccountDetails, { account: savings.id }),
+      Story.rejected(notFound),
+      Story.query(AccountList, { includeClosed: true }, []),
+      Story.then(savings),
+    );
+  },
+);
 
 it.effect("closing an account again with the same request ID records nothing new", () =>
   story(

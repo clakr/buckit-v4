@@ -17,10 +17,7 @@ export class RecordMoneyIn extends Domain.Command(
     middleware: [Session],
     input: recordMoneyInput,
     events: [MoneyInRecorded],
-    rejects: [
-      ...recordMoneyRejects,
-      BalanceTooLarge,
-    ],
+    rejects: [...recordMoneyRejects, BalanceTooLarge],
   },
   { description: "Record money that arrived in an account from outside buckit, such as a salary." },
 ) {}

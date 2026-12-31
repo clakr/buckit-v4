@@ -30,11 +30,12 @@ interface EntryRequest {
 }
 
 /** What an entry carries from the command that asked for it. */
-export const entryOf = (
-  { date, note }: EntryRequest,
-  userId: UserId,
-  agentId: AgentId,
-) => ({ date, userId, agentId, ...(note === undefined ? {} : { note }) });
+export const entryOf = ({ date, note }: EntryRequest, userId: UserId, agentId: AgentId) => ({
+  date,
+  userId,
+  agentId,
+  ...(note === undefined ? {} : { note }),
+});
 
 export const noteRefusal = ({ note }: { readonly note?: string }): NoteTooLong | undefined =>
   note !== undefined && isLongerThan(note, longestNote)
@@ -54,4 +55,5 @@ export const dateRefusal = (
 export const entryRefusal = (
   entry: EntryRequest,
   now: DateTime.Utc,
-): InvalidDate | DateInFuture | NoteTooLong | undefined => dateRefusal(entry.date, now) ?? noteRefusal(entry);
+): InvalidDate | DateInFuture | NoteTooLong | undefined =>
+  dateRefusal(entry.date, now) ?? noteRefusal(entry);

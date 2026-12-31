@@ -34,11 +34,7 @@ export class RecordMoneyOut extends Domain.Command(
       bucketId: Schema.optionalKey(BucketId),
     },
     events: [MoneyOutRecorded],
-    rejects: [
-      ...recordMoneyRejects,
-      BalanceExceeded,
-      BucketIsClosed,
-    ],
+    rejects: [...recordMoneyRejects, BalanceExceeded, BucketIsClosed],
     reply: {
       fromBucket: Amount.annotate({
         description: "How much of the amount came from what the bucket held in this account.",

@@ -9,8 +9,14 @@ import type { Currency } from "../Currency.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { entryOf } from "../Entry.ts";
-import { noteOf } from "../recorded.ts";
-import { Account, accountEntryRefusal, amountRefusal, areExact, ownAccount } from "./Account.aggregate.ts";
+import { noteOf, recorded } from "../recorded.ts";
+import {
+  Account,
+  accountEntryRefusal,
+  amountRefusal,
+  areExact,
+  ownAccount,
+} from "./Account.aggregate.ts";
 import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
 import { heldFor, outcomeOf } from "./earmarks.ts";
 import { otherSideOn } from "./otherSide.ts";
@@ -116,7 +122,8 @@ export class Transferring extends Domain.Decision(TransferMoney, {
     ];
   }),
   reply: (_, events) => {
-    const [sent, received] = events as readonly [TransferSent, TransferReceived];
+    const sent = recorded(events, "TransferSent");
+    const received = recorded(events, "TransferReceived");
     return {
       command: "TransferMoney",
       input: {

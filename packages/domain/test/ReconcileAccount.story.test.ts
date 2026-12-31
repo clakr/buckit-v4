@@ -6,10 +6,7 @@ import { DateBeforeOpening } from "../src/Account/DateBeforeOpening.rejection.ts
 import { EntryId } from "../src/Account/Entry.id.ts";
 import { EntryList } from "../src/Account/EntryList.query.ts";
 import { AccountOpened } from "../src/Account/OpenAccount.command.ts";
-import {
-  AccountReconciled,
-  ReconcileAccount,
-} from "../src/Account/ReconcileAccount.command.ts";
+import { AccountReconciled, ReconcileAccount } from "../src/Account/ReconcileAccount.command.ts";
 import { BalanceExceeded, RecordMoneyOut } from "../src/Account/RecordMoneyOut.command.ts";
 import { EntryReversed, ReverseEntry } from "../src/Account/ReverseEntry.command.ts";
 import { Buckit } from "../src/Buckit.model.ts";
@@ -18,7 +15,20 @@ import { DatePassed } from "../src/DatePassed.rejection.ts";
 import { InexactAmount } from "../src/InexactAmount.rejection.ts";
 import { InvalidDate } from "../src/InvalidDate.rejection.ts";
 import { NoteTooLong } from "../src/NoteTooLong.rejection.ts";
-import { agent, ana, as, ben, cash, given, handlers, listed, opened, refusedAsReused, savings, throughAgent } from "./fixtures.ts";
+import {
+  agent,
+  ana,
+  as,
+  ben,
+  cash,
+  given,
+  handlers,
+  listed,
+  opened,
+  refusedAsReused,
+  savings,
+  throughAgent,
+} from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
 
@@ -42,7 +52,11 @@ for (const [kind, balance, difference] of [
       throughAgent,
       Story.when(new ReconcileAccount({ ...request, balance })),
       Story.then(savings, new AccountReconciled({ ...entry, difference, balanceAfter: balance })),
-      Story.query(AccountDetails, { account: savings.id }, { ...listed, balance, unallocated: balance }),
+      Story.query(
+        AccountDetails,
+        { account: savings.id },
+        { ...listed, balance, unallocated: balance },
+      ),
       Story.query(EntryList, { account: savings.id }, [
         { entryId: id(2), kind: "reconciliation", amount: difference, date: "2026-01-20" },
         { entryId: id(1), kind: "openingBalance" },

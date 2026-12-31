@@ -44,7 +44,6 @@ export class RenameAccount extends Domain.Command(
     reply: recordedReply,
   },
   {
-    description:
-      "Give an account another name. Its old name can then be used for another account.",
+    description: "Give an account another name. Its old name can then be used for another account.",
   },
 ) {}

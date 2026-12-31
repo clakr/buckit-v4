@@ -13,7 +13,11 @@ import { MoneyOutRecorded, RecordMoneyOut } from "../src/Account/RecordMoneyOut.
 import { ReleaseEarmark } from "../src/Account/ReleaseEarmark.command.ts";
 import { EntryReversed, ReverseEntry } from "../src/Account/ReverseEntry.command.ts";
 import { ReverseTransfer } from "../src/Account/ReverseTransfer.command.ts";
-import { TransferMoney, TransferReceived, TransferSent } from "../src/Account/TransferMoney.command.ts";
+import {
+  TransferMoney,
+  TransferReceived,
+  TransferSent,
+} from "../src/Account/TransferMoney.command.ts";
 import { BucketClosedInAccount } from "../src/Bucket/BucketClosedInAccount.event.ts";
 import { BucketDetails } from "../src/Bucket/BucketDetails.query.ts";
 import { BucketIsClosed } from "../src/Bucket/BucketIsClosed.rejection.ts";
@@ -39,7 +43,27 @@ import { DatePassed } from "../src/DatePassed.rejection.ts";
 import { InvalidDate } from "../src/InvalidDate.rejection.ts";
 import { NameChanged } from "../src/NameChanged.rejection.ts";
 import { NotOwner } from "../src/NotOwner.rejection.ts";
-import { agent, ana, as, ben, bucketNameOf, cash, created, forTrip, given, givenBucket, givenTithesInSavings, handlers, opened, openedDollars, savings, throughAgent, tithes, trip, usedIn } from "./fixtures.ts";
+import {
+  agent,
+  ana,
+  as,
+  ben,
+  bucketNameOf,
+  cash,
+  created,
+  forTrip,
+  given,
+  givenBucket,
+  givenTithesInSavings,
+  handlers,
+  opened,
+  openedDollars,
+  savings,
+  throughAgent,
+  tithes,
+  trip,
+  usedIn,
+} from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
 
@@ -191,30 +215,34 @@ it.effect("a bucket that still holds money needs today's date to close", () =>
   ),
 );
 
-it.effect("a bucket can't be released before the opening date of an account that holds money for it", () =>
-  story(
-    Story.clock("2026-01-20T08:00:00Z"),
-    ...given(savings, new AccountOpened({ ...opened, date: today })),
-    ...givenTithesInSavings,
-    ...anaAsks,
-    Story.when(new CloseBucket({ ...request, date: "2026-01-19" })),
-    Story.rejected(new DateBeforeOpening({ date: "2026-01-19", opened: today })),
-    Story.then(savings),
-  ),
+it.effect(
+  "a bucket can't be released before the opening date of an account that holds money for it",
+  () =>
+    story(
+      Story.clock("2026-01-20T08:00:00Z"),
+      ...given(savings, new AccountOpened({ ...opened, date: today })),
+      ...givenTithesInSavings,
+      ...anaAsks,
+      Story.when(new CloseBucket({ ...request, date: "2026-01-19" })),
+      Story.rejected(new DateBeforeOpening({ date: "2026-01-19", opened: today })),
+      Story.then(savings),
+    ),
 );
 
-it.effect("closing a bucket needs exactly the accounts it was ever used in, and the refusal lists them", () =>
-  story(
-    ...givenTithes,
-    ...given(cash, new AccountOpened(openedDollars)),
-    ...anaAsks,
-    ...[[], [cash.id], [savings.id, cash.id], [savings.id, savings.id]].flatMap((accountIds) => [
-      Story.when(new CloseBucket({ ...request, accountIds })),
-      Story.rejected(new BucketAccountsDiffer({ accountIds: [savings.id] })),
-    ]),
-    Story.then(savings),
-    Story.then(tithes),
-  ),
+it.effect(
+  "closing a bucket needs exactly the accounts it was ever used in, and the refusal lists them",
+  () =>
+    story(
+      ...givenTithes,
+      ...given(cash, new AccountOpened(openedDollars)),
+      ...anaAsks,
+      ...[[], [cash.id], [savings.id, cash.id], [savings.id, savings.id]].flatMap((accountIds) => [
+        Story.when(new CloseBucket({ ...request, accountIds })),
+        Story.rejected(new BucketAccountsDiffer({ accountIds: [savings.id] })),
+      ]),
+      Story.then(savings),
+      Story.then(tithes),
+    ),
 );
 
 it.effect("money that a transfer brought to another account for a bucket is released too", () =>
@@ -267,19 +295,21 @@ it.effect("money that a transfer brought to another account for a bucket is rele
   ),
 );
 
-it.effect("a bucket used in an account that has closed since can close, and that account stays as it is", () =>
-  story(
-    Story.clock("2026-01-20T08:00:00Z"),
-    ...given(savings, new AccountOpened({ ...opened, openingBalance: 0 })),
-    Story.given(savings, new AccountClosed(by)),
-    ...givenBucket(tithes, new BucketCreated(created)),
-    Story.given(tithes, usedIn(savings)),
-    ...anaAsks,
-    Story.when(new CloseBucket(undated)),
-    Story.then(savings),
-    Story.then(tithes, closed),
-    Story.then(bucketNameOf(ana, "Tithes"), freed),
-  ),
+it.effect(
+  "a bucket used in an account that has closed since can close, and that account stays as it is",
+  () =>
+    story(
+      Story.clock("2026-01-20T08:00:00Z"),
+      ...given(savings, new AccountOpened({ ...opened, openingBalance: 0 })),
+      Story.given(savings, new AccountClosed(by)),
+      ...givenBucket(tithes, new BucketCreated(created)),
+      Story.given(tithes, usedIn(savings)),
+      ...anaAsks,
+      Story.when(new CloseBucket(undated)),
+      Story.then(savings),
+      Story.then(tithes, closed),
+      Story.then(bucketNameOf(ana, "Tithes"), freed),
+    ),
 );
 
 it.effect("a closed bucket's name can be used again, and its ID can't", () =>
@@ -300,8 +330,14 @@ for (const [what, command] of [
   ["an earmark", new EarmarkMoney({ ...money, bucketId: tithes.id })],
   ["money out", new RecordMoneyOut({ ...money, bucketId: tithes.id })],
   ["a release", new ReleaseEarmark({ ...money, bucketId: tithes.id })],
-  ["an earmark move from it", new MoveEarmark({ ...money, fromBucketId: tithes.id, toBucketId: trip.id })],
-  ["an earmark move to it", new MoveEarmark({ ...money, fromBucketId: trip.id, toBucketId: tithes.id })],
+  [
+    "an earmark move from it",
+    new MoveEarmark({ ...money, fromBucketId: tithes.id, toBucketId: trip.id }),
+  ],
+  [
+    "an earmark move to it",
+    new MoveEarmark({ ...money, fromBucketId: trip.id, toBucketId: tithes.id }),
+  ],
   [
     "a transfer",
     new TransferMoney({
@@ -312,7 +348,10 @@ for (const [what, command] of [
       date: "2026-01-15",
     }),
   ],
-  ["a new name", new RenameBucket({ bucketId: tithes.id, ownerId: ana, currentName: "Tithes", name: "Other" })],
+  [
+    "a new name",
+    new RenameBucket({ bucketId: tithes.id, ownerId: ana, currentName: "Tithes", name: "Other" }),
+  ],
   ["another closing", new CloseBucket(request)],
 ] as const) {
   it.effect(`a closed bucket takes nothing new: ${what} is refused`, () =>
@@ -366,56 +405,61 @@ it.effect("reversing money out leaves what it took from a bucket closed since un
   ),
 );
 
-it.effect("money out for a closed bucket that was never used in the account comes from unallocated funds", () =>
-  story(
-    ...givenClosed,
-    ...given(cash, new AccountOpened({ ...opened, name: "Cash" })),
-    ...anaAsks,
-    Story.when(new RecordMoneyOut({ ...money, accountId: cash.id, bucketId: tithes.id })),
-    Story.replied({ fromBucket: 0, fromUnallocated: 1 }),
-    Story.then(cash, new MoneyOutRecorded({ ...entry, amount: 1, balanceAfter: 150_049 })),
-  ),
+it.effect(
+  "money out for a closed bucket that was never used in the account comes from unallocated funds",
+  () =>
+    story(
+      ...givenClosed,
+      ...given(cash, new AccountOpened({ ...opened, name: "Cash" })),
+      ...anaAsks,
+      Story.when(new RecordMoneyOut({ ...money, accountId: cash.id, bucketId: tithes.id })),
+      Story.replied({ fromBucket: 0, fromUnallocated: 1 }),
+      Story.then(cash, new MoneyOutRecorded({ ...entry, amount: 1, balanceAfter: 150_049 })),
+    ),
 );
 
-it.effect("reversing a reversal that gave money back to a bucket closed since takes nothing from it", () => {
-  const spent = { bucketId: tithes.id, change: -140_000, heldAfter: 0, earmarkedAfter: 0 };
-  return story(
-    ...givenTithes,
-    Story.given(
-      savings,
-      new MoneyOutRecorded({ ...entry, amount: 140_000, balanceAfter: 10_050, earmark: spent }),
-      new EntryReversed({
-        ...entry,
-        reverses: inSavings(3),
-        change: 140_000,
-        balanceAfter: 150_050,
-        earmark: {
-          bucketId: tithes.id,
+it.effect(
+  "reversing a reversal that gave money back to a bucket closed since takes nothing from it",
+  () => {
+    const spent = { bucketId: tithes.id, change: -140_000, heldAfter: 0, earmarkedAfter: 0 };
+    return story(
+      ...givenTithes,
+      Story.given(
+        savings,
+        new MoneyOutRecorded({ ...entry, amount: 140_000, balanceAfter: 10_050, earmark: spent }),
+        new EntryReversed({
+          ...entry,
+          reverses: inSavings(3),
           change: 140_000,
-          notTakenBack: 0,
-          heldAfter: 140_000,
-          earmarkedAfter: 140_000,
-        },
-      }),
-      released(140_000),
-      closedHere,
-    ),
-    ...anaAsks,
-    Story.when(new ReverseEntry({ entryId: inSavings(4) })),
-    Story.replied({ notTakenBack: 140_000 }),
-    Story.then(
-      savings,
-      new EntryReversed({
-        ...entry,
-        reverses: inSavings(4),
-        change: -140_000,
-        balanceAfter: 10_050,
-        earmark: { ...spent, change: 0, notTakenBack: 140_000 },
-      }),
-    ),
-    Story.query(AccountDetails, { account: savings.id }, { unallocated: 10_050, earmarks: [] }),
-  );
-});
+          balanceAfter: 150_050,
+          earmark: {
+            bucketId: tithes.id,
+            change: 140_000,
+            notTakenBack: 0,
+            heldAfter: 140_000,
+            earmarkedAfter: 140_000,
+          },
+        }),
+        released(140_000),
+        closedHere,
+      ),
+      ...anaAsks,
+      Story.when(new ReverseEntry({ entryId: inSavings(4) })),
+      Story.replied({ notTakenBack: 140_000 }),
+      Story.then(
+        savings,
+        new EntryReversed({
+          ...entry,
+          reverses: inSavings(4),
+          change: -140_000,
+          balanceAfter: 10_050,
+          earmark: { ...spent, change: 0, notTakenBack: 140_000 },
+        }),
+      ),
+      Story.query(AccountDetails, { account: savings.id }, { unallocated: 10_050, earmarks: [] }),
+    );
+  },
+);
 
 it.effect("reversing the release that closing a bucket made leaves the money unallocated", () =>
   story(
@@ -443,128 +487,132 @@ it.effect("reversing the release that closing a bucket made leaves the money una
   ),
 );
 
-it.effect("reversing an earmark move from a bucket closed since takes it from the other and leaves it unallocated", () =>
-  story(
-    ...givenTithes,
-    ...givenBucket(trip, new BucketCreated({ ...created, name: "Trip" })),
-    Story.given(
-      savings,
-      new EarmarkMoved({
-        ...entry,
-        amount: 140_000,
-        from: { bucketId: tithes.id, heldAfter: 0 },
-        to: { bucketId: trip.id, heldAfter: 140_000 },
-      }),
-      closedHere,
-    ),
-    ...anaAsks,
-    Story.when(new ReverseEntry({ entryId: inSavings(3) })),
-    Story.replied({ notTakenBack: 0 }),
-    Story.then(
-      savings,
-      new EntryReversed({
-        ...entry,
-        reverses: inSavings(3),
-        change: 0,
-        balanceAfter: 150_050,
-        earmark: {
-          bucketId: trip.id,
-          change: -140_000,
-          notTakenBack: 0,
-          heldAfter: 0,
-          earmarkedAfter: 0,
-        },
-        otherEarmark: {
-          bucketId: tithes.id,
+it.effect(
+  "reversing an earmark move from a bucket closed since takes it from the other and leaves it unallocated",
+  () =>
+    story(
+      ...givenTithes,
+      ...givenBucket(trip, new BucketCreated({ ...created, name: "Trip" })),
+      Story.given(
+        savings,
+        new EarmarkMoved({
+          ...entry,
+          amount: 140_000,
+          from: { bucketId: tithes.id, heldAfter: 0 },
+          to: { bucketId: trip.id, heldAfter: 140_000 },
+        }),
+        closedHere,
+      ),
+      ...anaAsks,
+      Story.when(new ReverseEntry({ entryId: inSavings(3) })),
+      Story.replied({ notTakenBack: 0 }),
+      Story.then(
+        savings,
+        new EntryReversed({
+          ...entry,
+          reverses: inSavings(3),
           change: 0,
-          notTakenBack: 0,
-          heldAfter: 0,
-          earmarkedAfter: 0,
-        },
-      }),
+          balanceAfter: 150_050,
+          earmark: {
+            bucketId: trip.id,
+            change: -140_000,
+            notTakenBack: 0,
+            heldAfter: 0,
+            earmarkedAfter: 0,
+          },
+          otherEarmark: {
+            bucketId: tithes.id,
+            change: 0,
+            notTakenBack: 0,
+            heldAfter: 0,
+            earmarkedAfter: 0,
+          },
+        }),
+      ),
+      Story.query(AccountDetails, { account: savings.id }, { unallocated: 150_050, earmarks: [] }),
     ),
-    Story.query(AccountDetails, { account: savings.id }, { unallocated: 150_050, earmarks: [] }),
-  ),
 );
 
-it.effect("reversing a transfer that moved an earmark leaves it unallocated once the bucket is closed", () =>
-  story(
-    Story.clock("2026-01-20T08:00:00Z"),
-    ...given(savings, new AccountOpened(opened)),
-    ...given(cash, new AccountOpened({ ...opened, name: "Cash", openingBalance: 0 })),
-    ...givenTithesInSavings,
-    Story.given(
-      savings,
-      new TransferSent({
-        ...entry,
-        amount: 140_000,
-        balanceAfter: 10_050,
-        otherSide: { entryId: inCash(2), accountId: cash.id, amount: 140_000 },
-        earmark: { bucketId: tithes.id, change: -140_000, heldAfter: 0, earmarkedAfter: 0 },
+it.effect(
+  "reversing a transfer that moved an earmark leaves it unallocated once the bucket is closed",
+  () =>
+    story(
+      Story.clock("2026-01-20T08:00:00Z"),
+      ...given(savings, new AccountOpened(opened)),
+      ...given(cash, new AccountOpened({ ...opened, name: "Cash", openingBalance: 0 })),
+      ...givenTithesInSavings,
+      Story.given(
+        savings,
+        new TransferSent({
+          ...entry,
+          amount: 140_000,
+          balanceAfter: 10_050,
+          otherSide: { entryId: inCash(2), accountId: cash.id, amount: 140_000 },
+          earmark: { bucketId: tithes.id, change: -140_000, heldAfter: 0, earmarkedAfter: 0 },
+        }),
+        closedHere,
+      ),
+      Story.given(
+        cash,
+        new TransferReceived({
+          ...entry,
+          amount: 140_000,
+          balanceAfter: 140_000,
+          otherSide: { entryId: inSavings(3), accountId: savings.id, amount: 140_000 },
+          earmark: {
+            bucketId: tithes.id,
+            change: 140_000,
+            heldAfter: 140_000,
+            earmarkedAfter: 140_000,
+          },
+        }),
+        released(140_000),
+        closedHere,
+      ),
+      ...anaAsks,
+      Story.when(new ReverseTransfer({ entryId: inSavings(3), otherEntryId: inCash(2) })),
+      Story.replied({
+        command: "ReverseTransfer",
+        input: { entryId: inSavings(3), otherEntryId: inCash(2) },
+        notTakenBack: 0,
+        otherNotTakenBack: 140_000,
       }),
-      closedHere,
-    ),
-    Story.given(
-      cash,
-      new TransferReceived({
-        ...entry,
-        amount: 140_000,
-        balanceAfter: 140_000,
-        otherSide: { entryId: inSavings(3), accountId: savings.id, amount: 140_000 },
-        earmark: {
-          bucketId: tithes.id,
+      Story.then(
+        savings,
+        new EntryReversed({
+          ...entry,
+          reverses: inSavings(3),
           change: 140_000,
-          heldAfter: 140_000,
-          earmarkedAfter: 140_000,
-        },
-      }),
-      released(140_000),
-      closedHere,
+          balanceAfter: 150_050,
+          otherSide: { entryId: inCash(5), accountId: cash.id, amount: -140_000 },
+          earmark: {
+            bucketId: tithes.id,
+            change: 0,
+            notTakenBack: 0,
+            heldAfter: 0,
+            earmarkedAfter: 0,
+          },
+        }),
+      ),
+      Story.then(
+        cash,
+        new EntryReversed({
+          ...entry,
+          reverses: inCash(2),
+          change: -140_000,
+          balanceAfter: 0,
+          otherSide: { entryId: inSavings(5), accountId: savings.id, amount: 140_000 },
+          earmark: {
+            bucketId: tithes.id,
+            change: 0,
+            notTakenBack: 140_000,
+            heldAfter: 0,
+            earmarkedAfter: 0,
+          },
+        }),
+      ),
+      Story.query(AccountDetails, { account: savings.id }, { unallocated: 150_050, earmarks: [] }),
     ),
-    ...anaAsks,
-    Story.when(new ReverseTransfer({ entryId: inSavings(3), otherEntryId: inCash(2) })),
-    Story.replied({
-      command: "ReverseTransfer",
-      input: { entryId: inSavings(3), otherEntryId: inCash(2) },
-      notTakenBack: 0,
-      otherNotTakenBack: 140_000,
-    }),
-    Story.then(
-      savings,
-      new EntryReversed({
-        ...entry,
-        reverses: inSavings(3),
-        change: 140_000,
-        balanceAfter: 150_050,
-        otherSide: { entryId: inCash(5), accountId: cash.id, amount: -140_000 },
-        earmark: {
-          bucketId: tithes.id,
-          change: 0,
-          notTakenBack: 0,
-          heldAfter: 0,
-          earmarkedAfter: 0,
-        },
-      }),
-    ),
-    Story.then(
-      cash,
-      new EntryReversed({
-        ...entry,
-        reverses: inCash(2),
-        change: -140_000,
-        balanceAfter: 0,
-        otherSide: { entryId: inSavings(5), accountId: savings.id, amount: 140_000 },
-        earmark: {
-          bucketId: tithes.id,
-          change: 0,
-          notTakenBack: 140_000,
-          heldAfter: 0,
-          earmarkedAfter: 0,
-        },
-      }),
-    ),
-    Story.query(AccountDetails, { account: savings.id }, { unallocated: 150_050, earmarks: [] }),
-  ),
 );
 
 it.effect("closing a bucket by a name it no longer has is refused with its name now", () =>

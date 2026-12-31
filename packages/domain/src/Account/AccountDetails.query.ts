@@ -20,7 +20,10 @@ export class AccountDetails extends Domain.Query(
     success: ShownAccount,
     rejects: [AccountNotFound, SeveralAccountsMatch],
   },
-  { description: "One of the user's own accounts, with its balance, its earmarks and its unallocated funds." },
+  {
+    description:
+      "One of the user's own accounts, with its balance, its earmarks and its unallocated funds.",
+  },
 ) {}
 
 export const AccountDetailsLive = AccountDetails.toLayer(

@@ -19,8 +19,7 @@ export const shownAccount = (
     .map((earmark) => ({
       ...earmark,
       // The ID stands in for a name that hasn't reached its view yet.
-      name:
-        buckets.find(({ bucketId }) => bucketId === earmark.bucketId)?.name ?? earmark.bucketId,
+      name: buckets.find(({ bucketId }) => bucketId === earmark.bucketId)?.name ?? earmark.bucketId,
     }))
     .sort(byName),
 });

@@ -15,6 +15,7 @@ import { CurrentUser } from "../CurrentUser.context.ts";
 import { DatePassed } from "../DatePassed.rejection.ts";
 import { entryOf, entryRefusal, noteRefusal } from "../Entry.ts";
 import { InexactAmount } from "../InexactAmount.rejection.ts";
+import { recorded } from "../recorded.ts";
 import { UserId } from "../User.id.ts";
 import { AccountId } from "./Account.id.ts";
 import { AccountIsClosed } from "./AccountIsClosed.rejection.ts";
@@ -39,7 +40,13 @@ import {
 import { accountIdOf, type EntryId, entryId, placeOf } from "./Entry.id.ts";
 import { EarmarkMoved, type MoveEarmark } from "./MoveEarmark.command.ts";
 import { AccountOpened } from "./OpenAccount.command.ts";
-import { PastEntries, type PastEntry, pastEntry, withPastEntry, withReversal } from "./pastEntries.ts";
+import {
+  PastEntries,
+  type PastEntry,
+  pastEntry,
+  withPastEntry,
+  withReversal,
+} from "./pastEntries.ts";
 import { AccountReconciled, ReconcileAccount } from "./ReconcileAccount.command.ts";
 import { MoneyInRecorded, RecordMoneyIn } from "./RecordMoneyIn.command.ts";
 import { BalanceExceeded, MoneyOutRecorded, RecordMoneyOut } from "./RecordMoneyOut.command.ts";
@@ -112,9 +119,7 @@ export const accountEntryRefusal = (
 ) => {
   const refusal = entryRefusal(cmd, now);
   if (refusal !== undefined) return refusal;
-  return isAfter(opened, cmd.date)
-    ? new DateBeforeOpening({ date: cmd.date, opened })
-    : undefined;
+  return isAfter(opened, cmd.date) ? new DateBeforeOpening({ date: cmd.date, opened }) : undefined;
 };
 
 /** Why money of this amount can't be recorded. */
@@ -226,7 +231,11 @@ const withEntry = (
 /** The open account once an entry changed what a bucket holds in it. */
 const withEarmark = (
   account: typeof Open.Type,
-  { bucketId, heldAfter, earmarkedAfter }: {
+  {
+    bucketId,
+    heldAfter,
+    earmarkedAfter,
+  }: {
     readonly bucketId: BucketId;
     readonly heldAfter: number;
     readonly earmarkedAfter: number;
@@ -274,8 +283,7 @@ export class Account extends Domain.Aggregate("Account", {
     TransferSent,
     TransferReceived,
   ],
-  keyOf: (cmd) =>
-    cmd._tag === "ReverseEntry" ? accountIdOf(cmd.entryId) : cmd.accountId,
+  keyOf: (cmd) => (cmd._tag === "ReverseEntry" ? accountIdOf(cmd.entryId) : cmd.accountId),
   decide: {
     RecordMoneyIn: Effect.fn(function* (state, cmd, { now }) {
       const userId = yield* CurrentUser;
@@ -309,7 +317,8 @@ export class Account extends Domain.Aggregate("Account", {
       };
       if (cmd.bucketId === undefined) return [new MoneyOutRecorded(recorded)];
       const { bucketId } = cmd;
-      if (isClosedIn(account.closedBuckets, bucketId)) return yield* new BucketIsClosed({ bucketId });
+      if (isClosedIn(account.closedBuckets, bucketId))
+        return yield* new BucketIsClosed({ bucketId });
       const held = heldFor(account.earmarks, bucketId);
       if (held === 0) return [new MoneyOutRecorded(recorded)];
       const taken = coveredBy(held, whole(cmd.amount));
@@ -349,7 +358,10 @@ export class Account extends Domain.Aggregate("Account", {
       if (found._tag !== "Found") return yield* found;
       const { account, entry } = found;
       if (entry.otherEntryId !== undefined) {
-        return yield* new EntryIsTransfer({ entryId: cmd.entryId, otherEntryId: entry.otherEntryId });
+        return yield* new EntryIsTransfer({
+          entryId: cmd.entryId,
+          otherEntryId: entry.otherEntryId,
+        });
       }
       if (entry.reversedBy !== undefined) {
         return yield* new EntryAlreadyReversed({
@@ -413,8 +425,7 @@ export class Account extends Domain.Aggregate("Account", {
       }),
     }),
     AccountRenamed: (s, e) => (s._tag === "Open" ? { ...s, name: e.name } : s),
-    AccountClosed: (s) =>
-      s._tag === "Open" ? { _tag: "Closed" as const, ownerId: s.ownerId } : s,
+    AccountClosed: (s) => (s._tag === "Open" ? { _tag: "Closed" as const, ownerId: s.ownerId } : s),
     MoneyInRecorded: (s, e, { seq }) =>
       withEntry(s, seq, { change: e.amount, date: e.date }, e.balanceAfter),
     MoneyOutRecorded: (s, e, { seq }) => {
@@ -478,12 +489,12 @@ export class Account extends Domain.Aggregate("Account", {
   },
   reply: {
     RecordMoneyOut: (_, events) => {
-      const [{ amount, earmark }] = events as readonly [MoneyOutRecorded];
+      const { amount, earmark } = recorded(events, "MoneyOutRecorded");
       const change = earmark?.change ?? 0;
       return { fromBucket: 0 - change, fromUnallocated: amount + change };
     },
     ReverseEntry: (_, events) => {
-      const [{ earmark, otherEarmark }] = events as readonly [EntryReversed];
+      const { earmark, otherEarmark } = recorded(events, "EntryReversed");
       return { notTakenBack: (earmark?.notTakenBack ?? 0) + (otherEarmark?.notTakenBack ?? 0) };
     },
   },
@@ -524,16 +535,12 @@ export class Account extends Domain.Aggregate("Account", {
     MoneyOutTakesFromEarmarksOnlyWhatItsBucketHolds: ({ before, after, command }) => {
       if (command._tag !== "RecordMoneyOut") return true;
       if (before._tag !== "Open" || after._tag !== "Open") return false;
-      const held =
-        command.bucketId === undefined ? 0 : heldFor(before.earmarks, command.bucketId);
+      const held = command.bucketId === undefined ? 0 : heldFor(before.earmarks, command.bucketId);
       return after.earmarked === before.earmarked - coveredBy(held, whole(command.amount));
     },
     MoneyInAndReconciliationsLeaveEarmarks: ({ before, after, command }) =>
-      (command._tag !== "RecordMoneyIn" &&
-        command._tag !== "ReconcileAccount") ||
-      (before._tag === "Open" &&
-        after._tag === "Open" &&
-        after.earmarked === before.earmarked),
+      (command._tag !== "RecordMoneyIn" && command._tag !== "ReconcileAccount") ||
+      (before._tag === "Open" && after._tag === "Open" && after.earmarked === before.earmarked),
     AClosedAccountStaysClosed: ({ before, after }) =>
       before._tag !== "Closed" || after._tag === "Closed",
     AnOpenAccountChangesOnlyForItsOwner: Effect.fn(function* ({ before }) {

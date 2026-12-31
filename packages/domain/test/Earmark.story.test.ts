@@ -33,7 +33,27 @@ import { DateInFuture } from "../src/DateInFuture.rejection.ts";
 import { InexactAmount } from "../src/InexactAmount.rejection.ts";
 import { InvalidDate } from "../src/InvalidDate.rejection.ts";
 import { NoteTooLong } from "../src/NoteTooLong.rejection.ts";
-import { agent, ana, as, ben, cash, created, forTithes, forTrip, given, givenBucket, handlers, listed, opened, refusedAsReused, savings, throughAgent, tithes, trip, usedIn } from "./fixtures.ts";
+import {
+  agent,
+  ana,
+  as,
+  ben,
+  cash,
+  created,
+  forTithes,
+  forTrip,
+  given,
+  givenBucket,
+  handlers,
+  listed,
+  opened,
+  refusedAsReused,
+  savings,
+  throughAgent,
+  tithes,
+  trip,
+  usedIn,
+} from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
 
@@ -124,124 +144,162 @@ it.effect("earmarks for the same bucket in one account add up", () =>
   ),
 );
 
-it.effect("one bucket holds earmarks from several accounts and currencies, each in real amounts", () => {
-  const cashOpened = new AccountOpened({ ...opened, name: "Cash", openingBalance: 9_000 });
-  const yen = new AccountOpened({
-    ...opened,
-    name: "Yen",
-    currency: JPY,
-    decimals: 0,
-    openingBalance: 30_000,
-  });
-  return story(
-    ...givenEarmark,
-    ...given(cash, cashOpened),
-    Story.given(
-      cash,
-      new MoneyEarmarked({ ...setAside, amount: 700, heldAfter: 700, earmarkedAfter: 700 }),
-    ),
-    ...given(yenAccount, yen),
-    ...anaAsks,
-    Story.when(new EarmarkMoney({ ...request, accountId: yenAccount.id, amount: 20_000 })),
-    Story.then(
-      yenAccount,
-      new MoneyEarmarked({ ...setAside, amount: 20_000, heldAfter: 20_000, earmarkedAfter: 20_000 }),
-    ),
-    Story.then(tithes, usedIn(yenAccount)),
-    Story.query(
-      BucketDetails,
-      { bucket: "tithes" },
-      {
-        name: "Tithes",
-        totals: [
-          { currency: JPY, decimals: 0, amount: 20_000 },
-          { currency: Currency.make("PHP"), decimals: 2, amount: 50_700 },
-        ],
-        earmarks: [
-          { accountId: savings.id, accountName: "BPI Savings", currency: Currency.make("PHP"), decimals: 2, amount: 50_000 },
-          { accountId: cash.id, accountName: "Cash", currency: Currency.make("PHP"), decimals: 2, amount: 700 },
-          { accountId: yenAccount.id, accountName: "Yen", currency: JPY, decimals: 0, amount: 20_000 },
-        ],
-      },
-    ),
-    Story.query(BucketList, {}, (buckets) => {
-      expect(buckets.map(({ name, earmarks }) => [name, earmarks.length])).toEqual([
-        ["Tithes", 3],
-        ["Trip", 0],
-      ]);
-    }),
-  );
-});
-
-it.effect("a bucket never adds up amounts whose currency had other decimals when the account opened", () => {
-  const whole = new AccountOpened({ ...opened, name: "Cash", decimals: 0, openingBalance: 9 });
-  const five = { ...setAside, amount: 5, heldAfter: 5, earmarkedAfter: 5 };
-  return story(
-    ...givenEarmark,
-    ...given(cash, whole),
-    Story.given(cash, new MoneyEarmarked(five)),
-    as(ana),
-    Story.query(
-      BucketDetails,
-      { bucket: "Tithes" },
-      {
-        totals: [
-          { currency: opened.currency, decimals: 2, amount: 50_000 },
-          { currency: opened.currency, decimals: 0, amount: 5 },
-        ],
-      },
-    ),
-  );
-});
-
-it.effect("an earmark can take all unallocated funds but not more, and the refusal says how much there is", () =>
-  story(
-    ...givenEarmark,
-    ...anaAsks,
-    Story.when(new EarmarkMoney({ ...request, amount: 100_051 })),
-    Story.rejected(new UnallocatedFundsExceeded({ unallocated: 100_050, amount: 100_051 })),
-    Story.then(savings),
-    Story.when(new EarmarkMoney({ ...request, amount: 100_050 })),
-    Story.then(
-      savings,
-      new MoneyEarmarked({
-        ...setAside,
-        amount: 100_050,
-        heldAfter: 150_050,
-        earmarkedAfter: 150_050,
+it.effect(
+  "one bucket holds earmarks from several accounts and currencies, each in real amounts",
+  () => {
+    const cashOpened = new AccountOpened({ ...opened, name: "Cash", openingBalance: 9_000 });
+    const yen = new AccountOpened({
+      ...opened,
+      name: "Yen",
+      currency: JPY,
+      decimals: 0,
+      openingBalance: 30_000,
+    });
+    return story(
+      ...givenEarmark,
+      ...given(cash, cashOpened),
+      Story.given(
+        cash,
+        new MoneyEarmarked({ ...setAside, amount: 700, heldAfter: 700, earmarkedAfter: 700 }),
+      ),
+      ...given(yenAccount, yen),
+      ...anaAsks,
+      Story.when(new EarmarkMoney({ ...request, accountId: yenAccount.id, amount: 20_000 })),
+      Story.then(
+        yenAccount,
+        new MoneyEarmarked({
+          ...setAside,
+          amount: 20_000,
+          heldAfter: 20_000,
+          earmarkedAfter: 20_000,
+        }),
+      ),
+      Story.then(tithes, usedIn(yenAccount)),
+      Story.query(
+        BucketDetails,
+        { bucket: "tithes" },
+        {
+          name: "Tithes",
+          totals: [
+            { currency: JPY, decimals: 0, amount: 20_000 },
+            { currency: Currency.make("PHP"), decimals: 2, amount: 50_700 },
+          ],
+          earmarks: [
+            {
+              accountId: savings.id,
+              accountName: "BPI Savings",
+              currency: Currency.make("PHP"),
+              decimals: 2,
+              amount: 50_000,
+            },
+            {
+              accountId: cash.id,
+              accountName: "Cash",
+              currency: Currency.make("PHP"),
+              decimals: 2,
+              amount: 700,
+            },
+            {
+              accountId: yenAccount.id,
+              accountName: "Yen",
+              currency: JPY,
+              decimals: 0,
+              amount: 20_000,
+            },
+          ],
+        },
+      ),
+      Story.query(BucketList, {}, (buckets) => {
+        expect(buckets.map(({ name, earmarks }) => [name, earmarks.length])).toEqual([
+          ["Tithes", 3],
+          ["Trip", 0],
+        ]);
       }),
-    ),
-    Story.when(new EarmarkMoney({ ...request, amount: 1 })),
-    Story.rejected(new UnallocatedFundsExceeded({ unallocated: 0, amount: 1 })),
-  ),
+    );
+  },
 );
 
-it.effect("an over-earmarked account shows it and takes no new earmarks until enough is released", () =>
-  story(
-    ...givenEarmark,
-    ...anaAsks,
-    Story.when(new RecordMoneyOut({ accountId: savings.id, amount: 100_060, date: "2026-01-15" })),
-    Story.then(savings, new MoneyOutRecorded({ ...entry, amount: 100_060, balanceAfter: 49_990 })),
-    Story.query(
-      AccountDetails,
-      { account: savings.id },
-      { balance: 49_990, overdrawn: false, unallocated: -10, overEarmarked: true },
+it.effect(
+  "a bucket never adds up amounts whose currency had other decimals when the account opened",
+  () => {
+    const whole = new AccountOpened({ ...opened, name: "Cash", decimals: 0, openingBalance: 9 });
+    const five = { ...setAside, amount: 5, heldAfter: 5, earmarkedAfter: 5 };
+    return story(
+      ...givenEarmark,
+      ...given(cash, whole),
+      Story.given(cash, new MoneyEarmarked(five)),
+      as(ana),
+      Story.query(
+        BucketDetails,
+        { bucket: "Tithes" },
+        {
+          totals: [
+            { currency: opened.currency, decimals: 2, amount: 50_000 },
+            { currency: opened.currency, decimals: 0, amount: 5 },
+          ],
+        },
+      ),
+    );
+  },
+);
+
+it.effect(
+  "an earmark can take all unallocated funds but not more, and the refusal says how much there is",
+  () =>
+    story(
+      ...givenEarmark,
+      ...anaAsks,
+      Story.when(new EarmarkMoney({ ...request, amount: 100_051 })),
+      Story.rejected(new UnallocatedFundsExceeded({ unallocated: 100_050, amount: 100_051 })),
+      Story.then(savings),
+      Story.when(new EarmarkMoney({ ...request, amount: 100_050 })),
+      Story.then(
+        savings,
+        new MoneyEarmarked({
+          ...setAside,
+          amount: 100_050,
+          heldAfter: 150_050,
+          earmarkedAfter: 150_050,
+        }),
+      ),
+      Story.when(new EarmarkMoney({ ...request, amount: 1 })),
+      Story.rejected(new UnallocatedFundsExceeded({ unallocated: 0, amount: 1 })),
     ),
-    Story.when(new EarmarkMoney({ ...request, amount: 1 })),
-    Story.rejected(new UnallocatedFundsExceeded({ unallocated: -10, amount: 1 })),
-    Story.when(new ReleaseEarmark({ ...request, amount: 11 })),
-    Story.then(savings, released(11, 49_989)),
-    Story.when(new EarmarkMoney({ ...request, amount: 1 })),
-    Story.then(
-      savings,
-      new MoneyEarmarked({ ...setAside, amount: 1, heldAfter: 49_990, earmarkedAfter: 49_990 }),
+);
+
+it.effect(
+  "an over-earmarked account shows it and takes no new earmarks until enough is released",
+  () =>
+    story(
+      ...givenEarmark,
+      ...anaAsks,
+      Story.when(
+        new RecordMoneyOut({ accountId: savings.id, amount: 100_060, date: "2026-01-15" }),
+      ),
+      Story.then(
+        savings,
+        new MoneyOutRecorded({ ...entry, amount: 100_060, balanceAfter: 49_990 }),
+      ),
+      Story.query(
+        AccountDetails,
+        { account: savings.id },
+        { balance: 49_990, overdrawn: false, unallocated: -10, overEarmarked: true },
+      ),
+      Story.when(new EarmarkMoney({ ...request, amount: 1 })),
+      Story.rejected(new UnallocatedFundsExceeded({ unallocated: -10, amount: 1 })),
+      Story.when(new ReleaseEarmark({ ...request, amount: 11 })),
+      Story.then(savings, released(11, 49_989)),
+      Story.when(new EarmarkMoney({ ...request, amount: 1 })),
+      Story.then(
+        savings,
+        new MoneyEarmarked({ ...setAside, amount: 1, heldAfter: 49_990, earmarkedAfter: 49_990 }),
+      ),
+      Story.query(
+        AccountDetails,
+        { account: savings.id },
+        { unallocated: 0, overEarmarked: false },
+      ),
     ),
-    Story.query(
-      AccountDetails,
-      { account: savings.id },
-      { unallocated: 0, overEarmarked: false },
-    ),
-  ),
 );
 
 it.effect("an overdrawn account without earmarks is not over-earmarked", () =>
@@ -266,39 +324,38 @@ it.effect("an overdrawn account without earmarks is not over-earmarked", () =>
   ),
 );
 
-it.effect("an earmark is released in part and then in full, and an empty one is no longer shown", () =>
-  story(
-    ...givenEarmark,
-    ...anaAsks,
-    Story.when(new ReleaseEarmark({ ...request, amount: 20_000 })),
-    Story.then(
-      savings,
-      released(20_000, 30_000),
+it.effect(
+  "an earmark is released in part and then in full, and an empty one is no longer shown",
+  () =>
+    story(
+      ...givenEarmark,
+      ...anaAsks,
+      Story.when(new ReleaseEarmark({ ...request, amount: 20_000 })),
+      Story.then(savings, released(20_000, 30_000)),
+      Story.query(
+        AccountDetails,
+        { account: savings.id },
+        { balance: 150_050, unallocated: 120_050, earmarks: [forTithes(30_000)] },
+      ),
+      Story.when(new ReleaseEarmark({ ...request, amount: 30_000 })),
+      Story.then(savings, released(30_000, 0)),
+      Story.query(AccountDetails, { account: savings.id }, listed),
+      Story.query(BucketDetails, { bucket: "Tithes" }, { totals: [], earmarks: [] }),
     ),
-    Story.query(
-      AccountDetails,
-      { account: savings.id },
-      { balance: 150_050, unallocated: 120_050, earmarks: [forTithes(30_000)] },
-    ),
-    Story.when(new ReleaseEarmark({ ...request, amount: 30_000 })),
-    Story.then(savings, released(30_000, 0)),
-    Story.query(AccountDetails, { account: savings.id }, listed),
-    Story.query(BucketDetails, { bucket: "Tithes" }, { totals: [], earmarks: [] }),
-  ),
 );
 
-it.effect("a release can't go beyond what the bucket holds in that account, and the refusal says how much", () =>
-  story(
-    ...givenEarmark,
-    ...anaAsks,
-    Story.when(new ReleaseEarmark({ ...request, amount: 50_001 })),
-    Story.rejected(
-      new EarmarkExceeded({ bucketId: tithes.id, held: 50_000, amount: 50_001 }),
+it.effect(
+  "a release can't go beyond what the bucket holds in that account, and the refusal says how much",
+  () =>
+    story(
+      ...givenEarmark,
+      ...anaAsks,
+      Story.when(new ReleaseEarmark({ ...request, amount: 50_001 })),
+      Story.rejected(new EarmarkExceeded({ bucketId: tithes.id, held: 50_000, amount: 50_001 })),
+      Story.when(new ReleaseEarmark({ ...request, bucketId: trip.id, amount: 1 })),
+      Story.rejected(new EarmarkExceeded({ bucketId: trip.id, held: 0, amount: 1 })),
+      Story.then(savings),
     ),
-    Story.when(new ReleaseEarmark({ ...request, bucketId: trip.id, amount: 1 })),
-    Story.rejected(new EarmarkExceeded({ bucketId: trip.id, held: 0, amount: 1 })),
-    Story.then(savings),
-  ),
 );
 
 it.effect("earmarks and releases are listed as entries with their bucket", () =>
@@ -339,20 +396,24 @@ it.effect("earmarking for a bucket the user doesn't have is refused", () =>
   ),
 );
 
-it.effect("a request ID reused for another earmark records nothing, and answers with the first", () =>
-  story(
-    ...givenAll,
-    ...anaAsks,
-    Story.when(new EarmarkMoney(request), { commandId: "request-1" }),
-    Story.then(savings, earmarked),
-    Story.then(tithes, usedIn(savings)),
-    Story.when(new EarmarkMoney({ ...request, amount: 1, note: "Other" }), { commandId: "request-1" }),
-    Story.replied({
-      command: "EarmarkMoney",
-      input: { bucketId: tithes.id, amount: 50_000, date: "2026-01-15" },
-    }),
-    Story.then(savings),
-  ),
+it.effect(
+  "a request ID reused for another earmark records nothing, and answers with the first",
+  () =>
+    story(
+      ...givenAll,
+      ...anaAsks,
+      Story.when(new EarmarkMoney(request), { commandId: "request-1" }),
+      Story.then(savings, earmarked),
+      Story.then(tithes, usedIn(savings)),
+      Story.when(new EarmarkMoney({ ...request, amount: 1, note: "Other" }), {
+        commandId: "request-1",
+      }),
+      Story.replied({
+        command: "EarmarkMoney",
+        input: { bucketId: tithes.id, amount: 50_000, date: "2026-01-15" },
+      }),
+      Story.then(savings),
+    ),
 );
 
 it.effect("a request ID reused for another release on the same account is refused", () =>
@@ -378,128 +439,135 @@ it.effect("reversing an earmark takes the money back from the bucket", () =>
       new EntryReversed({
         ...reversal,
         reverses: id(2),
-        earmark: { bucketId: tithes.id, change: -50_000, notTakenBack: 0, heldAfter: 0, earmarkedAfter: 0 },
-      }),
-    ),
-    Story.replied({ notTakenBack: 0 }),
-    Story.query(AccountDetails, { account: savings.id }, listed),
-    Story.query(
-      EntryList,
-      { account: savings.id },
-      ({ entries: [latest] }) => {
-        expect(latest).toMatchObject({
-          kind: "reversal",
-          amount: 0,
-          earmark: { bucketId: tithes.id, change: -50_000 },
-          reverses: id(2),
-        });
-      },
-    ),
-  ),
-);
-
-it.effect("reversing an earmark takes back only what the bucket still holds, and says what is missing", () =>
-  story(
-    ...givenEarmark,
-    Story.given(savings, released(20_000, 30_000)),
-    ...anaAsks,
-    Story.when(new ReverseEntry({ entryId: id(2) })),
-    Story.replied({ notTakenBack: 20_000 }),
-    Story.then(
-      savings,
-      new EntryReversed({
-        ...reversal,
-        reverses: id(2),
         earmark: {
           bucketId: tithes.id,
-          change: -30_000,
-          notTakenBack: 20_000,
+          change: -50_000,
+          notTakenBack: 0,
           heldAfter: 0,
           earmarkedAfter: 0,
         },
       }),
     ),
-    Story.query(AccountDetails, { account: savings.id }, listed),
-    Story.when(new ReverseEntry({ entryId: id(4) })),
     Story.replied({ notTakenBack: 0 }),
-    Story.then(
-      savings,
-      new EntryReversed({
-        ...reversal,
-        reverses: id(4),
-        earmark: {
-          bucketId: tithes.id,
-          change: 30_000,
-          notTakenBack: 0,
-          heldAfter: 30_000,
-          earmarkedAfter: 30_000,
-        },
-      }),
-    ),
-    Story.query(
-      AccountDetails,
-      { account: savings.id },
-      { unallocated: 120_050, earmarks: [forTithes(30_000)] },
-    ),
+    Story.query(AccountDetails, { account: savings.id }, listed),
+    Story.query(EntryList, { account: savings.id }, ({ entries: [latest] }) => {
+      expect(latest).toMatchObject({
+        kind: "reversal",
+        amount: 0,
+        earmark: { bucketId: tithes.id, change: -50_000 },
+        reverses: id(2),
+      });
+    }),
   ),
 );
 
-it.effect("reversing a release sets the money aside again, even when that over-earmarks the account", () =>
-  story(
-    ...givenEarmark,
-    Story.given(
-      savings,
-      released(50_000, 0),
-      new MoneyOutRecorded({ ...entry, amount: 150_000, balanceAfter: 50 }),
+it.effect(
+  "reversing an earmark takes back only what the bucket still holds, and says what is missing",
+  () =>
+    story(
+      ...givenEarmark,
+      Story.given(savings, released(20_000, 30_000)),
+      ...anaAsks,
+      Story.when(new ReverseEntry({ entryId: id(2) })),
+      Story.replied({ notTakenBack: 20_000 }),
+      Story.then(
+        savings,
+        new EntryReversed({
+          ...reversal,
+          reverses: id(2),
+          earmark: {
+            bucketId: tithes.id,
+            change: -30_000,
+            notTakenBack: 20_000,
+            heldAfter: 0,
+            earmarkedAfter: 0,
+          },
+        }),
+      ),
+      Story.query(AccountDetails, { account: savings.id }, listed),
+      Story.when(new ReverseEntry({ entryId: id(4) })),
+      Story.replied({ notTakenBack: 0 }),
+      Story.then(
+        savings,
+        new EntryReversed({
+          ...reversal,
+          reverses: id(4),
+          earmark: {
+            bucketId: tithes.id,
+            change: 30_000,
+            notTakenBack: 0,
+            heldAfter: 30_000,
+            earmarkedAfter: 30_000,
+          },
+        }),
+      ),
+      Story.query(
+        AccountDetails,
+        { account: savings.id },
+        { unallocated: 120_050, earmarks: [forTithes(30_000)] },
+      ),
     ),
-    ...anaAsks,
-    Story.when(new ReverseEntry({ entryId: id(3) })),
-    Story.then(
-      savings,
-      new EntryReversed({
-        ...reversal,
-        balanceAfter: 50,
-        reverses: id(3),
-        earmark: {
-          bucketId: tithes.id,
-          change: 50_000,
-          notTakenBack: 0,
-          heldAfter: 50_000,
-          earmarkedAfter: 50_000,
-        },
-      }),
-    ),
-    Story.query(
-      AccountDetails,
-      { account: savings.id },
-      { balance: 50, unallocated: -49_950, overEarmarked: true, earmarks: [forTithes(50_000)] },
-    ),
-  ),
 );
 
-it.effect("a correction that would leave an inexact amount unallocated or earmarked is refused", () => {
-  const all = { ...setAside, amount: Number.MAX_SAFE_INTEGER };
-  const full = { heldAfter: Number.MAX_SAFE_INTEGER, earmarkedAfter: Number.MAX_SAFE_INTEGER };
-  const empty = { heldAfter: 0, earmarkedAfter: 0 };
-  return story(
-    ...givenBuckets,
-    ...given(savings, new AccountOpened({ ...opened, openingBalance: Number.MAX_SAFE_INTEGER })),
-    Story.given(
-      savings,
-      new MoneyEarmarked({ ...all, ...full }),
-      new EarmarkReleased({ ...all, ...empty }),
-      new MoneyEarmarked({ ...all, ...full }),
+it.effect(
+  "reversing a release sets the money aside again, even when that over-earmarks the account",
+  () =>
+    story(
+      ...givenEarmark,
+      Story.given(
+        savings,
+        released(50_000, 0),
+        new MoneyOutRecorded({ ...entry, amount: 150_000, balanceAfter: 50 }),
+      ),
+      ...anaAsks,
+      Story.when(new ReverseEntry({ entryId: id(3) })),
+      Story.then(
+        savings,
+        new EntryReversed({
+          ...reversal,
+          balanceAfter: 50,
+          reverses: id(3),
+          earmark: {
+            bucketId: tithes.id,
+            change: 50_000,
+            notTakenBack: 0,
+            heldAfter: 50_000,
+            earmarkedAfter: 50_000,
+          },
+        }),
+      ),
+      Story.query(
+        AccountDetails,
+        { account: savings.id },
+        { balance: 50, unallocated: -49_950, overEarmarked: true, earmarks: [forTithes(50_000)] },
+      ),
     ),
-    ...anaAsks,
-    Story.when(new ReverseEntry({ entryId: id(3) })),
-    Story.rejected(new BalanceTooLarge({ balance: Number.MAX_SAFE_INTEGER, amount: 0 })),
-    Story.when(
-      new ReconcileAccount({ accountId: savings.id, balance: -1, date: "2026-01-20" }),
-    ),
-    Story.rejected(new InexactAmount({ amount: -1 - Number.MAX_SAFE_INTEGER })),
-    Story.then(savings),
-  );
-});
+);
+
+it.effect(
+  "a correction that would leave an inexact amount unallocated or earmarked is refused",
+  () => {
+    const all = { ...setAside, amount: Number.MAX_SAFE_INTEGER };
+    const full = { heldAfter: Number.MAX_SAFE_INTEGER, earmarkedAfter: Number.MAX_SAFE_INTEGER };
+    const empty = { heldAfter: 0, earmarkedAfter: 0 };
+    return story(
+      ...givenBuckets,
+      ...given(savings, new AccountOpened({ ...opened, openingBalance: Number.MAX_SAFE_INTEGER })),
+      Story.given(
+        savings,
+        new MoneyEarmarked({ ...all, ...full }),
+        new EarmarkReleased({ ...all, ...empty }),
+        new MoneyEarmarked({ ...all, ...full }),
+      ),
+      ...anaAsks,
+      Story.when(new ReverseEntry({ entryId: id(3) })),
+      Story.rejected(new BalanceTooLarge({ balance: Number.MAX_SAFE_INTEGER, amount: 0 })),
+      Story.when(new ReconcileAccount({ accountId: savings.id, balance: -1, date: "2026-01-20" })),
+      Story.rejected(new InexactAmount({ amount: -1 - Number.MAX_SAFE_INTEGER })),
+      Story.then(savings),
+    );
+  },
+);
 
 for (const [kind, Command, Recorded, after] of [
   ["an earmark", EarmarkMoney, MoneyEarmarked, 100_000],

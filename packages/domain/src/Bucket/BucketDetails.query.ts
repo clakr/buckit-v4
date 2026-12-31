@@ -27,7 +27,10 @@ export const BucketDetailsLive = BucketDetails.toLayer(
     const accounts = yield* OwnedAccounts;
     return Effect.fn(function* ({ bucket }) {
       const userId = yield* CurrentUser;
-      const found = findBucket(sortedBuckets(yield* buckets.get(userId).pipe(Effect.orDie)), bucket);
+      const found = findBucket(
+        sortedBuckets(yield* buckets.get(userId).pipe(Effect.orDie)),
+        bucket,
+      );
       if ("_tag" in found) return yield* found;
       return shownBucket(found, sortedAccounts(yield* accounts.get(userId).pipe(Effect.orDie)));
     });

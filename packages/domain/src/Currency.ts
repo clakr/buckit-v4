@@ -164,4 +164,8 @@ const decimalsByCurrency: ReadonlyMap<string, number> = new Map([
 
 export const isCurrency = (code: string): code is Currency => decimalsByCurrency.has(code);
 
-export const decimalsOf = (currency: Currency): number => decimalsByCurrency.get(currency)!;
+export const decimalsOf = (currency: Currency): number => {
+  const decimals = decimalsByCurrency.get(currency);
+  if (decimals === undefined) throw new Error(`${currency} is not a known currency`);
+  return decimals;
+};

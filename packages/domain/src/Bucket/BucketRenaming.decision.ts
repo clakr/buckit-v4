@@ -7,6 +7,7 @@ import { isBlank, isTooLong, longestName } from "../Name.ts";
 import { NameChanged } from "../NameChanged.rejection.ts";
 import { NameTooLong } from "../NameTooLong.rejection.ts";
 import { NotOwner } from "../NotOwner.rejection.ts";
+import { recorded } from "../recorded.ts";
 import { Bucket, ownBucket } from "./Bucket.aggregate.ts";
 import { BucketNameClaim } from "./BucketNameClaim.aggregate.ts";
 import { bucketNameClaimId } from "./BucketNameClaim.id.ts";
@@ -33,7 +34,9 @@ export class BucketRenaming extends Domain.Decision(RenameBucket, {
     if (currentClaim.state._tag !== "Claimed" || currentClaim.state.bucketId !== bucket.id) {
       return yield* new NameChanged({ name: own.name });
     }
-    const renamed = bucket.record(new BucketRenamed({ ownerId: cmd.ownerId, name: cmd.name, userId, agentId }));
+    const renamed = bucket.record(
+      new BucketRenamed({ ownerId: cmd.ownerId, name: cmd.name, userId, agentId }),
+    );
     if (newClaim.id === currentClaim.id) return [renamed];
     if (newClaim.state._tag === "Claimed") {
       return yield* new BucketNameTaken({ bucketId: newClaim.state.bucketId });
@@ -45,7 +48,7 @@ export class BucketRenaming extends Domain.Decision(RenameBucket, {
     ];
   }),
   reply: (_, events) => {
-    const [{ name }] = events as readonly [BucketRenamed];
+    const { name } = recorded(events, "BucketRenamed");
     return { command: "RenameBucket", input: { name } };
   },
   transitions: {

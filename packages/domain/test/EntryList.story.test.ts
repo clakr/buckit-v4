@@ -9,7 +9,18 @@ import { MoneyOutRecorded, RecordMoneyOut } from "../src/Account/RecordMoneyOut.
 import { SeveralAccountsMatch } from "../src/Account/SeveralAccountsMatch.rejection.ts";
 import { Buckit } from "../src/Buckit.model.ts";
 import { InvalidCursor } from "../src/InvalidCursor.rejection.ts";
-import { agent, ana, as, ben, cash, given, handlers, opened, savings, throughAgent } from "./fixtures.ts";
+import {
+  agent,
+  ana,
+  as,
+  ben,
+  cash,
+  given,
+  handlers,
+  opened,
+  savings,
+  throughAgent,
+} from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
 
@@ -47,11 +58,22 @@ it.effect("an entry shows its account, user, agent, dates and note", () =>
     as(ana),
     throughAgent,
     Story.when(
-      new RecordMoneyOut({ accountId: savings.id, amount: 18_000, date: "2026-01-19", note: "Lunch" }),
+      new RecordMoneyOut({
+        accountId: savings.id,
+        amount: 18_000,
+        date: "2026-01-19",
+        note: "Lunch",
+      }),
     ),
     Story.then(
       savings,
-      new MoneyOutRecorded({ ...by, amount: 18_000, balanceAfter: 132_050, date: "2026-01-19", note: "Lunch" }),
+      new MoneyOutRecorded({
+        ...by,
+        amount: 18_000,
+        balanceAfter: 132_050,
+        date: "2026-01-19",
+        note: "Lunch",
+      }),
     ),
     Story.query(
       EntryList,

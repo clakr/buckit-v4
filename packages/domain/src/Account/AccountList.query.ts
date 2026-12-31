@@ -21,7 +21,10 @@ export class AccountList extends Domain.Query(
     // Every write is followed by this list, so it also waits until the new entry can be listed.
     waitsFor: [OwnedAccounts, EntryIndex],
   },
-  { description: "The user's own open accounts, each with its balance, its earmarks and its unallocated funds, in alphabetical order. Closed ones can be included." },
+  {
+    description:
+      "The user's own open accounts, each with its balance, its earmarks and its unallocated funds, in alphabetical order. Closed ones can be included.",
+  },
 ) {}
 
 export const AccountListLive = AccountList.toLayer(

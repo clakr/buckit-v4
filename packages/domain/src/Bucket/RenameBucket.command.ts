@@ -45,7 +45,6 @@ export class RenameBucket extends Domain.Command(
     reply: recordedReply,
   },
   {
-    description:
-      "Give a bucket another name. Its old name can then be used for another bucket.",
+    description: "Give a bucket another name. Its old name can then be used for another bucket.",
   },
 ) {}

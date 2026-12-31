@@ -7,6 +7,7 @@ import { isBlank, isTooLong, longestName } from "../Name.ts";
 import { NameChanged } from "../NameChanged.rejection.ts";
 import { NameTooLong } from "../NameTooLong.rejection.ts";
 import { NotOwner } from "../NotOwner.rejection.ts";
+import { recorded } from "../recorded.ts";
 import { Account, ownAccount } from "./Account.aggregate.ts";
 import { AccountNameClaim } from "./AccountNameClaim.aggregate.ts";
 import { accountNameClaimId } from "./AccountNameClaim.id.ts";
@@ -45,7 +46,7 @@ export class AccountRenaming extends Domain.Decision(RenameAccount, {
     ];
   }),
   reply: (_, events) => {
-    const [{ name }] = events as readonly [AccountRenamed];
+    const { name } = recorded(events, "AccountRenamed");
     return { command: "RenameAccount", input: { name } };
   },
   transitions: {

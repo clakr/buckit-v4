@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { entryOf, noteRefusal } from "../Entry.ts";
-import { noteOf } from "../recorded.ts";
+import { noteOf, recorded } from "../recorded.ts";
 import { Account, ownEntry, reversalOn } from "./Account.aggregate.ts";
 import { accountIdOf, entryId, placeOf } from "./Entry.id.ts";
 import { otherSideOn } from "./otherSide.ts";
@@ -61,7 +61,8 @@ export class TransferReversal extends Domain.Decision(ReverseTransfer, {
     ];
   }),
   reply: (_, events) => {
-    const [one, other] = events as readonly [EntryReversed, EntryReversed];
+    const one = recorded(events, "EntryReversed");
+    const other = recorded(events, "EntryReversed", 1);
     return {
       command: "ReverseTransfer",
       input: { entryId: one.reverses, otherEntryId: other.reverses, ...noteOf(one) },

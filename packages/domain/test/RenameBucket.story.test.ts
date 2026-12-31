@@ -14,7 +14,23 @@ import { Buckit } from "../src/Buckit.model.ts";
 import { NameChanged } from "../src/NameChanged.rejection.ts";
 import { NameTooLong } from "../src/NameTooLong.rejection.ts";
 import { NotOwner } from "../src/NotOwner.rejection.ts";
-import { agent, ana, as, ben, bucketNameOf, created, given, givenBucket, givenTithesInSavings, handlers, opened, savings, throughAgent, tithes, trip } from "./fixtures.ts";
+import {
+  agent,
+  ana,
+  as,
+  ben,
+  bucketNameOf,
+  created,
+  given,
+  givenBucket,
+  givenTithesInSavings,
+  handlers,
+  opened,
+  savings,
+  throughAgent,
+  tithes,
+  trip,
+} from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
 
@@ -97,17 +113,19 @@ it.effect("a bucket's new name follows the same rules as its first", () =>
   ),
 );
 
-it.effect("a rename that names a bucket by a name it no longer has is refused with its name now", () =>
-  story(
-    ...givenTithes,
-    ...givenBucket(trip, new BucketCreated({ ...created, name: "Trip" })),
-    ...anaAsks,
-    ...["Holiday", "Trip"].flatMap((currentName) => [
-      Story.when(new RenameBucket({ ...request, currentName })),
-      Story.rejected(new NameChanged({ name: "Tithes" })),
-    ]),
-    Story.then(tithes),
-  ),
+it.effect(
+  "a rename that names a bucket by a name it no longer has is refused with its name now",
+  () =>
+    story(
+      ...givenTithes,
+      ...givenBucket(trip, new BucketCreated({ ...created, name: "Trip" })),
+      ...anaAsks,
+      ...["Holiday", "Trip"].flatMap((currentName) => [
+        Story.when(new RenameBucket({ ...request, currentName })),
+        Story.rejected(new NameChanged({ name: "Tithes" })),
+      ]),
+      Story.then(tithes),
+    ),
 );
 
 it.effect("renaming someone else's bucket is refused as if it did not exist", () =>

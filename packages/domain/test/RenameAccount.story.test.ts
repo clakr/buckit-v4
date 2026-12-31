@@ -13,7 +13,20 @@ import { Buckit } from "../src/Buckit.model.ts";
 import { NameChanged } from "../src/NameChanged.rejection.ts";
 import { NameTooLong } from "../src/NameTooLong.rejection.ts";
 import { NotOwner } from "../src/NotOwner.rejection.ts";
-import { agent, ana, as, ben, cash, given, handlers, listed, nameOf, opened, savings, throughAgent } from "./fixtures.ts";
+import {
+  agent,
+  ana,
+  as,
+  ben,
+  cash,
+  given,
+  handlers,
+  listed,
+  nameOf,
+  opened,
+  savings,
+  throughAgent,
+} from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
 
@@ -104,17 +117,19 @@ it.effect("an account's new name follows the same rules as its first", () =>
   ),
 );
 
-it.effect("a rename that names an account by a name it no longer has is refused with its name now", () =>
-  story(
-    ...givenSavings,
-    ...given(cash, new AccountOpened({ ...opened, name: "Cash" })),
-    ...anaAsks,
-    ...["Wallet", "Cash"].flatMap((currentName) => [
-      Story.when(new RenameAccount({ ...request, currentName })),
-      Story.rejected(new NameChanged({ name: "BPI Savings" })),
-    ]),
-    Story.then(savings),
-  ),
+it.effect(
+  "a rename that names an account by a name it no longer has is refused with its name now",
+  () =>
+    story(
+      ...givenSavings,
+      ...given(cash, new AccountOpened({ ...opened, name: "Cash" })),
+      ...anaAsks,
+      ...["Wallet", "Cash"].flatMap((currentName) => [
+        Story.when(new RenameAccount({ ...request, currentName })),
+        Story.rejected(new NameChanged({ name: "BPI Savings" })),
+      ]),
+      Story.then(savings),
+    ),
 );
 
 it.effect("renaming someone else's account is refused as if it did not exist", () =>

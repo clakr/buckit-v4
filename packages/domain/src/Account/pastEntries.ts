@@ -27,10 +27,8 @@ export const PastEntry = Schema.Struct({
 export const PastEntries = Schema.HashMap(Schema.String, PastEntry);
 type PastEntries = typeof PastEntries.Type;
 
-export const pastEntry = (
-  entries: PastEntries,
-  place: string,
-): typeof PastEntry.Type | undefined => Option.getOrUndefined(HashMap.get(entries, place));
+export const pastEntry = (entries: PastEntries, place: string): typeof PastEntry.Type | undefined =>
+  Option.getOrUndefined(HashMap.get(entries, place));
 
 export const withPastEntry = (
   entries: PastEntries,

@@ -19,7 +19,20 @@ import {
 } from "../src/Account/ReverseEntry.command.ts";
 import { Buckit } from "../src/Buckit.model.ts";
 import { NoteTooLong } from "../src/NoteTooLong.rejection.ts";
-import { agent, ana, as, ben, cash, given, handlers, listed, opened, refusedAsReused, savings, throughAgent } from "./fixtures.ts";
+import {
+  agent,
+  ana,
+  as,
+  ben,
+  cash,
+  given,
+  handlers,
+  listed,
+  opened,
+  refusedAsReused,
+  savings,
+  throughAgent,
+} from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
 
@@ -29,7 +42,12 @@ const reverse = (place: number) => new ReverseEntry({ entryId: id(place) });
 
 const today = Story.clock("2026-01-20T08:00:00Z");
 const givenSavings = given(savings, new AccountOpened(opened));
-const coffee = new MoneyOutRecorded({ ...by, amount: 18_000, balanceAfter: 132_050, date: "2026-01-05" });
+const coffee = new MoneyOutRecorded({
+  ...by,
+  amount: 18_000,
+  balanceAfter: 132_050,
+  date: "2026-01-05",
+});
 const coffeeReversed = new EntryReversed({
   ...by,
   reverses: id(2),
@@ -51,29 +69,31 @@ it.effect("reversing money out gives the money back, on the date of the entry it
   ),
 );
 
-it.effect("a reversal is a new entry that points to the one it reverses, and both stay listed", () =>
-  story(
-    today,
-    ...givenSavings,
-    Story.given(savings, coffee),
-    as(ana),
-    throughAgent,
-    Story.when(new ReverseEntry({ entryId: id(2), note: "Wrong account" })),
-    Story.then(savings, new EntryReversed({ ...coffeeReversed, note: "Wrong account" })),
-    Story.query(EntryList, { account: savings.id }, [
-      {
-        entryId: id(3),
-        kind: "reversal",
-        amount: 18_000,
-        reverses: id(2),
-        date: "2026-01-05",
-        recordedAt: "2026-01-20T08:00:00.000Z",
-        note: "Wrong account",
-      },
-      { entryId: id(2), kind: "moneyOut", amount: 18_000, date: "2026-01-05" },
-      { entryId: id(1), kind: "openingBalance" },
-    ]),
-  ),
+it.effect(
+  "a reversal is a new entry that points to the one it reverses, and both stay listed",
+  () =>
+    story(
+      today,
+      ...givenSavings,
+      Story.given(savings, coffee),
+      as(ana),
+      throughAgent,
+      Story.when(new ReverseEntry({ entryId: id(2), note: "Wrong account" })),
+      Story.then(savings, new EntryReversed({ ...coffeeReversed, note: "Wrong account" })),
+      Story.query(EntryList, { account: savings.id }, [
+        {
+          entryId: id(3),
+          kind: "reversal",
+          amount: 18_000,
+          reverses: id(2),
+          date: "2026-01-05",
+          recordedAt: "2026-01-20T08:00:00.000Z",
+          note: "Wrong account",
+        },
+        { entryId: id(2), kind: "moneyOut", amount: 18_000, date: "2026-01-05" },
+        { entryId: id(1), kind: "openingBalance" },
+      ]),
+    ),
 );
 
 it.effect("reversing money in is accepted below zero, and the account shows as overdrawn", () =>
@@ -208,7 +228,16 @@ it.effect("a note on a reversal can have 500 characters but not 501", () => {
   );
 });
 
-for (const entryId of [id(3), id(0), id("02"), id("x"), id(""), EntryId.make("coffee"), EntryId.make(""), EntryId.make(`${cash.id}:1`)]) {
+for (const entryId of [
+  id(3),
+  id(0),
+  id("02"),
+  id("x"),
+  id(""),
+  EntryId.make("coffee"),
+  EntryId.make(""),
+  EntryId.make(`${cash.id}:1`),
+]) {
   it.effect(`"${entryId}" is refused because the user has no such entry`, () =>
     story(
       today,

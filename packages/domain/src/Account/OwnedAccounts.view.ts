@@ -20,5 +20,4 @@ export class OwnedAccounts extends Domain.View("OwnedAccounts", {
 
 export const sortedAccounts = (
   owned: Option.Option<Readonly<Record<string, typeof AccountSummaryState.Type>>>,
-) =>
-  Object.values(Option.getOrElse(owned, () => ({}))).sort(byName);
+) => Object.values(Option.getOrElse(owned, () => ({}))).sort(byName);

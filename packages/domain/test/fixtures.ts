@@ -75,7 +75,10 @@ export const nameOf = (owner: UserId, name: string) =>
 export const given = (account: typeof savings, event: AccountOpened) =>
   [
     Story.given(account, event),
-    Story.given(nameOf(event.ownerId, event.name), new AccountNameClaimed({ accountId: account.id })),
+    Story.given(
+      nameOf(event.ownerId, event.name),
+      new AccountNameClaimed({ accountId: account.id }),
+    ),
   ] as const;
 
 export const created = { ownerId: ana, name: "Tithes", userId: ana, agentId: agent };

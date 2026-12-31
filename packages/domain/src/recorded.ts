@@ -13,3 +13,19 @@ export const recordedReply = {
 /** A note as part of a reply's input, left out when there is none. */
 export const noteOf = ({ note }: { readonly note?: string }): { readonly note?: string } =>
   note === undefined ? {} : { note };
+
+/**
+ * The event of a kind that a command recorded, for its reply. Where it records several of them,
+ * `place` counts from zero. A command replies only about events it always records.
+ */
+export const recorded = <Event extends { readonly _tag: string }, Tag extends Event["_tag"]>(
+  events: ReadonlyArray<Event>,
+  tag: Tag,
+  place = 0,
+) => {
+  const isOfKind = (event: Event): event is Extract<Event, { readonly _tag: Tag }> =>
+    event._tag === tag;
+  const event = events.filter(isOfKind)[place];
+  if (event === undefined) throw new Error(`The command recorded no ${tag} at ${place}`);
+  return event;
+};
