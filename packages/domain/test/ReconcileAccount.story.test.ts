@@ -42,7 +42,7 @@ for (const [kind, balance, difference] of [
       throughAgent,
       Story.when(new ReconcileAccount({ ...request, balance })),
       Story.then(savings, new AccountReconciled({ ...entry, difference, balanceAfter: balance })),
-      Story.query(AccountDetails, { account: savings.id }, { ...listed, balance }),
+      Story.query(AccountDetails, { account: savings.id }, { ...listed, balance, unallocated: balance }),
       Story.query(EntryList, { account: savings.id }, [
         { entryId: id(2), kind: "reconciliation", amount: difference, date: "2026-01-20" },
         { entryId: id(1), kind: "openingBalance" },
@@ -65,7 +65,7 @@ it.effect("an account that really holds less than zero is reconciled, and shows 
     Story.query(
       AccountDetails,
       { account: savings.id },
-      { ...listed, balance: -500, overdrawn: true },
+      { ...listed, balance: -500, unallocated: -500, overdrawn: true },
     ),
     Story.when(new RecordMoneyOut({ accountId: savings.id, amount: 1, date: "2026-01-20" })),
     Story.rejected(new BalanceExceeded({ balance: -500, amount: 1 })),

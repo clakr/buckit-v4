@@ -2,23 +2,33 @@ import * as Domain from "@alchemy.run/domain";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { Account } from "./Account.aggregate.ts";
+import { MoneyEarmarked } from "./EarmarkMoney.command.ts";
 import { entryId } from "./Entry.id.ts";
 import { EntryStore } from "./EntryStore.ts";
 import { AccountOpened } from "./OpenAccount.command.ts";
 import { AccountReconciled } from "./ReconcileAccount.command.ts";
 import { MoneyInRecorded } from "./RecordMoneyIn.command.ts";
 import { MoneyOutRecorded } from "./RecordMoneyOut.command.ts";
+import { EarmarkReleased } from "./ReleaseEarmark.command.ts";
 import { EntryReversed } from "./ReverseEntry.command.ts";
+
+const indexed = [
+  AccountOpened,
+  MoneyInRecorded,
+  MoneyOutRecorded,
+  EntryReversed,
+  AccountReconciled,
+  MoneyEarmarked,
+  EarmarkReleased,
+] as const;
 
 export class EntryIndex extends Domain.Projection("EntryIndex", {
   from: [Account],
   key: Account,
-  on: [AccountOpened, MoneyInRecorded, MoneyOutRecorded, EntryReversed, AccountReconciled],
+  on: indexed,
 }) {}
 
-const whatItRecords = (
-  event: AccountOpened | MoneyInRecorded | MoneyOutRecorded | EntryReversed | AccountReconciled,
-) => {
+const whatItRecords = (event: InstanceType<(typeof indexed)[number]>) => {
   switch (event._tag) {
     case "AccountOpened":
       return { kind: "openingBalance", amount: event.openingBalance } as const;
@@ -27,9 +37,28 @@ const whatItRecords = (
     case "MoneyOutRecorded":
       return { kind: "moneyOut", amount: event.amount } as const;
     case "EntryReversed":
-      return { kind: "reversal", amount: event.change, reverses: event.reverses } as const;
+      return {
+        kind: "reversal",
+        amount: event.change,
+        reverses: event.reverses,
+        ...(event.earmark === undefined
+          ? {}
+          : { earmark: { bucketId: event.earmark.bucketId, change: event.earmark.change } }),
+      } as const;
     case "AccountReconciled":
       return { kind: "reconciliation", amount: event.difference } as const;
+    case "MoneyEarmarked":
+      return {
+        kind: "earmark",
+        amount: event.amount,
+        earmark: { bucketId: event.bucketId, change: event.amount },
+      } as const;
+    case "EarmarkReleased":
+      return {
+        kind: "release",
+        amount: event.amount,
+        earmark: { bucketId: event.bucketId, change: 0 - event.amount },
+      } as const;
   }
 };
 

@@ -1,15 +1,27 @@
 import * as Domain from "@alchemy.run/domain";
+import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
 import { entryFields, entryInput } from "../Entry.ts";
 import { NoteTooLong } from "../NoteTooLong.rejection.ts";
 import { Session } from "../Session.middleware.ts";
 import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
+import { earmarkedFields } from "./earmarks.ts";
 import { EntryId } from "./Entry.id.ts";
+import { EarmarkChange } from "./pastEntries.ts";
+
+const notTakenBack = Amount.annotate({
+  description:
+    "How much of the reversed entry's earmark couldn't be taken back, because the bucket no longer held it.",
+});
 
 export class EntryReversed extends Domain.Event("EntryReversed", {
   reverses: EntryId,
   change: Amount,
   balanceAfter: Amount,
+  /** What it did to a bucket, when the entry it reverses did something to one. */
+  earmark: Schema.optionalKey(
+    Schema.Struct({ ...EarmarkChange.fields, notTakenBack, ...earmarkedFields }),
+  ),
   ...entryFields,
 }) {}
 
@@ -38,9 +50,10 @@ export class ReverseEntry extends Domain.Command(
     },
     events: [EntryReversed],
     rejects: [EntryNotFound, EntryAlreadyReversed, NoteTooLong, BalanceTooLarge],
+    reply: { notTakenBack },
   },
   {
     description:
-      "Cancel a wrong entry of any kind with a new entry that points to it and has the same date. It can leave the account overdrawn.",
+      "Cancel a wrong entry of any kind with a new entry that points to it and has the same date. Reversing an earmark takes back only what the bucket still holds. A reversal can leave the account overdrawn or over-earmarked.",
   },
 ) {}

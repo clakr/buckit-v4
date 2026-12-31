@@ -6,14 +6,27 @@ import { Amount } from "../Amount.ts";
 import { entryFields } from "../Entry.ts";
 import { AccountId } from "./Account.id.ts";
 import { EntryId } from "./Entry.id.ts";
+import { EarmarkChange } from "./pastEntries.ts";
 
 export const AccountEntry = Schema.Struct({
   entryId: EntryId,
   accountId: AccountId,
-  kind: Schema.Literals(["openingBalance", "moneyIn", "moneyOut", "reversal", "reconciliation"]),
+  kind: Schema.Literals([
+    "openingBalance",
+    "moneyIn",
+    "moneyOut",
+    "reversal",
+    "reconciliation",
+    "earmark",
+    "release",
+  ]),
   amount: Amount.annotate({
     description:
-      "In the currency's smallest unit. For a reversal or a reconciliation, it is above zero when it raised the balance and below when it lowered it.",
+      "In the currency's smallest unit. For a reversal or a reconciliation, it is above zero when it raised the balance and below when it lowered it. An earmark or a release leaves the balance alone.",
+  }),
+  earmark: Schema.optionalKey(EarmarkChange).annotate({
+    description:
+      "What the entry did to a bucket: above zero when it set money aside, below when it took some back.",
   }),
   reverses: Schema.optionalKey(EntryId).annotate({
     description: "The ID of the entry that a reversal cancels.",

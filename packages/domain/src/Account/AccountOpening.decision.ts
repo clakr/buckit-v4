@@ -1,12 +1,15 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import { isExact } from "../Amount.ts";
+import { BlankName } from "../BlankName.rejection.ts";
 import { decimalsOf, isCurrency } from "../Currency.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { entryOf, entryRefusal } from "../Entry.ts";
 import { InexactAmount } from "../InexactAmount.rejection.ts";
 import { isBlank, isTooLong, longestName } from "../Name.ts";
+import { NameTooLong } from "../NameTooLong.rejection.ts";
+import { NotOwner } from "../NotOwner.rejection.ts";
 import { isUuid } from "../Uuid.ts";
 import { Account } from "./Account.aggregate.ts";
 import { AccountNameClaim } from "./AccountNameClaim.aggregate.ts";
@@ -15,12 +18,9 @@ import {
   AccountAlreadyOpen,
   AccountNameClaimed,
   AccountNameTaken,
-  AccountNameTooLong,
   AccountOpened,
-  BlankAccountName,
   InvalidAccountId,
   NegativeOpeningBalance,
-  NotOwner,
   OpenAccount,
   UnknownCurrency,
 } from "./OpenAccount.command.ts";
@@ -39,8 +39,8 @@ export class AccountOpening extends Domain.Decision(OpenAccount, {
     if (account.state._tag === "Open") {
       return yield* new AccountAlreadyOpen({ accountId: account.id });
     }
-    if (isBlank(cmd.name)) return yield* new BlankAccountName();
-    if (isTooLong(cmd.name)) return yield* new AccountNameTooLong({ longest: longestName });
+    if (isBlank(cmd.name)) return yield* new BlankName();
+    if (isTooLong(cmd.name)) return yield* new NameTooLong({ longest: longestName });
     if (claim.state._tag === "Claimed") {
       return yield* new AccountNameTaken({ accountId: claim.state.accountId });
     }

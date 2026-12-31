@@ -41,8 +41,14 @@
 - Corrections (reversals and reconciliations) are never refused for what they do to the balance, unless the balance or the difference would be too large to be exact. They can leave an account overdrawn or over-earmarked.
 - An earmark can move between buckets and goals within one account in one step.
 - A transfer leaves earmarks behind unless it names a bucket or goal. Then the earmark moves with the money.
+- An earmark can move within an over-earmarked account, or arrive in one with a transfer. Neither makes the shortfall bigger.
+- A transfer has one date for both accounts.
+- Reversing an entry that added to a bucket takes back only what the bucket still holds there, and the agent is told what is missing. Whatever the entry took from a bucket goes back in full. That can leave the account over-earmarked.
+- When a reversal would give money back to a closed bucket, the money stays unallocated.
 - An account closes only at zero balance with no earmarks.
 - Closing a bucket releases its earmarks.
+- Closing is final. Nothing is recorded on a closed thing, so its entries can't be reversed either.
+- Creating a bucket, renaming and closing ask for no date and no note. Only closing a bucket that still holds money needs today's date, for the releases it makes.
 - Closed things are hidden from lists, keep their history, and free their names for reuse.
 - A movement between currencies records both real amounts. The rate is derived from them. A fee is a separate money out.
 
@@ -77,7 +83,7 @@
 - Writes take effect immediately. Buckit has no approval step.
 - Nothing is deleted. A mistake is reversed by a new entry that points to it.
 - Every entry records the user and the agent that made it, the date it happened and the time it was recorded. A note is optional.
-- Every write carries a request ID. Sending the same write again with it records nothing new. An old request ID with different input for the same account records nothing, and every write except opening an account refuses it. For another account it is a new write.
+- Every write carries a request ID. Sending the same write again with it records nothing new. An old request ID with different input for the same account or bucket records nothing, and every write except opening an account refuses it. For another account or bucket it is a new write. One gap comes from the framework: it remembers the request IDs of earmarks apart from those of other writes, so an ID used for an earmark and then for another kind of write on the same account records both.
 
 ### MCP tools
 
@@ -95,6 +101,8 @@
 ### Totals and dates
 
 - Each user has a home currency and a time zone.
+- Once a user has set a time zone, "today" and "in the future" follow it, and the overview shows today's date there. Until then, a date is refused only when it is in the future everywhere.
+- Until a user has set a home currency, the overview shows no estimated total and says why.
 - The overview shows real amounts per currency and one estimated total in the home currency.
 
 ### Exchange rates
@@ -107,7 +115,7 @@
 - Automated tests are domain stories, plus proofs of the rules a decision must always keep. Rules therefore live in the domain model. Sign-in, the MCP layer and hosting stay thin and are checked by hand.
 - Record IDs are UUIDs made by the sender, so that a retry can send the same one. An entry is the exception: buckit makes its ID from the account's ID and the entry's place in that account, and the request ID covers retries.
 - Entries are copied from the recorded history into a D1 database, which can sort them by the date they happened. The history stays the source: the copy can be rebuilt from it. A write tool answers once the copy has the new entry.
-- An account's state keeps the change and date of each of its entries, so that a correction never depends on the copy. Cloudflare stores that state as one value of at most 2 MB, which limits an account to roughly 33,000 to 45,000 entries.
+- An account's state keeps the change and date of each of its entries, and what the entry did to a bucket, so that a correction never depends on the copy. Cloudflare stores that state as one value of at most 2 MB, which limits an account to roughly 15,000 entries if they all involve a bucket, and 33,000 to 45,000 if none do.
 - Currencies come from ISO 4217 List One, published by SIX, without funds and codes that have no minor unit. An account records its currency's number of decimals when it opens, so a later change to the list never changes past amounts.
 - MCP is the first interface built. The server speaks protocol version 2026-07-28 only, which both supported agents use.
 - `pnpm dev` runs everything on the developer's machine, without a Cloudflare account. Until sign-in exists, one stand-in user and agent make every request there. A deployed server never has them and refuses every request.

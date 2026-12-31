@@ -1,4 +1,4 @@
-import { nameKey } from "../Name.ts";
+import { matchingName } from "../Name.ts";
 import { AccountNotFound } from "./AccountNotFound.rejection.ts";
 import type { AccountSummaryState } from "./AccountSummary.view.ts";
 import { SeveralAccountsMatch } from "./SeveralAccountsMatch.rejection.ts";
@@ -12,16 +12,12 @@ export const findAccount = (
   accounts: ReadonlyArray<Summary>,
   account: string,
 ): Summary | AccountNotFound | SeveralAccountsMatch => {
-  const wanted = nameKey(account);
-  const [match, ...others] = accounts.filter(
-    ({ accountId, name }) => accountId === wanted || nameKey(name) === wanted,
-  );
+  const { matches, similar } = matchingName(accounts, ({ accountId }) => accountId, account);
+  const [match, ...others] = matches;
   if (match === undefined) {
-    const similar = accounts.filter(({ name }) => nameKey(name).includes(wanted)).map(idAndName);
-    return new AccountNotFound({ account, similar });
+    return new AccountNotFound({ account, similar: similar.map(idAndName) });
   }
-  if (others.length > 0) {
-    return new SeveralAccountsMatch({ account, matches: [match, ...others].map(idAndName) });
-  }
-  return match;
+  return others.length > 0
+    ? new SeveralAccountsMatch({ account, matches: matches.map(idAndName) })
+    : match;
 };

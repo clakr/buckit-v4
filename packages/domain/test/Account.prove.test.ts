@@ -4,17 +4,20 @@ import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { Account } from "../src/Account/Account.aggregate.ts";
 import { AccountOpening } from "../src/Account/AccountOpening.decision.ts";
+import { withHeld } from "../src/Account/earmarks.ts";
 import { withPastEntry, withReversal } from "../src/Account/pastEntries.ts";
 import { decimalsOf, isCurrency } from "../src/Currency.ts";
 
 const proving = Prove.report(Account, {
   source: "src/Account/Account.aggregate.ts",
   decisions: [{ decision: AccountOpening, source: "src/Account/AccountOpening.decision.ts" }],
-  opaque: [decimalsOf, isCurrency, withPastEntry, withReversal],
+  opaque: [decimalsOf, isCurrency, withPastEntry, withReversal, withHeld],
 });
 
-// The prover tries a map from the state with up to two entries. Only a reversal looks inside one, so
-// its rules are checked that far, and everything else is proved for any number of entries.
+// The prover tries a map from the state with up to two entries. Only these commands look inside one,
+// so their rules are checked that far, and everything else is proved for any number of entries.
+const looksInside = ["ReverseEntry", "ReleaseEarmark"];
+
 it.effect(
   "recording money and correcting it always keep the account's rules",
   () =>
@@ -26,13 +29,14 @@ it.effect(
       ];
       const kept = rules.every(
         ({ command, verdict }) =>
-          verdict._tag === "Proved" || (command === "ReverseEntry" && verdict._tag === "Bounded"),
+          verdict._tag === "Proved" || (looksInside.includes(command) && verdict._tag === "Bounded"),
       );
       expect(kept, Prove.render(report)).toBe(true);
-      expect(report.commands).toHaveLength(5);
-      expect(report.transitions).toHaveLength(5);
+      expect(report.commands).toHaveLength(6);
+      expect(report.transitions).toHaveLength(7);
       expect(report.initial).toBe(true);
-      expect(report.outside).toEqual([]);
+      // Earmarking has a proof of its own.
+      expect(report.outside).toEqual(["MoneyEarmarked"]);
       for (const { accepted, dies } of report.commands) {
         expect(accepted).not.toBe(false);
         expect(dies).toBeUndefined();

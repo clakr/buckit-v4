@@ -59,3 +59,12 @@ Found on 2026-12-31 while building *Correct mistakes*, on the same version.
 - `Prove.invariants` accepts only full proofs. It tries a map in the state with up to two entries and calls the result `Bounded`, for every command that reads or changes the map. Naming the functions that change the map as `opaque` brings full proofs back for the commands that only add to it. A reversal reads the map, so the proof test takes `Bounded` for that command alone, through `Prove.report`.
 - The prover can't follow a number taken out of an ID by a regular expression. It follows text taken out with `slice` and `lastIndexOf`.
 - A stored state is loaded as it is, not worked out again from the events. After a required field is added to an aggregate's state, writes to accounts stored before that fail. Once real money is recorded, a change to the state must allow for the old shape, and a changed view needs a new `version`.
+
+## From setting money aside in buckets
+
+Found on 2026-12-31 while building *Set money aside in buckets*, on the same version.
+
+- A decision's reply is stored with its receipt, and a repeated request ID gets that first reply. So a decision's command replies with what it recorded, and the server refuses a request ID whose reply differs from what was asked. A story covers the reply. On the local server, a changed amount, note, bucket or bucket name was refused each time.
+- Receipts of decisions and of aggregate commands are kept apart, even on one instance. A request ID used for money in and then for an earmark on the same account records both.
+- `Prove.report` can't find a second decision when files it needs were loaded for the first one. Each decision has a proof file of its own, which also checks the account's rules.
+- Every event a story's `when` commits has to be asserted, or the story fails. Setup goes in `given`.

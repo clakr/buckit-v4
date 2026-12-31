@@ -39,7 +39,7 @@ it.effect("money in raises the balance", () =>
     throughAgent,
     Story.when(new RecordMoneyIn(request)),
     Story.then(savings, new MoneyInRecorded({ ...entry, amount: 50_000, balanceAfter: 200_050 })),
-    Story.query(AccountDetails, { account: "BPI Savings" }, { ...listed, balance: 200_050 }),
+    Story.query(AccountDetails, { account: "BPI Savings" }, { ...listed, balance: 200_050, unallocated: 200_050 }),
   ),
 );
 
@@ -51,7 +51,7 @@ it.effect("money out lowers the balance", () =>
     throughAgent,
     Story.when(new RecordMoneyOut(request)),
     Story.then(savings, new MoneyOutRecorded({ ...entry, amount: 50_000, balanceAfter: 100_050 })),
-    Story.query(AccountDetails, { account: "BPI Savings" }, { ...listed, balance: 100_050 }),
+    Story.query(AccountDetails, { account: "BPI Savings" }, { ...listed, balance: 100_050, unallocated: 100_050 }),
   ),
 );
 

@@ -11,21 +11,21 @@ import {
   AccountAlreadyOpen,
   AccountNameClaimed,
   AccountNameTaken,
-  AccountNameTooLong,
   AccountOpened,
-  BlankAccountName,
   InvalidAccountId,
   NegativeOpeningBalance,
-  NotOwner,
   OpenAccount,
   UnknownCurrency,
 } from "../src/Account/OpenAccount.command.ts";
 import { SeveralAccountsMatch } from "../src/Account/SeveralAccountsMatch.rejection.ts";
+import { BlankName } from "../src/BlankName.rejection.ts";
 import { Buckit } from "../src/Buckit.model.ts";
 import { Currency } from "../src/Currency.ts";
 import { DateInFuture } from "../src/DateInFuture.rejection.ts";
 import { InexactAmount } from "../src/InexactAmount.rejection.ts";
 import { InvalidDate } from "../src/InvalidDate.rejection.ts";
+import { NameTooLong } from "../src/NameTooLong.rejection.ts";
+import { NotOwner } from "../src/NotOwner.rejection.ts";
 import { NoteTooLong } from "../src/NoteTooLong.rejection.ts";
 import { UserId } from "../src/User.id.ts";
 import { ana, as, ben, cash, given, handlers, listed, nameOf, opened, savings, throughAgent } from "./fixtures.ts";
@@ -62,7 +62,7 @@ it.effect("the list shows each account in its own currency", () =>
     as(ana),
     Story.query(AccountList, {}, [
       listed,
-      { ...listed, accountId: cash.id, name: "Cash", currency: Currency.make("JPY"), decimals: 0, balance: 0 },
+      { ...listed, accountId: cash.id, name: "Cash", currency: Currency.make("JPY"), decimals: 0, balance: 0, unallocated: 0 },
     ]),
   ),
 );
@@ -184,9 +184,9 @@ it.effect("a blank account name is refused", () =>
     as(ana),
     throughAgent,
     Story.when(new OpenAccount({ ...request, name: "" })),
-    Story.rejected(new BlankAccountName()),
+    Story.rejected(new BlankName()),
     Story.when(new OpenAccount({ ...request, name: " \t " })),
-    Story.rejected(new BlankAccountName()),
+    Story.rejected(new BlankName()),
     Story.then(savings),
   ),
 );
@@ -196,7 +196,7 @@ it.effect("an account name that only looks blank is refused", () =>
     as(ana),
     throughAgent,
     Story.when(new OpenAccount({ ...request, name: "\u200b" })),
-    Story.rejected(new BlankAccountName()),
+    Story.rejected(new BlankName()),
     Story.then(savings),
   ),
 );
@@ -225,7 +225,7 @@ for (const [kind, character] of [
       as(ana),
       throughAgent,
       Story.when(new OpenAccount({ ...request, name: character.repeat(101) })),
-      Story.rejected(new AccountNameTooLong({ longest: 100 })),
+      Story.rejected(new NameTooLong({ longest: 100 })),
       Story.then(savings),
       Story.when(new OpenAccount({ ...request, name })),
       Story.then(savings, new AccountOpened({ ...opened, name })),
@@ -323,7 +323,7 @@ for (const [code, decimals] of [
       Story.query(
         AccountDetails,
         { account: savings.id },
-        { ...listed, currency, decimals, balance: 1_234 },
+        { ...listed, currency, decimals, balance: 1_234, unallocated: 1_234 },
       ),
     );
   });
@@ -350,7 +350,7 @@ for (const openingBalance of [0, Number.MAX_SAFE_INTEGER]) {
       Story.when(new OpenAccount({ ...request, openingBalance })),
       Story.then(savings, new AccountOpened({ ...opened, openingBalance })),
       Story.then(nameOf(ana, "BPI Savings"), new AccountNameClaimed({ accountId: savings.id })),
-      Story.query(AccountList, {}, [{ ...listed, balance: openingBalance }]),
+      Story.query(AccountList, {}, [{ ...listed, balance: openingBalance, unallocated: openingBalance }]),
     ),
   );
 }

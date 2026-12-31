@@ -2,7 +2,7 @@ import * as Domain from "@alchemy.run/domain";
 import type { AccountId } from "@buckit/domain/Account/Account.id";
 import { AccountDetails } from "@buckit/domain/Account/AccountDetails.query";
 import { AccountList } from "@buckit/domain/Account/AccountList.query";
-import { AccountSummaryState } from "@buckit/domain/Account/AccountSummary.view";
+import { EarmarkMoney } from "@buckit/domain/Account/EarmarkMoney.command";
 import { EntryList, entryPageSize } from "@buckit/domain/Account/EntryList.query";
 import { AccountEntry } from "@buckit/domain/Account/EntryStore";
 import { OpenAccount } from "@buckit/domain/Account/OpenAccount.command";
@@ -10,7 +10,14 @@ import { accountIdOf } from "@buckit/domain/Account/Entry.id";
 import { ReconcileAccount } from "@buckit/domain/Account/ReconcileAccount.command";
 import { RecordMoneyIn } from "@buckit/domain/Account/RecordMoneyIn.command";
 import { RecordMoneyOut } from "@buckit/domain/Account/RecordMoneyOut.command";
+import { ReleaseEarmark } from "@buckit/domain/Account/ReleaseEarmark.command";
 import { ReverseEntry } from "@buckit/domain/Account/ReverseEntry.command";
+import { ShownAccount } from "@buckit/domain/Account/shownAccount";
+import type { BucketId } from "@buckit/domain/Bucket/Bucket.id";
+import { BucketDetails } from "@buckit/domain/Bucket/BucketDetails.query";
+import { BucketList } from "@buckit/domain/Bucket/BucketList.query";
+import { CreateBucket } from "@buckit/domain/Bucket/CreateBucket.command";
+import { ShownBucket } from "@buckit/domain/Bucket/shownBucket";
 import { BuckitApi } from "@buckit/domain/BuckitApi.api";
 import { NotSignedIn } from "@buckit/domain/Session.middleware";
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
@@ -27,25 +34,28 @@ const requestId = Schema.NonEmptyString.annotate({
 
 const { _tag, ownerId, ...openAccountInput } = OpenAccount.fields;
 const { _tag: _, ...reverseEntryInput } = ReverseEntry.fields;
+const { _tag: __, ownerId: ___, ...createBucketInput } = CreateBucket.fields;
 
 const accountNow =
   "Answers with the account as it now stands. After a ConsistencyTimeout the entry is already recorded: send the same request again to see the account.";
 
-/** A tool that records something and answers with the account. */
+/** A tool that records something and answers with the thing as it now stands. */
 const writeTool = <
   const Name extends string,
   Input extends Schema.Struct.Fields,
   const Rejects extends ReadonlyArray<Schema.Top>,
+  Success extends Schema.Top,
 >(
   name: Name,
   description: string,
   input: Input,
   rejects: Rejects,
+  success: Success,
 ) =>
   Tool.make(name, {
     description,
     parameters: Schema.Struct({ requestId, ...input }),
-    success: AccountSummaryState,
+    success,
     failure: Schema.Union([
       ...rejects,
       Domain.CommandIdReused,
@@ -74,6 +84,30 @@ const accountTool = <const Name extends string, Amounts extends Schema.Struct.Fi
       note: command.fields.note,
     },
     [...command.rejects, ...AccountDetails.definition.rejects!],
+    ShownAccount,
+  );
+
+/** A tool that changes what a bucket holds in an account, both given by their names or IDs. */
+const earmarkTool = <const Name extends string>(
+  name: Name,
+  command: typeof EarmarkMoney | typeof ReleaseEarmark,
+) =>
+  writeTool(
+    name,
+    `${command.annotations.description} ${accountNow}`,
+    {
+      ...AccountDetails.definition.input!,
+      ...BucketDetails.definition.input!,
+      amount: command.fields.amount,
+      date: command.fields.date,
+      note: command.fields.note,
+    },
+    [
+      ...command.rejects,
+      ...AccountDetails.definition.rejects!,
+      ...BucketDetails.definition.rejects!,
+    ],
+    ShownAccount,
   );
 
 const tools = Toolkit.make(
@@ -85,7 +119,34 @@ const tools = Toolkit.make(
     `${ReverseEntry.annotations.description} ${accountNow}`,
     reverseEntryInput,
     ReverseEntry.rejects,
+    Schema.Struct({ ...ShownAccount.fields, ...ReverseEntry.reply.fields }),
   ),
+  writeTool(
+    "create_bucket",
+    `${CreateBucket.annotations.description} Answers with the bucket as it now stands. After a ConsistencyTimeout the bucket already exists: send the same request again to see it.`,
+    createBucketInput,
+    CreateBucket.rejects,
+    ShownBucket,
+  ),
+  earmarkTool("earmark_money", EarmarkMoney),
+  earmarkTool("release_earmark", ReleaseEarmark),
+  Tool.make("list_buckets", {
+    description: BucketList.annotations.description,
+    success: Schema.Struct({ buckets: Schema.Array(ShownBucket) }),
+    failure: Schema.Union([Domain.ConsistencyTimeout, NotSignedIn]),
+    failureMode: "return",
+  })
+    .annotate(Tool.Readonly, true)
+    .annotate(Tool.OpenWorld, false),
+  Tool.make("read_bucket", {
+    description: BucketDetails.annotations.description,
+    parameters: Schema.Struct(BucketDetails.definition.input!),
+    success: ShownBucket,
+    failure: Schema.Union([...BucketDetails.definition.rejects!, NotSignedIn]),
+    failureMode: "return",
+  })
+    .annotate(Tool.Readonly, true)
+    .annotate(Tool.OpenWorld, false),
   Tool.make("list_entries", {
     description: EntryList.annotations.description,
     parameters: Schema.Struct({
@@ -115,10 +176,11 @@ const tools = Toolkit.make(
     `${OpenAccount.annotations.description} Answers with the account as it now stands. After a ConsistencyTimeout the account is already open: send the same request again to see it.`,
     openAccountInput,
     OpenAccount.rejects,
+    ShownAccount,
   ),
   Tool.make("list_accounts", {
     description: AccountList.annotations.description,
-    success: Schema.Struct({ accounts: Schema.Array(AccountSummaryState) }),
+    success: Schema.Struct({ accounts: Schema.Array(ShownAccount) }),
     failure: Schema.Union([Domain.ConsistencyTimeout, NotSignedIn]),
     failureMode: "return",
   })
@@ -127,7 +189,7 @@ const tools = Toolkit.make(
   Tool.make("read_account", {
     description: AccountDetails.annotations.description,
     parameters: Schema.Struct(AccountDetails.definition.input!),
-    success: AccountSummaryState,
+    success: ShownAccount,
     failure: Schema.Union([...AccountDetails.definition.rejects!, NotSignedIn]),
     failureMode: "return",
   })
@@ -145,16 +207,47 @@ const inProcess = <A, E, R>(effect: Effect.Effect<A, E | RpcClientError, R>) =>
 
 type BuckitClient = Effect.Success<typeof BuckitApi.clientInProcess>;
 
+interface Receipt {
+  readonly stream: string;
+  readonly version: number;
+}
+
 const accountAfter = Effect.fn(function* (
   client: BuckitClient,
   accountId: AccountId,
-  { stream, version }: { readonly stream: string; readonly version: number },
+  { stream, version }: Receipt,
 ) {
   const accounts = yield* client.AccountList({}, { atLeast: { stream, version } });
   return yield* Effect.fromNullishOr(
     accounts.find((account) => account.accountId === accountId),
   ).pipe(Effect.orDie);
 });
+
+const bucketAfter = Effect.fn(function* (
+  client: BuckitClient,
+  bucketId: BucketId,
+  { stream, version }: Receipt,
+) {
+  const buckets = yield* client.BucketList({}, { atLeast: { stream, version } });
+  return yield* Effect.fromNullishOr(buckets.find((bucket) => bucket.bucketId === bucketId)).pipe(
+    Effect.orDie,
+  );
+});
+
+/**
+ * Refuses a request ID that was used before for something else. The framework does so only for a
+ * command that one aggregate decides. For one that reads several, it answers as it first did, so
+ * what was recorded is held against what was asked.
+ */
+const unlessReused = (
+  commandId: string,
+  { reply }: typeof CreateBucket | typeof EarmarkMoney,
+  asked: Readonly<Record<string, unknown>>,
+  recorded: Readonly<Record<string, unknown>>,
+) =>
+  Object.keys(reply.fields).every((field) => asked[field] === recorded[field])
+    ? Effect.void
+    : Effect.fail(Domain.CommandIdReused.make({ commandId }));
 
 const ToolsLive = tools.toLayer(
   Effect.gen(function* () {
@@ -166,7 +259,7 @@ const ToolsLive = tools.toLayer(
         client: BuckitClient,
         accountId: AccountId,
         args: Args,
-      ) => Effect.Effect<Parameters<typeof accountAfter>[2], E, R>,
+      ) => Effect.Effect<Receipt, E, R>,
     ) =>
       Effect.fn(function* (args: Args) {
         const client = yield* buckit;
@@ -195,7 +288,42 @@ const ToolsLive = tools.toLayer(
       reverse_entry: Effect.fn(function* ({ requestId, ...input }) {
         const client = yield* buckit;
         const receipt = yield* client.ReverseEntry(input, { commandId: requestId });
-        return yield* accountAfter(client, accountIdOf(input.entryId), receipt);
+        const account = yield* accountAfter(client, accountIdOf(input.entryId), receipt);
+        return { ...account, ...receipt.reply };
+      }, inProcess, Effect.scoped),
+      create_bucket: Effect.fn(function* ({ requestId, ...input }) {
+        const { userId } = yield* current;
+        const client = yield* buckit;
+        const asked = { ...input, ownerId: userId };
+        const receipt = yield* client.CreateBucket(asked, { commandId: requestId });
+        yield* unlessReused(requestId, CreateBucket, asked, receipt.reply);
+        return yield* bucketAfter(client, input.bucketId, receipt);
+      }, inProcess, Effect.scoped),
+      earmark_money: onAccount((client, accountId, { requestId, account, bucket, ...input }) =>
+        Effect.gen(function* () {
+          const { bucketId } = yield* client.BucketDetails({ bucket });
+          const asked = { ...input, accountId, bucketId };
+          const receipt = yield* client.EarmarkMoney(asked, { commandId: requestId });
+          yield* unlessReused(requestId, EarmarkMoney, asked, receipt.reply);
+          return receipt;
+        }),
+      ),
+      release_earmark: onAccount((client, accountId, { requestId, account, bucket, ...input }) =>
+        Effect.gen(function* () {
+          const { bucketId } = yield* client.BucketDetails({ bucket });
+          return yield* client.ReleaseEarmark(
+            { ...input, accountId, bucketId },
+            { commandId: requestId },
+          );
+        }),
+      ),
+      list_buckets: Effect.fn(function* () {
+        const client = yield* buckit;
+        return { buckets: yield* client.BucketList({}) };
+      }, inProcess, Effect.scoped),
+      read_bucket: Effect.fn(function* (input) {
+        const client = yield* buckit;
+        return yield* client.BucketDetails(input);
       }, inProcess, Effect.scoped),
       list_entries: Effect.fn(function* ({ account, take, cursor }) {
         const client = yield* buckit;

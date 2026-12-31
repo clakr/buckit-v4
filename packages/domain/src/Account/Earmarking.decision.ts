@@ -1,0 +1,55 @@
+import * as Domain from "@alchemy.run/domain";
+import * as Effect from "effect/Effect";
+import { whole } from "../Amount.ts";
+import { Bucket } from "../Bucket/Bucket.aggregate.ts";
+import { BucketNotFound } from "../Bucket/BucketNotFound.rejection.ts";
+import { CurrentAgent } from "../CurrentAgent.context.ts";
+import { CurrentUser } from "../CurrentUser.context.ts";
+import { entryOf } from "../Entry.ts";
+import { Account, accountFor } from "./Account.aggregate.ts";
+import { EarmarkMoney, MoneyEarmarked, UnallocatedFundsExceeded } from "./EarmarkMoney.command.ts";
+import { heldFor } from "./earmarks.ts";
+
+export class Earmarking extends Domain.Decision(EarmarkMoney, {
+  reads: { account: Account, bucket: Bucket },
+  keyOf: (cmd) => ({ account: cmd.accountId, bucket: cmd.bucketId }),
+  decide: Effect.fn(function* ({ account, bucket }, cmd, { now }) {
+    const userId = yield* CurrentUser;
+    const agentId = yield* CurrentAgent;
+    const state = accountFor(account.state, cmd, userId, now);
+    if (state._tag !== "Open") return yield* state;
+    if (bucket.state._tag !== "Open" || bucket.state.ownerId !== userId) {
+      return yield* new BucketNotFound({ bucket: cmd.bucketId, similar: [] });
+    }
+    const unallocated = state.balance - state.earmarked;
+    if (cmd.amount > unallocated) {
+      return yield* new UnallocatedFundsExceeded({ unallocated, amount: cmd.amount });
+    }
+    return [
+      account.record(
+        new MoneyEarmarked({
+          bucketId: cmd.bucketId,
+          amount: cmd.amount,
+          heldAfter: heldFor(state.earmarks, cmd.bucketId) + whole(cmd.amount),
+          earmarkedAfter: state.earmarked + whole(cmd.amount),
+          ...entryOf(cmd, userId, agentId),
+        }),
+      ),
+    ];
+  }),
+  reply: (_, events) => {
+    const [{ bucketId, amount, date, note }] = events as readonly [MoneyEarmarked];
+    return { bucketId, amount, date, ...(note === undefined ? {} : { note }) };
+  },
+  transitions: {
+    AnEarmarkNeverExceedsUnallocatedFunds: ({ before, after, command }) =>
+      before.account._tag === "Open" &&
+      after.account._tag === "Open" &&
+      after.account.balance === before.account.balance &&
+      after.account.earmarked === before.account.earmarked + whole(command.amount) &&
+      after.account.earmarked <= after.account.balance,
+    AnEarmarkIsForAnOpenBucketOfTheUser: Effect.fn(function* ({ before }) {
+      return before.bucket._tag === "Open" && before.bucket.ownerId === (yield* CurrentUser);
+    }),
+  },
+}) {}

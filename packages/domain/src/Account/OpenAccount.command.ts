@@ -1,11 +1,14 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
+import { BlankName } from "../BlankName.rejection.ts";
 import { Currency } from "../Currency.ts";
 import { DateInFuture } from "../DateInFuture.rejection.ts";
 import { entryFields, entryInput } from "../Entry.ts";
 import { InexactAmount } from "../InexactAmount.rejection.ts";
 import { InvalidDate } from "../InvalidDate.rejection.ts";
+import { NameTooLong } from "../NameTooLong.rejection.ts";
+import { NotOwner } from "../NotOwner.rejection.ts";
 import { NoteTooLong } from "../NoteTooLong.rejection.ts";
 import { Session } from "../Session.middleware.ts";
 import { UserId } from "../User.id.ts";
@@ -24,12 +27,6 @@ export class AccountNameClaimed extends Domain.Event("AccountNameClaimed", {
   accountId: AccountId,
 }) {}
 
-export class NotOwner extends Domain.Rejection(
-  "NotOwner",
-  {},
-  { description: "A user can only open their own accounts." },
-) {}
-
 export class InvalidAccountId extends Domain.Rejection(
   "InvalidAccountId",
   { accountId: AccountId },
@@ -40,18 +37,6 @@ export class AccountAlreadyOpen extends Domain.Rejection(
   "AccountAlreadyOpen",
   { accountId: AccountId },
   { description: "An account with this ID already exists." },
-) {}
-
-export class BlankAccountName extends Domain.Rejection(
-  "BlankAccountName",
-  {},
-  { description: "An account needs a name." },
-) {}
-
-export class AccountNameTooLong extends Domain.Rejection(
-  "AccountNameTooLong",
-  { longest: Schema.Int },
-  { description: "An account name can't have more characters than the longest allowed." },
 ) {}
 
 export class AccountNameTaken extends Domain.Rejection(
@@ -99,8 +84,8 @@ export class OpenAccount extends Domain.Command(
       NotOwner,
       InvalidAccountId,
       AccountAlreadyOpen,
-      BlankAccountName,
-      AccountNameTooLong,
+      BlankName,
+      NameTooLong,
       AccountNameTaken,
       UnknownCurrency,
       InexactAmount,

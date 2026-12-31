@@ -7,6 +7,11 @@ import { AccountNameClaim } from "../src/Account/AccountNameClaim.aggregate.ts";
 import { accountNameClaimId } from "../src/Account/AccountNameClaim.id.ts";
 import { AccountNameClaimed, AccountOpened } from "../src/Account/OpenAccount.command.ts";
 import { AgentId } from "../src/Agent.id.ts";
+import { Bucket } from "../src/Bucket/Bucket.aggregate.ts";
+import { BucketId } from "../src/Bucket/Bucket.id.ts";
+import { BucketNameClaim } from "../src/Bucket/BucketNameClaim.aggregate.ts";
+import { bucketNameClaimId } from "../src/Bucket/BucketNameClaim.id.ts";
+import { BucketCreated, BucketNameClaimed } from "../src/Bucket/CreateBucket.command.ts";
 import { BuckitHandlers } from "../src/Buckit.model.ts";
 import { Currency } from "../src/Currency.ts";
 import { CurrentAgent } from "../src/CurrentAgent.context.ts";
@@ -21,6 +26,8 @@ export const ben = UserId.make("user-ben");
 export const agent = AgentId.make("agent-1");
 export const savings = Account.ref(AccountId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7a01"));
 export const cash = Account.ref(AccountId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7a02"));
+export const tithes = Bucket.ref(BucketId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7b01"));
+export const trip = Bucket.ref(BucketId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7b02"));
 
 export const as = (user: UserId) => Story.provide(CurrentUser, user);
 export const throughAgent = Story.provide(CurrentAgent, agent);
@@ -44,6 +51,9 @@ export const listed = {
   decimals: 2,
   balance: 150_050,
   overdrawn: false,
+  unallocated: 150_050,
+  overEarmarked: false,
+  earmarks: [],
 };
 
 export const nameOf = (owner: UserId, name: string) =>
@@ -53,6 +63,20 @@ export const given = (account: typeof savings, event: AccountOpened) =>
   [
     Story.given(account, event),
     Story.given(nameOf(event.ownerId, event.name), new AccountNameClaimed({ accountId: account.id })),
+  ] as const;
+
+export const created = { ownerId: ana, name: "Tithes", userId: ana, agentId: agent };
+
+export const bucketNameOf = (owner: UserId, name: string) =>
+  BucketNameClaim.ref(bucketNameClaimId(owner, name));
+
+export const givenBucket = (bucket: typeof tithes, event: BucketCreated) =>
+  [
+    Story.given(bucket, event),
+    Story.given(
+      bucketNameOf(event.ownerId, event.name),
+      new BucketNameClaimed({ bucketId: bucket.id }),
+    ),
   ] as const;
 
 // Story.rejected takes only what a command declares, and the framework adds this one to them all.

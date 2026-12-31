@@ -6,16 +6,23 @@ import { AccountList, AccountListLive } from "./Account/AccountList.query.ts";
 import { AccountNameClaim } from "./Account/AccountNameClaim.aggregate.ts";
 import { AccountOpening } from "./Account/AccountOpening.decision.ts";
 import { AccountSummary } from "./Account/AccountSummary.view.ts";
+import { Earmarking } from "./Account/Earmarking.decision.ts";
 import { EntryIndex, EntryIndexLive } from "./Account/EntryIndex.projection.ts";
 import { EntryList, EntryListLive } from "./Account/EntryList.query.ts";
 import { OwnedAccounts } from "./Account/OwnedAccounts.view.ts";
+import { Bucket } from "./Bucket/Bucket.aggregate.ts";
+import { BucketCreation } from "./Bucket/BucketCreation.decision.ts";
+import { BucketDetails, BucketDetailsLive } from "./Bucket/BucketDetails.query.ts";
+import { BucketList, BucketListLive } from "./Bucket/BucketList.query.ts";
+import { BucketNameClaim } from "./Bucket/BucketNameClaim.aggregate.ts";
+import { OwnedBuckets } from "./Bucket/OwnedBuckets.view.ts";
 
 export class Buckit extends Domain.Model("Buckit", {
-  aggregates: [Account, AccountNameClaim],
-  decisions: [AccountOpening],
-  views: [AccountSummary, OwnedAccounts],
+  aggregates: [Account, AccountNameClaim, Bucket, BucketNameClaim],
+  decisions: [AccountOpening, BucketCreation, Earmarking],
+  views: [AccountSummary, OwnedAccounts, OwnedBuckets],
   projections: [EntryIndex],
-  queries: [AccountDetails, AccountList, EntryList],
+  queries: [AccountDetails, AccountList, EntryList, BucketDetails, BucketList],
 }) {}
 
 export const BuckitHandlers = Layer.mergeAll(
@@ -23,4 +30,6 @@ export const BuckitHandlers = Layer.mergeAll(
   AccountListLive,
   EntryIndexLive,
   EntryListLive,
+  BucketDetailsLive,
+  BucketListLive,
 );

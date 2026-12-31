@@ -37,7 +37,7 @@ One place that holds money a person owns, in exactly one currency, such as a ban
 _Avoid_: Wallet, bank, login, credit card
 
 **Name Claim**:
-The hold an open account has on its name, so that no other open account of the same owner can use it.
+The hold an open account or bucket has on its name, so that no other open one of the same type and owner can use it.
 _Avoid_: Name lock, name reservation
 
 **Money In**:
@@ -98,7 +98,7 @@ The part of an account's balance that is not earmarked.
 _Avoid_: Available balance, free money, leftover
 
 **Over-earmarked**:
-The state of an account whose earmarks add up to more than its balance.
+The state of an account that has earmarks, when they add up to more than its balance.
 _Avoid_: Overdrawn, overspent
 
 **Bucket**:

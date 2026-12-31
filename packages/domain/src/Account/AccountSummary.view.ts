@@ -1,6 +1,7 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
+import { BucketId } from "../Bucket/Bucket.id.ts";
 import { Currency } from "../Currency.ts";
 import { UserId } from "../User.id.ts";
 import { Account } from "./Account.aggregate.ts";
@@ -14,9 +15,39 @@ export const AccountSummaryState = Schema.Struct({
   decimals: Schema.Int,
   balance: Amount,
   overdrawn: Schema.Boolean,
+  unallocated: Amount,
+  overEarmarked: Schema.Boolean,
+  earmarks: Schema.Array(Schema.Struct({ bucketId: BucketId, amount: Amount })),
 });
 
-const holding = (balance: number) => ({ balance, overdrawn: balance < 0 });
+type Summary = typeof AccountSummaryState.Type;
+
+const holding = (balance: number, earmarks: Summary["earmarks"]) => {
+  const unallocated = earmarks.reduce((left, { amount }) => left - amount, balance);
+  return {
+    balance,
+    overdrawn: balance < 0,
+    unallocated,
+    overEarmarked: earmarks.length > 0 && unallocated < 0,
+    earmarks,
+  };
+};
+
+const withBalance = (account: Summary | null, balance: number) =>
+  account && { ...account, ...holding(balance, account.earmarks) };
+
+const withEarmark = (
+  account: Summary | null,
+  { bucketId, heldAfter }: { readonly bucketId: BucketId; readonly heldAfter: number },
+  balance = account?.balance ?? 0,
+) =>
+  account && {
+    ...account,
+    ...holding(balance, [
+      ...account.earmarks.filter((earmark) => earmark.bucketId !== bucketId),
+      ...(heldAfter === 0 ? [] : [{ bucketId, amount: heldAfter }]),
+    ]),
+  };
 
 export class AccountSummary extends Domain.View("AccountSummary", {
   from: [Account],
@@ -30,11 +61,16 @@ export class AccountSummary extends Domain.View("AccountSummary", {
       name: e.name,
       currency: e.currency,
       decimals: e.decimals,
-      ...holding(e.openingBalance),
+      ...holding(e.openingBalance, []),
     }),
-    MoneyInRecorded: (account, e) => account && { ...account, ...holding(e.balanceAfter) },
-    MoneyOutRecorded: (account, e) => account && { ...account, ...holding(e.balanceAfter) },
-    AccountReconciled: (account, e) => account && { ...account, ...holding(e.balanceAfter) },
-    EntryReversed: (account, e) => account && { ...account, ...holding(e.balanceAfter) },
+    MoneyInRecorded: (account, e) => withBalance(account, e.balanceAfter),
+    MoneyOutRecorded: (account, e) => withBalance(account, e.balanceAfter),
+    AccountReconciled: (account, e) => withBalance(account, e.balanceAfter),
+    EntryReversed: (account, e) =>
+      e.earmark === undefined
+        ? withBalance(account, e.balanceAfter)
+        : withEarmark(account, e.earmark, e.balanceAfter),
+    MoneyEarmarked: (account, e) => withEarmark(account, e),
+    EarmarkReleased: (account, e) => withEarmark(account, e),
   },
 }) {}

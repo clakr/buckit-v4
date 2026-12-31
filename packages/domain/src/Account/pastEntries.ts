@@ -2,10 +2,16 @@ import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
+import { BucketId } from "../Bucket/Bucket.id.ts";
 import { CalendarDate } from "../CalendarDate.ts";
 
+/** What an entry did to what a bucket holds: above zero when it set money aside. */
+export const EarmarkChange = Schema.Struct({ bucketId: BucketId, change: Amount });
+
 const PastEntry = Schema.Struct({
+  /** What it did to the balance. */
   change: Amount,
+  earmark: Schema.optionalKey(EarmarkChange),
   date: CalendarDate,
   /** The place of its reversal. */
   reversedBy: Schema.optionalKey(Schema.String),
@@ -27,9 +33,8 @@ export const pastEntry = (
 export const withPastEntry = (
   entries: PastEntries,
   place: string,
-  change: number,
-  date: string,
-): PastEntries => HashMap.set(entries, place, { change, date });
+  entry: typeof PastEntry.Type,
+): PastEntries => HashMap.set(entries, place, entry);
 
 export const withReversal = (
   entries: PastEntries,

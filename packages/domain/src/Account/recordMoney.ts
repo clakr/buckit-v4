@@ -9,7 +9,7 @@ import { AccountId } from "./Account.id.ts";
 import { AccountNotFound } from "./AccountNotFound.rejection.ts";
 import { DateBeforeOpening } from "./DateBeforeOpening.rejection.ts";
 
-/** What money in and money out both ask for. */
+/** What money in, money out, earmarks and releases all ask for. */
 export const recordMoneyInput = {
   accountId: AccountId,
   amount: Schema.Finite.annotate({
@@ -19,7 +19,7 @@ export const recordMoneyInput = {
   ...entryInput,
 };
 
-/** What money in and money out are both refused for. */
+/** What money in, money out, earmarks and releases are all refused for. */
 export const recordMoneyRejects = [
   AccountNotFound,
   InexactAmount,

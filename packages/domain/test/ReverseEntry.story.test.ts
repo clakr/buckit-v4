@@ -101,7 +101,7 @@ it.effect("reversing money in is accepted below zero, and the account shows as o
     Story.query(
       AccountDetails,
       { account: savings.id },
-      { ...listed, balance: -49_950, overdrawn: true },
+      { ...listed, balance: -49_950, unallocated: -49_950, overdrawn: true },
     ),
     Story.when(new RecordMoneyOut({ accountId: savings.id, amount: 1, date: "2026-01-20" })),
     Story.rejected(new BalanceExceeded({ balance: -49_950, amount: 1 })),
