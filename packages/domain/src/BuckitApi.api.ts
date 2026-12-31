@@ -7,6 +7,8 @@ export class BuckitApi extends Domain.Api(
     model: Buckit,
     commands: [
       "OpenAccount",
+      "RenameAccount",
+      "CloseAccount",
       "RecordMoneyIn",
       "RecordMoneyOut",
       "TransferMoney",
@@ -14,6 +16,8 @@ export class BuckitApi extends Domain.Api(
       "ReverseEntry",
       "ReverseTransfer",
       "CreateBucket",
+      "RenameBucket",
+      "CloseBucket",
       "EarmarkMoney",
       "ReleaseEarmark",
       "MoveEarmark",

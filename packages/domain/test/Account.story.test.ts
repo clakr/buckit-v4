@@ -5,12 +5,12 @@ import { Account } from "../src/Account/Account.aggregate.ts";
 import { AccountId } from "../src/Account/Account.id.ts";
 import { AccountDetails } from "../src/Account/AccountDetails.query.ts";
 import { AccountList } from "../src/Account/AccountList.query.ts";
+import { AccountNameClaimed } from "../src/Account/AccountNameClaimed.event.ts";
+import { AccountNameTaken } from "../src/Account/AccountNameTaken.rejection.ts";
 import { AccountNotFound } from "../src/Account/AccountNotFound.rejection.ts";
 import { AccountSummary } from "../src/Account/AccountSummary.view.ts";
 import {
   AccountAlreadyOpen,
-  AccountNameClaimed,
-  AccountNameTaken,
   AccountOpened,
   InvalidAccountId,
   NegativeOpeningBalance,
@@ -25,8 +25,8 @@ import { DateInFuture } from "../src/DateInFuture.rejection.ts";
 import { InexactAmount } from "../src/InexactAmount.rejection.ts";
 import { InvalidDate } from "../src/InvalidDate.rejection.ts";
 import { NameTooLong } from "../src/NameTooLong.rejection.ts";
-import { NotOwner } from "../src/NotOwner.rejection.ts";
 import { NoteTooLong } from "../src/NoteTooLong.rejection.ts";
+import { NotOwner } from "../src/NotOwner.rejection.ts";
 import { UserId } from "../src/User.id.ts";
 import { ana, as, ben, cash, given, handlers, listed, nameOf, opened, savings, throughAgent } from "./fixtures.ts";
 

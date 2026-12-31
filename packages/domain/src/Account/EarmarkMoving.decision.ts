@@ -1,13 +1,15 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import { whole } from "../Amount.ts";
-import { Bucket, ownBucket } from "../Bucket/Bucket.aggregate.ts";
+import { Bucket, isUsedIn, ownBucket } from "../Bucket/Bucket.aggregate.ts";
+import { BucketIsClosed } from "../Bucket/BucketIsClosed.rejection.ts";
+import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { entryOf } from "../Entry.ts";
 import { noteOf } from "../recorded.ts";
 import { Account, accountFor } from "./Account.aggregate.ts";
-import { heldFor } from "./earmarks.ts";
+import { heldFor, isClosedIn } from "./earmarks.ts";
 import { EarmarkMoved, MoveEarmark, SameBucket } from "./MoveEarmark.command.ts";
 import { EarmarkExceeded } from "./ReleaseEarmark.command.ts";
 
@@ -22,6 +24,9 @@ export class EarmarkMoving extends Domain.Decision(MoveEarmark, {
     const owned = ownBucket(toBucket.state, cmd.toBucketId, userId);
     if (owned._tag !== "Open") return yield* owned;
     if (cmd.fromBucketId === cmd.toBucketId) return yield* new SameBucket();
+    if (isClosedIn(state.closedBuckets, cmd.fromBucketId)) {
+      return yield* new BucketIsClosed({ bucketId: cmd.fromBucketId });
+    }
     const held = heldFor(state.earmarks, cmd.fromBucketId);
     if (cmd.amount > held) {
       return yield* new EarmarkExceeded({ bucketId: cmd.fromBucketId, held, amount: cmd.amount });
@@ -38,6 +43,9 @@ export class EarmarkMoving extends Domain.Decision(MoveEarmark, {
           ...entryOf(cmd, userId, agentId),
         }),
       ),
+      ...(isUsedIn(owned.accounts, account.id)
+        ? []
+        : [toBucket.record(new BucketUsedInAccount({ accountId: account.id }))]),
     ];
   }),
   reply: (_, events) => {

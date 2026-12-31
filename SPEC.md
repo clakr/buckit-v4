@@ -16,7 +16,8 @@
 - Every record has a globally unique ID.
 - Names are unique per owner within each type. When a shared thing has the same name as another the user can see, it is shown with its owner.
 - A request that matches several things is rejected with the matches listed. It is never guessed.
-- Only a whole name matches, ignoring case and spacing. When nothing matches, the refusal lists the things whose names contain the request.
+- Only a whole name matches, ignoring case and spacing. When nothing matches, the refusal lists the open things whose names contain the request.
+- A closed thing is found by its ID, or by its name when no open thing has that name.
 
 ### Sharing
 
@@ -45,8 +46,9 @@
 - A transfer has one date for both accounts.
 - Reversing an entry that added to a bucket takes back only what the bucket still holds there, and the agent is told what is missing. Whatever the entry took from a bucket goes back in full. That can leave the account over-earmarked.
 - When a reversal would give money back to a closed bucket, the money stays unallocated.
-- An account closes only at zero balance with no earmarks.
-- Closing a bucket releases its earmarks.
+- An account closes only at zero balance with no earmarks. The refusal says what is left.
+- Closing a bucket releases its earmarks in every account at once, with one release on each that holds some.
+- Money out that names a closed bucket is refused in an account the bucket was ever used in. In any other account the bucket holds nothing, so all of it comes from unallocated funds.
 - Closing is final. Nothing is recorded on a closed thing, so its entries can't be reversed either.
 - Creating a bucket, renaming and closing ask for no date and no note. Only closing a bucket that still holds money needs today's date, for the releases it makes.
 - Closed things are hidden from lists, keep their history, and free their names for reuse.
@@ -83,13 +85,14 @@
 - Writes take effect immediately. Buckit has no approval step.
 - Nothing is deleted. A mistake is reversed by a new entry that points to it.
 - Every entry records the user and the agent that made it, the date it happened and the time it was recorded. A note is optional.
-- Every write carries a request ID. Sending the same write again with it records nothing new. An old request ID with different input for the same account or bucket records nothing, and every write except opening an account refuses it. For another account or bucket it is a new write. One gap comes from the framework: it remembers the request IDs of earmarks, earmark moves, transfers and their reversals apart from those of other writes on an account, so an ID used for one of those and then for money in, for example, records both. It also remembers the ID of a transfer on only one of its two accounts, so an ID used for a transfer and then for something else that involves only one of them, such as an earmark move or a transfer with a third account, can record both.
+- Every write carries a request ID. Sending the same write again with it records nothing new. An old request ID with different input for the same account or bucket records nothing, and every write except opening an account refuses it. For another account or bucket it is a new write. One gap comes from the framework: it remembers the request IDs of earmarks, earmark moves, transfers and their reversals, renames and closings apart from those of other writes on an account, so an ID used for one of those and then for money in, for example, records both. It also remembers the ID of a transfer on only one of its two accounts, so an ID used for a transfer and then for something else that involves only one of them, such as an earmark move or a transfer with a third account, can record both. The same goes for closing a bucket that was used in several accounts.
 
 ### MCP tools
 
 - One tool per action, plus an overview tool to call first.
 - A write tool answers with the thing as it now stands, so an agent sees what was really recorded.
-- Tools accept a name or an ID.
+- Tools accept a name or an ID. A rename or closing that is retried should give the ID, because the old name may find nothing, or something else that has the name now.
+- Lists leave closed things out unless they are asked for.
 
 ### Activity log
 
@@ -116,6 +119,7 @@
 - Record IDs are UUIDs made by the sender, so that a retry can send the same one. An entry is the exception: buckit makes its ID from the account's ID and the entry's place in that account, and the request ID covers retries.
 - Entries are copied from the recorded history into a D1 database, which can sort them by the date they happened. The history stays the source: the copy can be rebuilt from it. A write tool answers once the copy has the new entry.
 - An account's state keeps the change and date of each of its entries, and what the entry did to a bucket, so that a correction never depends on the copy. Cloudflare stores that state as one value of at most 2 MB, which limits an account to roughly 15,000 entries if they all involve a bucket, and 33,000 to 45,000 if none do. An entry of a transfer also keeps the ID of its other side, and an earmark move keeps a second bucket. Each takes about as much as the first bucket does.
+- A bucket remembers every account it was ever used in. Closing it names exactly those accounts, or is refused with the right ones, so no earmark can stay behind. Each of them then remembers that the bucket is closed, so that a reversal there gives nothing back to it.
 - Currencies come from ISO 4217 List One, published by SIX, without funds and codes that have no minor unit. An account records its currency's number of decimals when it opens, so a later change to the list never changes past amounts.
 - MCP is the first interface built. The server speaks protocol version 2026-07-28 only, which both supported agents use.
 - `pnpm dev` runs everything on the developer's machine, without a Cloudflare account. Until sign-in exists, one stand-in user and agent make every request there. A deployed server never has them and refuses every request.

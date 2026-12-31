@@ -15,10 +15,10 @@ import { isUuid } from "../Uuid.ts";
 import { Account } from "./Account.aggregate.ts";
 import { AccountNameClaim } from "./AccountNameClaim.aggregate.ts";
 import { accountNameClaimId } from "./AccountNameClaim.id.ts";
+import { AccountNameClaimed } from "./AccountNameClaimed.event.ts";
+import { AccountNameTaken } from "./AccountNameTaken.rejection.ts";
 import {
   AccountAlreadyOpen,
-  AccountNameClaimed,
-  AccountNameTaken,
   AccountOpened,
   InvalidAccountId,
   NegativeOpeningBalance,
@@ -37,7 +37,7 @@ export class AccountOpening extends Domain.Decision(OpenAccount, {
     const agentId = yield* CurrentAgent;
     if (cmd.ownerId !== userId) return yield* new NotOwner();
     if (!isUuid(cmd.accountId)) return yield* new InvalidAccountId({ accountId: cmd.accountId });
-    if (account.state._tag === "Open") {
+    if (account.state._tag !== "Unopened") {
       return yield* new AccountAlreadyOpen({ accountId: account.id });
     }
     if (isBlank(cmd.name)) return yield* new BlankName();

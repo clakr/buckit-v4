@@ -8,6 +8,23 @@ import { BucketId } from "../Bucket/Bucket.id.ts";
 export const Earmarks = Schema.HashMap(BucketId, Amount);
 type Earmarks = typeof Earmarks.Type;
 
+/** What one bucket holds in an account. */
+export const HeldEarmark = Schema.Struct({ bucketId: BucketId, amount: Amount });
+
+export const heldEarmarks = (earmarks: Earmarks): ReadonlyArray<typeof HeldEarmark.Type> =>
+  Array.from(earmarks, ([bucketId, amount]) => ({ bucketId, amount }));
+
+/** The closed buckets that an account ever held money for. */
+export const ClosedBuckets = Schema.Array(BucketId);
+
+export const isClosedIn = (closed: typeof ClosedBuckets.Type, bucketId: BucketId): boolean =>
+  closed.includes(bucketId);
+
+export const withClosed = (closed: typeof ClosedBuckets.Type, bucketId: BucketId) => [
+  ...closed,
+  bucketId,
+];
+
 /** What an entry that changed a bucket leaves set aside in the account. */
 export const earmarkedFields = {
   heldAfter: Amount.annotate({ description: "What the bucket then holds in this account." }),
@@ -60,19 +77,19 @@ export const outcomeOf = (
 
 /**
  * What reversing a change to a bucket does to it: what the change took goes back in full, and of
- * what it added, only what the bucket still holds is taken back.
+ * what it added, only what the bucket still holds is taken back. A closed bucket gets nothing back.
  */
 export const reversalOf = (
-  earmarks: Earmarks,
+  account: { readonly earmarks: Earmarks; readonly closedBuckets: typeof ClosedBuckets.Type },
   { bucketId, change }: typeof EarmarkChange.Type,
 ) => {
   const wanted = 0 - change;
-  const held = heldFor(earmarks, bucketId);
-  const reversed = Math.max(wanted, 0 - held);
+  const held = heldFor(account.earmarks, bucketId);
+  const reversed = isClosedIn(account.closedBuckets, bucketId) ? 0 : Math.max(wanted, 0 - held);
   return {
     bucketId,
     change: reversed,
-    notTakenBack: reversed - wanted,
+    notTakenBack: Math.max(reversed - wanted, 0),
     heldAfter: held + reversed,
   };
 };

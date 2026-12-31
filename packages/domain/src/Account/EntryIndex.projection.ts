@@ -3,6 +3,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { Account } from "./Account.aggregate.ts";
 import { MoneyEarmarked } from "./EarmarkMoney.command.ts";
+import { EarmarkReleased } from "./EarmarkReleased.event.ts";
 import type { EarmarkChange, EntryOutcome } from "./earmarks.ts";
 import { entryId } from "./Entry.id.ts";
 import { EntryStore } from "./EntryStore.ts";
@@ -11,7 +12,6 @@ import { AccountOpened } from "./OpenAccount.command.ts";
 import { AccountReconciled } from "./ReconcileAccount.command.ts";
 import { MoneyInRecorded } from "./RecordMoneyIn.command.ts";
 import { MoneyOutRecorded } from "./RecordMoneyOut.command.ts";
-import { EarmarkReleased } from "./ReleaseEarmark.command.ts";
 import { EntryReversed } from "./ReverseEntry.command.ts";
 import { TransferReceived, TransferSent } from "./TransferMoney.command.ts";
 

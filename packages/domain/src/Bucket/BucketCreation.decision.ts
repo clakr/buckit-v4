@@ -10,11 +10,11 @@ import { isUuid } from "../Uuid.ts";
 import { Bucket } from "./Bucket.aggregate.ts";
 import { BucketNameClaim } from "./BucketNameClaim.aggregate.ts";
 import { bucketNameClaimId } from "./BucketNameClaim.id.ts";
+import { BucketNameClaimed } from "./BucketNameClaimed.event.ts";
+import { BucketNameTaken } from "./BucketNameTaken.rejection.ts";
 import {
   BucketAlreadyExists,
   BucketCreated,
-  BucketNameClaimed,
-  BucketNameTaken,
   CreateBucket,
   InvalidBucketId,
 } from "./CreateBucket.command.ts";
@@ -30,7 +30,7 @@ export class BucketCreation extends Domain.Decision(CreateBucket, {
     const agentId = yield* CurrentAgent;
     if (cmd.ownerId !== userId) return yield* new NotOwner();
     if (!isUuid(cmd.bucketId)) return yield* new InvalidBucketId({ bucketId: cmd.bucketId });
-    if (bucket.state._tag === "Open") {
+    if (bucket.state._tag !== "Uncreated") {
       return yield* new BucketAlreadyExists({ bucketId: bucket.id });
     }
     if (isBlank(cmd.name)) return yield* new BlankName();

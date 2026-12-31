@@ -6,6 +6,7 @@ import {
   MoneyEarmarked,
   UnallocatedFundsExceeded,
 } from "../src/Account/EarmarkMoney.command.ts";
+import { EarmarkReleased } from "../src/Account/EarmarkReleased.event.ts";
 import { EntryId } from "../src/Account/Entry.id.ts";
 import { EntryList } from "../src/Account/EntryList.query.ts";
 import { AccountOpened } from "../src/Account/OpenAccount.command.ts";
@@ -15,7 +16,7 @@ import {
   MoneyOutRecorded,
   RecordMoneyOut,
 } from "../src/Account/RecordMoneyOut.command.ts";
-import { EarmarkReleased, ReleaseEarmark } from "../src/Account/ReleaseEarmark.command.ts";
+import { ReleaseEarmark } from "../src/Account/ReleaseEarmark.command.ts";
 import { EntryReversed, ReverseEntry } from "../src/Account/ReverseEntry.command.ts";
 import { Bucket } from "../src/Bucket/Bucket.aggregate.ts";
 import { BucketId } from "../src/Bucket/Bucket.id.ts";

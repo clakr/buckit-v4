@@ -41,13 +41,17 @@ export const noteRefusal = ({ note }: { readonly note?: string }): NoteTooLong |
     ? new NoteTooLong({ longest: longestNote })
     : undefined;
 
+export const dateRefusal = (
+  date: string,
+  now: DateTime.Utc,
+): InvalidDate | DateInFuture | undefined => {
+  if (!isCalendarDate(date)) return new InvalidDate({ date });
+  const latest = latestDateAt(now);
+  return isAfter(date, latest) ? new DateInFuture({ date, latest }) : undefined;
+};
+
 /** What every entry must satisfy, whatever it records. */
 export const entryRefusal = (
   entry: EntryRequest,
   now: DateTime.Utc,
-): InvalidDate | DateInFuture | NoteTooLong | undefined => {
-  if (!isCalendarDate(entry.date)) return new InvalidDate({ date: entry.date });
-  const latest = latestDateAt(now);
-  if (isAfter(entry.date, latest)) return new DateInFuture({ date: entry.date, latest });
-  return noteRefusal(entry);
-};
+): InvalidDate | DateInFuture | NoteTooLong | undefined => dateRefusal(entry.date, now) ?? noteRefusal(entry);

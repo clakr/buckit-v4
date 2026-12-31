@@ -2,7 +2,9 @@ import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
 import { BucketId } from "../Bucket/Bucket.id.ts";
+import { BucketIsClosed } from "../Bucket/BucketIsClosed.rejection.ts";
 import { BucketNotFound } from "../Bucket/BucketNotFound.rejection.ts";
+import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
 import { entryFields } from "../Entry.ts";
 import { recordedReply } from "../recorded.ts";
 import { Session } from "../Session.middleware.ts";
@@ -30,8 +32,8 @@ export class MoveEarmark extends Domain.Command(
   {
     middleware: [Session],
     input: { ...recordMoneyInput, fromBucketId: BucketId, toBucketId: BucketId },
-    events: [EarmarkMoved],
-    rejects: [...recordMoneyRejects, BucketNotFound, SameBucket, EarmarkExceeded],
+    events: [EarmarkMoved, BucketUsedInAccount],
+    rejects: [...recordMoneyRejects, BucketNotFound, BucketIsClosed, SameBucket, EarmarkExceeded],
     reply: recordedReply,
   },
   {

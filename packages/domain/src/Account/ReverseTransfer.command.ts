@@ -4,6 +4,7 @@ import { entryInput } from "../Entry.ts";
 import { NoteTooLong } from "../NoteTooLong.rejection.ts";
 import { recordedReply } from "../recorded.ts";
 import { Session } from "../Session.middleware.ts";
+import { AccountIsClosed } from "./AccountIsClosed.rejection.ts";
 import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
 import { notTakenBack } from "./earmarks.ts";
 import { EntryId } from "./Entry.id.ts";
@@ -21,7 +22,14 @@ export class ReverseTransfer extends Domain.Command(
     middleware: [Session],
     input: { entryId: EntryId, otherEntryId: EntryId, note: entryInput.note },
     events: [EntryReversed],
-    rejects: [EntryNotFound, NotItsOtherSide, EntryAlreadyReversed, NoteTooLong, BalanceTooLarge],
+    rejects: [
+      EntryNotFound,
+      AccountIsClosed,
+      NotItsOtherSide,
+      EntryAlreadyReversed,
+      NoteTooLong,
+      BalanceTooLarge,
+    ],
     reply: {
       ...recordedReply,
       // Always there for this command. They are optional because a reused request ID can be answered
@@ -32,6 +40,6 @@ export class ReverseTransfer extends Domain.Command(
   },
   {
     description:
-      "Cancel a wrong transfer, or the reversal of one, on both accounts at once. Takes both of its entries, in either order. An earmark that moved with the money moves back, as far as the bucket still holds it.",
+      "Cancel a wrong transfer, or the reversal of one, on both accounts at once. Takes both of its entries, in either order. An earmark that moved with the money moves back, as far as the bucket still holds it. If the bucket is closed, the money stays unallocated.",
   },
 ) {}

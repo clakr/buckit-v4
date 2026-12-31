@@ -36,6 +36,10 @@ _Avoid_: Base currency, default currency
 One place that holds money a person owns, in exactly one currency, such as a bank account, an e-wallet or cash. Two currencies at the same bank are two accounts.
 _Avoid_: Wallet, bank, login, credit card
 
+**Closed**:
+The state of an account or bucket that is no longer used. It is final. Its history stays, and its name can be used again.
+_Avoid_: Deleted, archived, inactive
+
 **Name Claim**:
 The hold an open account or bucket has on its name, so that no other open one of the same type and owner can use it.
 _Avoid_: Name lock, name reservation

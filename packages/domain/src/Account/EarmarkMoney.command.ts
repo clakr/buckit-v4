@@ -1,7 +1,9 @@
 import * as Domain from "@alchemy.run/domain";
 import { Amount } from "../Amount.ts";
 import { BucketId } from "../Bucket/Bucket.id.ts";
+import { BucketIsClosed } from "../Bucket/BucketIsClosed.rejection.ts";
 import { BucketNotFound } from "../Bucket/BucketNotFound.rejection.ts";
+import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
 import { entryFields } from "../Entry.ts";
 import { recordedReply } from "../recorded.ts";
 import { Session } from "../Session.middleware.ts";
@@ -29,8 +31,8 @@ export class EarmarkMoney extends Domain.Command(
   {
     middleware: [Session],
     input: { ...recordMoneyInput, bucketId: BucketId },
-    events: [MoneyEarmarked],
-    rejects: [...recordMoneyRejects, BucketNotFound, UnallocatedFundsExceeded],
+    events: [MoneyEarmarked, BucketUsedInAccount],
+    rejects: [...recordMoneyRejects, BucketNotFound, BucketIsClosed, UnallocatedFundsExceeded],
     reply: recordedReply,
   },
   {

@@ -8,13 +8,13 @@ import { EntryList } from "../src/Account/EntryList.query.ts";
 import { AccountOpened } from "../src/Account/OpenAccount.command.ts";
 import {
   AccountReconciled,
-  DatePassed,
   ReconcileAccount,
 } from "../src/Account/ReconcileAccount.command.ts";
 import { BalanceExceeded, RecordMoneyOut } from "../src/Account/RecordMoneyOut.command.ts";
 import { EntryReversed, ReverseEntry } from "../src/Account/ReverseEntry.command.ts";
 import { Buckit } from "../src/Buckit.model.ts";
 import { DateInFuture } from "../src/DateInFuture.rejection.ts";
+import { DatePassed } from "../src/DatePassed.rejection.ts";
 import { InexactAmount } from "../src/InexactAmount.rejection.ts";
 import { InvalidDate } from "../src/InvalidDate.rejection.ts";
 import { NoteTooLong } from "../src/NoteTooLong.rejection.ts";

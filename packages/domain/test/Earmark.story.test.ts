@@ -12,16 +12,13 @@ import {
   MoneyEarmarked,
   UnallocatedFundsExceeded,
 } from "../src/Account/EarmarkMoney.command.ts";
+import { EarmarkReleased } from "../src/Account/EarmarkReleased.event.ts";
 import { EntryId } from "../src/Account/Entry.id.ts";
 import { EntryList } from "../src/Account/EntryList.query.ts";
 import { AccountOpened } from "../src/Account/OpenAccount.command.ts";
 import { ReconcileAccount } from "../src/Account/ReconcileAccount.command.ts";
 import { MoneyOutRecorded, RecordMoneyOut } from "../src/Account/RecordMoneyOut.command.ts";
-import {
-  EarmarkExceeded,
-  EarmarkReleased,
-  ReleaseEarmark,
-} from "../src/Account/ReleaseEarmark.command.ts";
+import { EarmarkExceeded, ReleaseEarmark } from "../src/Account/ReleaseEarmark.command.ts";
 import { EntryReversed, ReverseEntry } from "../src/Account/ReverseEntry.command.ts";
 import { AmountNotPositive } from "../src/AmountNotPositive.rejection.ts";
 import { Bucket } from "../src/Bucket/Bucket.aggregate.ts";
@@ -36,7 +33,7 @@ import { DateInFuture } from "../src/DateInFuture.rejection.ts";
 import { InexactAmount } from "../src/InexactAmount.rejection.ts";
 import { InvalidDate } from "../src/InvalidDate.rejection.ts";
 import { NoteTooLong } from "../src/NoteTooLong.rejection.ts";
-import { agent, ana, as, ben, cash, created, forTithes, forTrip, given, givenBucket, handlers, listed, opened, refusedAsReused, savings, throughAgent, tithes, trip } from "./fixtures.ts";
+import { agent, ana, as, ben, cash, created, forTithes, forTrip, given, givenBucket, handlers, listed, opened, refusedAsReused, savings, throughAgent, tithes, trip, usedIn } from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
 
@@ -65,7 +62,11 @@ const setAside = {
 const earmarked = new MoneyEarmarked(setAside);
 const released = (amount: number, left: number) =>
   new EarmarkReleased({ ...setAside, amount, heldAfter: left, earmarkedAfter: left });
-const givenEarmark = [...givenAll, Story.given(savings, earmarked)] as const;
+const givenEarmark = [
+  ...givenAll,
+  Story.given(savings, earmarked),
+  Story.given(tithes, usedIn(savings)),
+] as const;
 
 it.effect("an earmark sets money aside for a bucket while it stays in the account", () =>
   story(
@@ -73,6 +74,7 @@ it.effect("an earmark sets money aside for a bucket while it stays in the accoun
     ...anaAsks,
     Story.when(new EarmarkMoney(request)),
     Story.then(savings, earmarked),
+    Story.then(tithes, usedIn(savings)),
     Story.query(
       AccountDetails,
       { account: savings.id },
@@ -109,6 +111,8 @@ it.effect("earmarks for the same bucket in one account add up", () =>
         earmarkedAfter: 51_050,
       }),
     ),
+    Story.then(tithes),
+    Story.then(trip, usedIn(savings)),
     Story.query(
       AccountDetails,
       { account: savings.id },
@@ -143,6 +147,7 @@ it.effect("one bucket holds earmarks from several accounts and currencies, each 
       yenAccount,
       new MoneyEarmarked({ ...setAside, amount: 20_000, heldAfter: 20_000, earmarkedAfter: 20_000 }),
     ),
+    Story.then(tithes, usedIn(yenAccount)),
     Story.query(
       BucketDetails,
       { bucket: "tithes" },
@@ -340,6 +345,7 @@ it.effect("a request ID reused for another earmark records nothing, and answers 
     ...anaAsks,
     Story.when(new EarmarkMoney(request), { commandId: "request-1" }),
     Story.then(savings, earmarked),
+    Story.then(tithes, usedIn(savings)),
     Story.when(new EarmarkMoney({ ...request, amount: 1, note: "Other" }), { commandId: "request-1" }),
     Story.replied({
       command: "EarmarkMoney",

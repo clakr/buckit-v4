@@ -2,12 +2,14 @@ import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
 import { DateInFuture } from "../DateInFuture.rejection.ts";
+import { DatePassed } from "../DatePassed.rejection.ts";
 import { entryFields, entryInput } from "../Entry.ts";
 import { InexactAmount } from "../InexactAmount.rejection.ts";
 import { InvalidDate } from "../InvalidDate.rejection.ts";
 import { NoteTooLong } from "../NoteTooLong.rejection.ts";
 import { Session } from "../Session.middleware.ts";
 import { AccountId } from "./Account.id.ts";
+import { AccountIsClosed } from "./AccountIsClosed.rejection.ts";
 import { AccountNotFound } from "./AccountNotFound.rejection.ts";
 import { DateBeforeOpening } from "./DateBeforeOpening.rejection.ts";
 
@@ -16,15 +18,6 @@ export class AccountReconciled extends Domain.Event("AccountReconciled", {
   balanceAfter: Amount,
   ...entryFields,
 }) {}
-
-export class DatePassed extends Domain.Rejection(
-  "DatePassed",
-  { date: Schema.String, earliest: Schema.String },
-  {
-    description:
-      "The date has ended everywhere in the world. An account can only be reconciled with what it holds today.",
-  },
-) {}
 
 export class ReconcileAccount extends Domain.Command(
   "ReconcileAccount",
@@ -42,6 +35,7 @@ export class ReconcileAccount extends Domain.Command(
     events: [AccountReconciled],
     rejects: [
       AccountNotFound,
+      AccountIsClosed,
       InexactAmount,
       InvalidDate,
       DateInFuture,

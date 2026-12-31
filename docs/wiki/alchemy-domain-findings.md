@@ -95,3 +95,19 @@ Found on 2026-12-31 while building *Move earmarks*, on the same version.
 - The proof of a transfer hides what one bucket holds in the same way. It is only compared or recorded there, so every rule is still proved, for any number of buckets, including what all buckets hold together.
 - `Math.max` is one value to the prover, while a condition is two cases to try.
 - The prover found that a shortcut for reversing earmark moves ignored a change to the balance. It also found that two additions to buckets at once could be rounded before the limit was checked. No recorded entry could do either, but the code now handles both.
+
+## From renaming and closing
+
+Found on 2026-12-31 while building *Rename and close accounts and buckets*, on the same version.
+
+- `keyOf` can return a list of IDs under one name, so one decision can close a bucket in any number of accounts at once. The command still has to name them all, and a view can lag behind. So the bucket itself records each account it is first used in, and the decision refuses any other list.
+- The receipt of a decision that reads a list is kept on the first stream by name, which depends on the list. A retry has to name the same accounts to be recognised, so a closed bucket still answers with them.
+- A refused command leaves no receipt. The same request ID can be sent again with the accounts from the refusal.
+- TypeScript infers the list only when the parameter of `keyOf` has its type written out: `keyOf: (cmd: CloseBucket) => ...`. Without it, `decide` sees `any`.
+- A decision always reads one instance for every name in `reads`. A transfer that names no bucket reads one that nothing looks at.
+- A query that waits for a write accepts receipts of streams none of its views read.
+- A view keyed by something other than its source needs that key in every event it reads. That is why a renamed or closed bucket's event names its owner.
+- On the local server, a transfer, an earmark and a closing of the same bucket were sent at once, eight times. Nothing stayed behind.
+- The proof of a transfer still holds in full, but takes about three times as long now that it reads the bucket. The proof of closing a bucket tries up to two accounts.
+- A retry that names a thing by its name can reach another thing that took the name since, and receipts don't protect that. Closing is final, so the tools tell the agent to retry with the ID.
+- The full test run takes about ten minutes. Proofs run side by side, so each has a time limit well above what it takes alone.

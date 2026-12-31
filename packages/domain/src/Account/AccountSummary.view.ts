@@ -1,12 +1,12 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
-import { BucketId } from "../Bucket/Bucket.id.ts";
+import type { BucketId } from "../Bucket/Bucket.id.ts";
 import { Currency } from "../Currency.ts";
 import { UserId } from "../User.id.ts";
 import { Account } from "./Account.aggregate.ts";
 import { AccountId } from "./Account.id.ts";
-import type { EntryOutcome } from "./earmarks.ts";
+import { type EntryOutcome, HeldEarmark } from "./earmarks.ts";
 
 export const AccountSummaryState = Schema.Struct({
   accountId: AccountId,
@@ -21,7 +21,8 @@ export const AccountSummaryState = Schema.Struct({
     description:
       "When true, unallocated funds are below zero and say by how much. New earmarks are refused until enough is released.",
   }),
-  earmarks: Schema.Array(Schema.Struct({ bucketId: BucketId, amount: Amount })),
+  earmarks: Schema.Array(HeldEarmark),
+  closed: Schema.Boolean,
 });
 
 type Summary = typeof AccountSummaryState.Type;
@@ -74,7 +75,10 @@ export class AccountSummary extends Domain.View("AccountSummary", {
       currency: e.currency,
       decimals: e.decimals,
       ...holding(e.openingBalance, []),
+      closed: false,
     }),
+    AccountRenamed: (account, e) => account && { ...account, name: e.name },
+    AccountClosed: (account) => account && { ...account, closed: true },
     MoneyInRecorded: (account, e) => withBalance(account, e.balanceAfter),
     MoneyOutRecorded: (account, e) => withMovement(account, e),
     TransferSent: (account, e) => withMovement(account, e),

@@ -6,6 +6,7 @@ import { InexactAmount } from "../InexactAmount.rejection.ts";
 import { InvalidDate } from "../InvalidDate.rejection.ts";
 import { NoteTooLong } from "../NoteTooLong.rejection.ts";
 import { AccountId } from "./Account.id.ts";
+import { AccountIsClosed } from "./AccountIsClosed.rejection.ts";
 import { AccountNotFound } from "./AccountNotFound.rejection.ts";
 import { DateBeforeOpening } from "./DateBeforeOpening.rejection.ts";
 
@@ -22,6 +23,7 @@ export const recordMoneyInput = {
 /** What money in, money out, transfers, earmarks, earmark moves and releases are all refused for. */
 export const recordMoneyRejects = [
   AccountNotFound,
+  AccountIsClosed,
   InexactAmount,
   AmountNotPositive,
   InvalidDate,

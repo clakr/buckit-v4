@@ -19,13 +19,15 @@ import {
   TransferSent,
 } from "../src/Account/TransferMoney.command.ts";
 import { AmountNotPositive } from "../src/AmountNotPositive.rejection.ts";
+import { BucketNotFound } from "../src/Bucket/BucketNotFound.rejection.ts";
+import { BucketCreated } from "../src/Bucket/CreateBucket.command.ts";
 import { Buckit } from "../src/Buckit.model.ts";
 import { Currency } from "../src/Currency.ts";
 import { DateInFuture } from "../src/DateInFuture.rejection.ts";
 import { InexactAmount } from "../src/InexactAmount.rejection.ts";
 import { InvalidDate } from "../src/InvalidDate.rejection.ts";
 import { NoteTooLong } from "../src/NoteTooLong.rejection.ts";
-import { agent, ana, as, ben, cash, forTithes, given, givenTithesInSavings, handlers, opened, openedDollars, savings, throughAgent, tithes, trip } from "./fixtures.ts";
+import { agent, ana, as, ben, cash, created, forTithes, given, givenBucket, givenTithesInSavings, handlers, opened, openedDollars, savings, throughAgent, tithes, trip, usedIn } from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
 
@@ -270,6 +272,7 @@ it.effect("a transfer that names a bucket moves its earmark with the money", () 
         },
       }),
     ),
+    Story.then(tithes, usedIn(cash)),
     Story.query(
       AccountDetails,
       { account: savings.id },
@@ -326,6 +329,7 @@ it.effect("between currencies, the bucket gives what left and holds what arrived
         earmark: { bucketId: tithes.id, change: 2_000, heldAfter: 2_000, earmarkedAfter: 2_000 },
       }),
     ),
+    Story.then(tithes, usedIn(cash)),
   ),
 );
 
@@ -333,6 +337,7 @@ it.effect("a transfer that names a bucket can't carry more than the bucket holds
   story(
     ...givenAccounts,
     ...givenTithesInSavings,
+    ...givenBucket(trip, new BucketCreated({ ...created, name: "Trip" })),
     ...anaAsks,
     Story.when(new TransferMoney({ ...forBucket, amount: 140_001 })),
     Story.rejected(new EarmarkExceeded({ bucketId: tithes.id, held: 140_000, amount: 140_001 })),
@@ -362,6 +367,7 @@ it.effect("an earmark can arrive in an over-earmarked account, on top of what th
       }),
       spentTo(4_000, 6_000),
     ),
+    Story.given(tithes, usedIn(cash)),
     ...anaAsks,
     Story.when(new TransferMoney(forBucket)),
     Story.then(
@@ -441,6 +447,18 @@ it.effect("a transfer that names a bucket answers with the bucket too", () =>
         },
       }),
     ),
+    Story.then(tithes, usedIn(cash)),
+  ),
+);
+
+it.effect("a transfer that names a bucket the user doesn't have is refused", () =>
+  story(
+    ...givenAccounts,
+    ...anaAsks,
+    Story.when(new TransferMoney({ ...forBucket, bucketId: trip.id })),
+    Story.rejected(new BucketNotFound({ bucket: trip.id, similar: [] })),
+    Story.then(savings),
+    Story.then(cash),
   ),
 );
 

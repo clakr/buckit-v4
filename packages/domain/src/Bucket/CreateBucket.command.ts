@@ -8,16 +8,14 @@ import { recordedReply } from "../recorded.ts";
 import { Session } from "../Session.middleware.ts";
 import { UserId } from "../User.id.ts";
 import { BucketId } from "./Bucket.id.ts";
+import { BucketNameClaimed } from "./BucketNameClaimed.event.ts";
+import { BucketNameTaken } from "./BucketNameTaken.rejection.ts";
 
 export class BucketCreated extends Domain.Event("BucketCreated", {
   ownerId: UserId,
   name: Schema.String,
   userId: UserId,
   agentId: AgentId,
-}) {}
-
-export class BucketNameClaimed extends Domain.Event("BucketNameClaimed", {
-  bucketId: BucketId,
 }) {}
 
 export class InvalidBucketId extends Domain.Rejection(
@@ -30,15 +28,6 @@ export class BucketAlreadyExists extends Domain.Rejection(
   "BucketAlreadyExists",
   { bucketId: BucketId },
   { description: "A bucket with this ID already exists." },
-) {}
-
-export class BucketNameTaken extends Domain.Rejection(
-  "BucketNameTaken",
-  { bucketId: BucketId },
-  {
-    description:
-      "Another of the user's open buckets has this name, ignoring case and spacing. Its ID is returned.",
-  },
 ) {}
 
 export class CreateBucket extends Domain.Command(

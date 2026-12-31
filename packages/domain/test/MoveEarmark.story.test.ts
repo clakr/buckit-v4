@@ -26,7 +26,7 @@ import { DateInFuture } from "../src/DateInFuture.rejection.ts";
 import { InexactAmount } from "../src/InexactAmount.rejection.ts";
 import { InvalidDate } from "../src/InvalidDate.rejection.ts";
 import { NoteTooLong } from "../src/NoteTooLong.rejection.ts";
-import { agent, ana, as, ben, created, forTithes, forTrip, given, givenBucket, handlers, opened, savings, throughAgent, tithes, trip } from "./fixtures.ts";
+import { agent, ana, as, ben, created, forTithes, forTrip, given, givenBucket, handlers, opened, savings, throughAgent, tithes, trip, usedIn } from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
 
@@ -58,6 +58,7 @@ const givenEarmark = [
       earmarkedAfter: 50_000,
     }),
   ),
+  Story.given(tithes, usedIn(savings)),
 ] as const;
 
 const moved = new EarmarkMoved({
@@ -75,6 +76,7 @@ it.effect("an earmark moves from one bucket to another, and unallocated funds st
     ...anaAsks,
     Story.when(new MoveEarmark(request)),
     Story.then(savings, moved),
+    Story.then(trip, usedIn(savings)),
     Story.query(
       AccountDetails,
       { account: savings.id },
@@ -90,6 +92,7 @@ it.effect("an earmark can move in full but not beyond what the bucket holds ther
   story(
     ...givenEarmark,
     Story.given(savings, moved),
+    Story.given(trip, usedIn(savings)),
     ...anaAsks,
     Story.when(new MoveEarmark({ ...request, amount: 30_001 })),
     Story.rejected(new EarmarkExceeded({ bucketId: tithes.id, held: 30_000, amount: 30_001 })),
@@ -121,6 +124,7 @@ it.effect("an earmark can move within an over-earmarked account", () =>
     ...anaAsks,
     Story.when(new MoveEarmark(request)),
     Story.then(savings, moved),
+    Story.then(trip, usedIn(savings)),
     Story.query(
       AccountDetails,
       { account: savings.id },
@@ -434,6 +438,7 @@ it.effect("moving an earmark answers with what it recorded, and sending it again
     Story.when(noted, { commandId: "request-1" }),
     Story.replied(recorded),
     Story.then(savings, new EarmarkMoved({ ...moved, note: "Trip first" })),
+    Story.then(trip, usedIn(savings)),
     Story.when(noted, { commandId: "request-1" }),
     Story.replied(recorded),
     Story.then(savings),

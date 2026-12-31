@@ -1,7 +1,8 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import { whole } from "../Amount.ts";
-import { Bucket, ownBucket } from "../Bucket/Bucket.aggregate.ts";
+import { Bucket, isUsedIn, ownBucket } from "../Bucket/Bucket.aggregate.ts";
+import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { entryOf } from "../Entry.ts";
@@ -34,6 +35,9 @@ export class Earmarking extends Domain.Decision(EarmarkMoney, {
           ...entryOf(cmd, userId, agentId),
         }),
       ),
+      ...(isUsedIn(owned.accounts, account.id)
+        ? []
+        : [bucket.record(new BucketUsedInAccount({ accountId: account.id }))]),
     ];
   }),
   reply: (_, events) => {

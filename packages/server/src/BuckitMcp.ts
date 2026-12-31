@@ -2,6 +2,7 @@ import * as Domain from "@alchemy.run/domain";
 import type { AccountId } from "@buckit/domain/Account/Account.id";
 import { AccountDetails } from "@buckit/domain/Account/AccountDetails.query";
 import { AccountList } from "@buckit/domain/Account/AccountList.query";
+import { CloseAccount } from "@buckit/domain/Account/CloseAccount.command";
 import { EarmarkMoney } from "@buckit/domain/Account/EarmarkMoney.command";
 import { EntryList, entryPageSize } from "@buckit/domain/Account/EntryList.query";
 import { AccountEntry } from "@buckit/domain/Account/EntryStore";
@@ -12,6 +13,7 @@ import { ReconcileAccount } from "@buckit/domain/Account/ReconcileAccount.comman
 import { RecordMoneyIn } from "@buckit/domain/Account/RecordMoneyIn.command";
 import { RecordMoneyOut } from "@buckit/domain/Account/RecordMoneyOut.command";
 import { ReleaseEarmark } from "@buckit/domain/Account/ReleaseEarmark.command";
+import { RenameAccount } from "@buckit/domain/Account/RenameAccount.command";
 import { ReverseEntry } from "@buckit/domain/Account/ReverseEntry.command";
 import { ReverseTransfer } from "@buckit/domain/Account/ReverseTransfer.command";
 import { ShownAccount } from "@buckit/domain/Account/shownAccount";
@@ -19,7 +21,9 @@ import { TransferMoney } from "@buckit/domain/Account/TransferMoney.command";
 import type { BucketId } from "@buckit/domain/Bucket/Bucket.id";
 import { BucketDetails } from "@buckit/domain/Bucket/BucketDetails.query";
 import { BucketList } from "@buckit/domain/Bucket/BucketList.query";
+import { CloseBucket } from "@buckit/domain/Bucket/CloseBucket.command";
 import { CreateBucket } from "@buckit/domain/Bucket/CreateBucket.command";
+import { RenameBucket } from "@buckit/domain/Bucket/RenameBucket.command";
 import { ShownBucket } from "@buckit/domain/Bucket/shownBucket";
 import { BuckitApi } from "@buckit/domain/BuckitApi.api";
 import { NotSignedIn } from "@buckit/domain/Session.middleware";
@@ -42,8 +46,14 @@ const { _tag: ____, fromAccountId, toAccountId, bucketId, ...transferInput } = T
 const { account: accountInput } = AccountDetails.definition.input!;
 const { bucket: bucketInput } = BucketDetails.definition.input!;
 
+const retryById =
+  "To retry, give its ID: its old name may find nothing, or something else that has the name now.";
+
 const accountNow =
-  "Answers with the account as it now stands. After a ConsistencyTimeout the entry is already recorded: send the same request again to see the account.";
+  "Answers with the account as it now stands. After a ConsistencyTimeout it is already recorded: send the same request again to see the account.";
+
+const bucketNow =
+  "Answers with the bucket as it now stands. After a ConsistencyTimeout it is already recorded: send the same request again to see it.";
 
 /** A tool that records something and answers with the thing as it now stands. */
 const writeTool = <
@@ -198,8 +208,23 @@ const tools = Toolkit.make(
     ],
     ShownAccount,
   ),
+  writeTool(
+    "rename_bucket",
+    `${RenameBucket.annotations.description} ${bucketNow} ${retryById}`,
+    { bucket: bucketInput, name: RenameBucket.fields.name },
+    [...RenameBucket.rejects, ...BucketDetails.definition.rejects!],
+    ShownBucket,
+  ),
+  writeTool(
+    "close_bucket",
+    `${CloseBucket.annotations.description} ${bucketNow} ${retryById}`,
+    { bucket: bucketInput, date: CloseBucket.fields.date },
+    [...CloseBucket.rejects, ...BucketDetails.definition.rejects!],
+    ShownBucket,
+  ).annotate(Tool.Destructive, true),
   Tool.make("list_buckets", {
     description: BucketList.annotations.description,
+    parameters: Schema.Struct(BucketList.definition.input!),
     success: Schema.Struct({ buckets: Schema.Array(ShownBucket) }),
     failure: Schema.Union([Domain.ConsistencyTimeout, NotSignedIn]),
     failureMode: "return",
@@ -246,8 +271,23 @@ const tools = Toolkit.make(
     OpenAccount.rejects,
     ShownAccount,
   ),
+  writeTool(
+    "rename_account",
+    `${RenameAccount.annotations.description} ${accountNow} ${retryById}`,
+    { account: accountInput, name: RenameAccount.fields.name },
+    [...RenameAccount.rejects, ...AccountDetails.definition.rejects!],
+    ShownAccount,
+  ),
+  writeTool(
+    "close_account",
+    `${CloseAccount.annotations.description} ${accountNow} ${retryById}`,
+    { account: accountInput },
+    [...CloseAccount.rejects, ...AccountDetails.definition.rejects!],
+    ShownAccount,
+  ).annotate(Tool.Destructive, true),
   Tool.make("list_accounts", {
     description: AccountList.annotations.description,
+    parameters: Schema.Struct(AccountList.definition.input!),
     success: Schema.Struct({ accounts: Schema.Array(ShownAccount) }),
     failure: Schema.Union([Domain.ConsistencyTimeout, NotSignedIn]),
     failureMode: "return",
@@ -293,7 +333,7 @@ const accountAfter = Effect.fn(function* (
   accountId: AccountId,
   { stream, version }: Receipt,
 ) {
-  const accounts = yield* client.AccountList({}, { atLeast: { stream, version } });
+  const accounts = yield* client.AccountList({ includeClosed: true }, { atLeast: { stream, version } });
   return yield* accountIn(accounts, accountId);
 });
 
@@ -305,7 +345,7 @@ const accountsAfter = Effect.fn(function* (
   { commits }: { readonly commits: ReadonlyArray<Receipt> },
 ) {
   const accounts = yield* client.AccountList(
-    {},
+    { includeClosed: true },
     { atLeast: commits.map(({ stream, version }) => ({ stream, version })) },
   );
   return [yield* accountIn(accounts, one), yield* accountIn(accounts, other)] as const;
@@ -314,9 +354,12 @@ const accountsAfter = Effect.fn(function* (
 const bucketAfter = Effect.fn(function* (
   client: BuckitClient,
   bucketId: BucketId,
-  { stream, version }: Receipt,
+  { commits }: { readonly commits: ReadonlyArray<Receipt> },
 ) {
-  const buckets = yield* client.BucketList({}, { atLeast: { stream, version } });
+  const buckets = yield* client.BucketList(
+    { includeClosed: true },
+    { atLeast: commits.map(({ stream, version }) => ({ stream, version })) },
+  );
   return yield* Effect.fromNullishOr(buckets.find((bucket) => bucket.bucketId === bucketId)).pipe(
     Effect.orDie,
   );
@@ -491,9 +534,43 @@ const ToolsLive = tools.toLayer(
             return receipt;
           }),
       ),
-      list_buckets: Effect.fn(function* () {
+      rename_bucket: Effect.fn(function* ({ requestId, bucket, name }) {
+        const { userId } = yield* current;
         const client = yield* buckit;
-        return { buckets: yield* client.BucketList({}) };
+        const { bucketId, name: currentName } = yield* client.BucketDetails({ bucket });
+        const receipt = yield* client.RenameBucket(
+          { bucketId, ownerId: userId, currentName, name },
+          { commandId: requestId },
+        );
+        yield* unlessReused(requestId, "RenameBucket", { name }, receipt);
+        return yield* bucketAfter(client, bucketId, receipt);
+      }, inProcess, Effect.scoped),
+      close_bucket: Effect.fn(function* ({ requestId, bucket, ...input }) {
+        const { userId } = yield* current;
+        const client = yield* buckit;
+        const { bucketId, name: currentName } = yield* client.BucketDetails({ bucket });
+        let accountIds: ReadonlyArray<AccountId> = [];
+        // Only the bucket knows every account it was used in, and it answers with them.
+        while (true) {
+          const answer = yield* client
+            .CloseBucket(
+              { ...input, bucketId, ownerId: userId, currentName, accountIds },
+              { commandId: requestId },
+            )
+            .pipe(Effect.catchTag("BucketAccountsDiffer", (used) => Effect.succeed(used)));
+          if ("accountIds" in answer) {
+            accountIds = answer.accountIds;
+            continue;
+          }
+          // A date that wasn't needed isn't recorded, so there is nothing to hold it against.
+          const asked = "date" in answer.reply.input ? input : {};
+          yield* unlessReused(requestId, "CloseBucket", asked, answer);
+          return yield* bucketAfter(client, bucketId, answer);
+        }
+      }, inProcess, Effect.scoped),
+      list_buckets: Effect.fn(function* (input) {
+        const client = yield* buckit;
+        return { buckets: yield* client.BucketList(input) };
       }, inProcess, Effect.scoped),
       read_bucket: Effect.fn(function* (input) {
         const client = yield* buckit;
@@ -509,9 +586,31 @@ const ToolsLive = tools.toLayer(
           },
         );
       }, inProcess, Effect.scoped),
-      list_accounts: Effect.fn(function* () {
+      rename_account: Effect.fn(function* ({ requestId, account, name }) {
+        const { userId } = yield* current;
         const client = yield* buckit;
-        return { accounts: yield* client.AccountList({}) };
+        const { accountId, name: currentName } = yield* client.AccountDetails({ account });
+        const receipt = yield* client.RenameAccount(
+          { accountId, ownerId: userId, currentName, name },
+          { commandId: requestId },
+        );
+        yield* unlessReused(requestId, "RenameAccount", { name }, receipt);
+        return yield* accountAfter(client, accountId, receipt);
+      }, inProcess, Effect.scoped),
+      close_account: Effect.fn(function* ({ requestId, account }) {
+        const { userId } = yield* current;
+        const client = yield* buckit;
+        const { accountId, name: currentName } = yield* client.AccountDetails({ account });
+        const receipt = yield* client.CloseAccount(
+          { accountId, ownerId: userId, currentName },
+          { commandId: requestId },
+        );
+        yield* unlessReused(requestId, "CloseAccount", {}, receipt);
+        return yield* accountAfter(client, accountId, receipt);
+      }, inProcess, Effect.scoped),
+      list_accounts: Effect.fn(function* (input) {
+        const client = yield* buckit;
+        return { accounts: yield* client.AccountList(input) };
       }, inProcess, Effect.scoped),
       read_account: Effect.fn(function* (input) {
         const client = yield* buckit;

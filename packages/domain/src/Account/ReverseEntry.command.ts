@@ -4,6 +4,7 @@ import { Amount } from "../Amount.ts";
 import { entryFields, entryInput } from "../Entry.ts";
 import { NoteTooLong } from "../NoteTooLong.rejection.ts";
 import { Session } from "../Session.middleware.ts";
+import { AccountIsClosed } from "./AccountIsClosed.rejection.ts";
 import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
 import { EarmarkReversal, notTakenBack } from "./earmarks.ts";
 import { EntryId } from "./Entry.id.ts";
@@ -55,11 +56,18 @@ export class ReverseEntry extends Domain.Command(
       note: entryInput.note,
     },
     events: [EntryReversed],
-    rejects: [EntryNotFound, EntryIsTransfer, EntryAlreadyReversed, NoteTooLong, BalanceTooLarge],
+    rejects: [
+      EntryNotFound,
+      AccountIsClosed,
+      EntryIsTransfer,
+      EntryAlreadyReversed,
+      NoteTooLong,
+      BalanceTooLarge,
+    ],
     reply: { notTakenBack },
   },
   {
     description:
-      "Cancel a wrong entry of any kind with a new entry that points to it and has the same date. Reversing an earmark takes back only what the bucket still holds, and whatever the entry took from a bucket goes back in full. A reversal can leave the account overdrawn or over-earmarked.",
+      "Cancel a wrong entry of any kind with a new entry that points to it and has the same date. Reversing an earmark takes back only what the bucket still holds, and whatever the entry took from a bucket goes back in full, unless that bucket is closed: then the money stays unallocated. A reversal can leave the account overdrawn or over-earmarked.",
   },
 ) {}

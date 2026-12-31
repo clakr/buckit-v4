@@ -2,6 +2,9 @@ import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
 import { BucketId } from "../Bucket/Bucket.id.ts";
+import { BucketIsClosed } from "../Bucket/BucketIsClosed.rejection.ts";
+import { BucketNotFound } from "../Bucket/BucketNotFound.rejection.ts";
+import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
 import { Currency } from "../Currency.ts";
 import { entryFields, entryInput } from "../Entry.ts";
 import { recordedReply } from "../recorded.ts";
@@ -10,8 +13,8 @@ import { AccountId } from "./Account.id.ts";
 import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
 import { EarmarkOutcome } from "./earmarks.ts";
 import { OtherSide } from "./otherSide.ts";
-import { BalanceExceeded } from "./RecordMoneyOut.command.ts";
 import { recordMoneyRejects } from "./recordMoney.ts";
+import { BalanceExceeded } from "./RecordMoneyOut.command.ts";
 import { EarmarkExceeded } from "./ReleaseEarmark.command.ts";
 
 const transferFields = {
@@ -69,13 +72,15 @@ export class TransferMoney extends Domain.Command(
       bucketId: Schema.optionalKey(BucketId),
       ...entryInput,
     },
-    events: [TransferSent, TransferReceived],
+    events: [TransferSent, TransferReceived, BucketUsedInAccount],
     rejects: [
       ...recordMoneyRejects,
       SameAccount,
       ArrivedAmountMissing,
       ArrivedAmountDiffers,
       BalanceExceeded,
+      BucketNotFound,
+      BucketIsClosed,
       EarmarkExceeded,
       BalanceTooLarge,
     ],

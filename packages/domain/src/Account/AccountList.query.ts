@@ -12,22 +12,29 @@ export class AccountList extends Domain.Query(
   "AccountList",
   {
     middleware: [Session],
+    input: {
+      includeClosed: Schema.optionalKey(Schema.Boolean).annotate({
+        description: "Whether to list closed accounts too. They are left out by default.",
+      }),
+    },
     success: Schema.Array(ShownAccount),
     // Every write is followed by this list, so it also waits until the new entry can be listed.
     waitsFor: [OwnedAccounts, EntryIndex],
   },
-  { description: "The user's own accounts, each with its balance, its earmarks and its unallocated funds, in alphabetical order." },
+  { description: "The user's own open accounts, each with its balance, its earmarks and its unallocated funds, in alphabetical order. Closed ones can be included." },
 ) {}
 
 export const AccountListLive = AccountList.toLayer(
   Effect.gen(function* () {
     const owned = yield* OwnedAccounts;
     const buckets = yield* OwnedBuckets;
-    return Effect.fn(function* () {
+    return Effect.fn(function* ({ includeClosed = false }) {
       const userId = yield* CurrentUser;
       const accounts = yield* owned.get(userId).pipe(Effect.orDie);
       const named = sortedBuckets(yield* buckets.get(userId).pipe(Effect.orDie));
-      return sortedAccounts(accounts).map((account) => shownAccount(account, named));
+      return sortedAccounts(accounts)
+        .filter(({ closed }) => includeClosed || !closed)
+        .map((account) => shownAccount(account, named));
     });
   }),
 );

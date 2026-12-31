@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import { heldFor, heldWith, withHeld } from "../src/Account/earmarks.ts";
 import { withPastEntry, withReversal } from "../src/Account/pastEntries.ts";
 import { Transferring } from "../src/Account/Transferring.decision.ts";
+import { isUsedIn, withAccount } from "../src/Bucket/Bucket.aggregate.ts";
 
 // What the named bucket holds is only compared or recorded, so the prover needn't look it up. What
 // all buckets hold together is still proved.
@@ -14,14 +15,14 @@ it.effect(
     Effect.gen(function* () {
       const report = yield* Prove.decisionReport(Transferring, {
         source: "src/Account/Transferring.decision.ts",
-        opaque: [withPastEntry, withReversal, withHeld, heldFor, heldWith],
+        opaque: [withPastEntry, withReversal, withHeld, heldFor, heldWith, isUsedIn, withAccount],
       });
       const verdicts = [report.schema, ...report.rules.map(({ verdict }) => verdict)];
       const kept = verdicts.every(({ _tag }) => _tag === "Proved");
       expect(kept, Prove.renderDecision(report)).toBe(true);
-      expect(report.rules).toHaveLength(13);
+      expect(report.rules).toHaveLength(15);
       expect(report.accepted).not.toBe(false);
       expect(report.dies).toBeUndefined();
     }).pipe(Effect.provide(NodeServices.layer)),
-  600_000,
+  900_000,
 );

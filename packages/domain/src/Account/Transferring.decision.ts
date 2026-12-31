@@ -1,6 +1,9 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import { whole } from "../Amount.ts";
+import { Bucket, isUsedIn, ownBucket } from "../Bucket/Bucket.aggregate.ts";
+import { BucketId } from "../Bucket/Bucket.id.ts";
+import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
 import { isAfter } from "../CalendarDate.ts";
 import type { Currency } from "../Currency.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
@@ -32,9 +35,14 @@ const countAlike = (one: Unit, other: Unit) =>
   one.currency === other.currency && one.decimals === other.decimals;
 
 export class Transferring extends Domain.Decision(TransferMoney, {
-  reads: { from: Account, to: Account },
-  keyOf: (cmd) => ({ from: cmd.fromAccountId, to: cmd.toAccountId }),
-  decide: Effect.fn(function* ({ from, to }, cmd, { now }) {
+  reads: { from: Account, to: Account, bucket: Bucket },
+  keyOf: (cmd) => ({
+    from: cmd.fromAccountId,
+    to: cmd.toAccountId,
+    // Something has to be read here. Without a bucket, it is one that nothing looks at.
+    bucket: cmd.bucketId ?? BucketId.make(cmd.fromAccountId),
+  }),
+  decide: Effect.fn(function* ({ from, to, bucket }, cmd, { now }) {
     const userId = yield* CurrentUser;
     const agentId = yield* CurrentAgent;
     if (cmd.fromAccountId === cmd.toAccountId) return yield* new SameAccount();
@@ -62,7 +70,11 @@ export class Transferring extends Domain.Decision(TransferMoney, {
       return yield* new BalanceExceeded({ balance: sender.balance, amount: cmd.amount });
     }
     const { bucketId } = cmd;
+    let isNewThere = false;
     if (bucketId !== undefined) {
+      const owned = ownBucket(bucket.state, bucketId, userId);
+      if (owned._tag !== "Open") return yield* owned;
+      isNewThere = !isUsedIn(owned.accounts, to.id);
       const held = heldFor(sender.earmarks, bucketId);
       if (cmd.amount > held) {
         return yield* new EarmarkExceeded({ bucketId, held, amount: cmd.amount });
@@ -100,6 +112,7 @@ export class Transferring extends Domain.Decision(TransferMoney, {
           ...entry,
         }),
       ),
+      ...(isNewThere ? [bucket.record(new BucketUsedInAccount({ accountId: to.id }))] : []),
     ];
   }),
   reply: (_, events) => {

@@ -20,9 +20,9 @@ it.effect(
       const verdicts = [report.schema, ...report.rules.map(({ verdict }) => verdict)];
       const kept = verdicts.every(({ _tag }) => _tag === "Proved" || _tag === "Bounded");
       expect(kept, Prove.renderDecision(report)).toBe(true);
-      expect(report.rules).toHaveLength(9);
+      expect(report.rules).toHaveLength(10);
       expect(report.accepted).not.toBe(false);
       expect(report.dies).toBeUndefined();
     }).pipe(Effect.provide(NodeServices.layer)),
-  600_000,
+  900_000,
 );

@@ -5,14 +5,17 @@ import { Account } from "../src/Account/Account.aggregate.ts";
 import { AccountId } from "../src/Account/Account.id.ts";
 import { AccountNameClaim } from "../src/Account/AccountNameClaim.aggregate.ts";
 import { accountNameClaimId } from "../src/Account/AccountNameClaim.id.ts";
+import { AccountNameClaimed } from "../src/Account/AccountNameClaimed.event.ts";
 import { MoneyEarmarked } from "../src/Account/EarmarkMoney.command.ts";
-import { AccountNameClaimed, AccountOpened } from "../src/Account/OpenAccount.command.ts";
+import { AccountOpened } from "../src/Account/OpenAccount.command.ts";
 import { AgentId } from "../src/Agent.id.ts";
 import { Bucket } from "../src/Bucket/Bucket.aggregate.ts";
 import { BucketId } from "../src/Bucket/Bucket.id.ts";
 import { BucketNameClaim } from "../src/Bucket/BucketNameClaim.aggregate.ts";
 import { bucketNameClaimId } from "../src/Bucket/BucketNameClaim.id.ts";
-import { BucketCreated, BucketNameClaimed } from "../src/Bucket/CreateBucket.command.ts";
+import { BucketNameClaimed } from "../src/Bucket/BucketNameClaimed.event.ts";
+import { BucketUsedInAccount } from "../src/Bucket/BucketUsedInAccount.event.ts";
+import { BucketCreated } from "../src/Bucket/CreateBucket.command.ts";
 import { BuckitHandlers } from "../src/Buckit.model.ts";
 import { Currency } from "../src/Currency.ts";
 import { CurrentAgent } from "../src/CurrentAgent.context.ts";
@@ -63,6 +66,7 @@ export const listed = {
   unallocated: 150_050,
   overEarmarked: false,
   earmarks: [],
+  closed: false,
 };
 
 export const nameOf = (owner: UserId, name: string) =>
@@ -92,6 +96,10 @@ export const givenBucket = (bucket: typeof tithes, event: BucketCreated) =>
     ),
   ] as const;
 
+/** The first money set aside for a bucket in an account. */
+export const usedIn = (account: typeof savings) =>
+  new BucketUsedInAccount({ accountId: account.id });
+
 const savingsTithes = {
   bucketId: tithes.id,
   amount: 140_000,
@@ -106,6 +114,7 @@ export const givenTithesInSavings = [
     savings,
     new MoneyEarmarked({ ...savingsTithes, date: "2026-01-15", userId: ana, agentId: agent }),
   ),
+  Story.given(tithes, usedIn(savings)),
 ] as const;
 
 // Story.rejected takes only what a command declares, and the framework adds this one to them all.

@@ -1,17 +1,10 @@
 import * as Domain from "@alchemy.run/domain";
 import { Amount } from "../Amount.ts";
 import { BucketId } from "../Bucket/Bucket.id.ts";
-import { entryFields } from "../Entry.ts";
+import { BucketIsClosed } from "../Bucket/BucketIsClosed.rejection.ts";
 import { Session } from "../Session.middleware.ts";
-import { earmarkedFields } from "./earmarks.ts";
+import { EarmarkReleased } from "./EarmarkReleased.event.ts";
 import { recordMoneyInput, recordMoneyRejects } from "./recordMoney.ts";
-
-export class EarmarkReleased extends Domain.Event("EarmarkReleased", {
-  bucketId: BucketId,
-  amount: Amount,
-  ...earmarkedFields,
-  ...entryFields,
-}) {}
 
 export class EarmarkExceeded extends Domain.Rejection(
   "EarmarkExceeded",
@@ -28,7 +21,7 @@ export class ReleaseEarmark extends Domain.Command(
     middleware: [Session],
     input: { ...recordMoneyInput, bucketId: BucketId },
     events: [EarmarkReleased],
-    rejects: [...recordMoneyRejects, EarmarkExceeded],
+    rejects: [...recordMoneyRejects, BucketIsClosed, EarmarkExceeded],
   },
   {
     description:

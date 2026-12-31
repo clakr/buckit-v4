@@ -1,10 +1,12 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Layer from "effect/Layer";
 import { Account } from "./Account/Account.aggregate.ts";
+import { AccountClosing } from "./Account/AccountClosing.decision.ts";
 import { AccountDetails, AccountDetailsLive } from "./Account/AccountDetails.query.ts";
 import { AccountList, AccountListLive } from "./Account/AccountList.query.ts";
 import { AccountNameClaim } from "./Account/AccountNameClaim.aggregate.ts";
 import { AccountOpening } from "./Account/AccountOpening.decision.ts";
+import { AccountRenaming } from "./Account/AccountRenaming.decision.ts";
 import { AccountSummary } from "./Account/AccountSummary.view.ts";
 import { Earmarking } from "./Account/Earmarking.decision.ts";
 import { EarmarkMoving } from "./Account/EarmarkMoving.decision.ts";
@@ -14,17 +16,23 @@ import { OwnedAccounts } from "./Account/OwnedAccounts.view.ts";
 import { TransferReversal } from "./Account/TransferReversal.decision.ts";
 import { Transferring } from "./Account/Transferring.decision.ts";
 import { Bucket } from "./Bucket/Bucket.aggregate.ts";
+import { BucketClosing } from "./Bucket/BucketClosing.decision.ts";
 import { BucketCreation } from "./Bucket/BucketCreation.decision.ts";
 import { BucketDetails, BucketDetailsLive } from "./Bucket/BucketDetails.query.ts";
 import { BucketList, BucketListLive } from "./Bucket/BucketList.query.ts";
 import { BucketNameClaim } from "./Bucket/BucketNameClaim.aggregate.ts";
+import { BucketRenaming } from "./Bucket/BucketRenaming.decision.ts";
 import { OwnedBuckets } from "./Bucket/OwnedBuckets.view.ts";
 
 export class Buckit extends Domain.Model("Buckit", {
   aggregates: [Account, AccountNameClaim, Bucket, BucketNameClaim],
   decisions: [
     AccountOpening,
+    AccountRenaming,
+    AccountClosing,
     BucketCreation,
+    BucketRenaming,
+    BucketClosing,
     Earmarking,
     EarmarkMoving,
     Transferring,

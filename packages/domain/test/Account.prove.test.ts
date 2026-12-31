@@ -4,14 +4,14 @@ import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { Account } from "../src/Account/Account.aggregate.ts";
 import { AccountOpening } from "../src/Account/AccountOpening.decision.ts";
-import { withHeld } from "../src/Account/earmarks.ts";
+import { isClosedIn, withClosed, withHeld } from "../src/Account/earmarks.ts";
 import { withPastEntry, withReversal } from "../src/Account/pastEntries.ts";
 import { decimalsOf, isCurrency } from "../src/Currency.ts";
 
 const proving = Prove.report(Account, {
   source: "src/Account/Account.aggregate.ts",
   decisions: [{ decision: AccountOpening, source: "src/Account/AccountOpening.decision.ts" }],
-  opaque: [decimalsOf, isCurrency, withPastEntry, withReversal, withHeld],
+  opaque: [decimalsOf, isCurrency, withPastEntry, withReversal, withHeld, isClosedIn, withClosed],
 });
 
 // The prover tries a map from the state with up to two entries. Only these commands look inside one,
@@ -33,14 +33,22 @@ it.effect(
       );
       expect(kept, Prove.render(report)).toBe(true);
       expect(report.commands).toHaveLength(6);
-      expect(report.transitions).toHaveLength(8);
+      expect(report.transitions).toHaveLength(9);
       expect(report.initial).toBe(true);
-      // Earmarking, moving earmarks and transfers have proofs of their own.
-      expect(report.outside).toEqual(["MoneyEarmarked", "EarmarkMoved", "TransferSent", "TransferReceived"]);
+      // The decisions that record these have proofs of their own.
+      expect(report.outside).toEqual([
+        "AccountRenamed",
+        "AccountClosed",
+        "MoneyEarmarked",
+        "EarmarkMoved",
+        "BucketClosedInAccount",
+        "TransferSent",
+        "TransferReceived",
+      ]);
       for (const { accepted, dies } of report.commands) {
         expect(accepted).not.toBe(false);
         expect(dies).toBeUndefined();
       }
     }).pipe(Effect.provide(NodeServices.layer)),
-  600_000,
+  900_000,
 );

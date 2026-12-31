@@ -1,20 +1,20 @@
 import { Story } from "@alchemy.run/domain/Story";
 import { it } from "@effect/vitest";
+import { AccountOpened } from "../src/Account/OpenAccount.command.ts";
 import { BlankName } from "../src/BlankName.rejection.ts";
 import { BucketId } from "../src/Bucket/Bucket.id.ts";
 import { BucketDetails } from "../src/Bucket/BucketDetails.query.ts";
 import { BucketList } from "../src/Bucket/BucketList.query.ts";
+import { BucketNameClaimed } from "../src/Bucket/BucketNameClaimed.event.ts";
+import { BucketNameTaken } from "../src/Bucket/BucketNameTaken.rejection.ts";
 import { BucketNotFound } from "../src/Bucket/BucketNotFound.rejection.ts";
 import {
   BucketAlreadyExists,
   BucketCreated,
-  BucketNameClaimed,
-  BucketNameTaken,
   CreateBucket,
   InvalidBucketId,
 } from "../src/Bucket/CreateBucket.command.ts";
 import { SeveralBucketsMatch } from "../src/Bucket/SeveralBucketsMatch.rejection.ts";
-import { AccountOpened } from "../src/Account/OpenAccount.command.ts";
 import { Buckit } from "../src/Buckit.model.ts";
 import { NameTooLong } from "../src/NameTooLong.rejection.ts";
 import { NotOwner } from "../src/NotOwner.rejection.ts";
@@ -23,7 +23,7 @@ import { ana, as, ben, bucketNameOf, created, given, givenBucket, handlers, open
 const story = Story.make(Buckit, { layer: handlers });
 
 const request = { bucketId: tithes.id, ownerId: ana, name: "Tithes" };
-const listed = { bucketId: tithes.id, ownerId: ana, name: "Tithes", totals: [], earmarks: [] };
+const listed = { bucketId: tithes.id, ownerId: ana, name: "Tithes", closed: false, totals: [], earmarks: [] };
 
 it.effect("a user creates a bucket and sees it listed, holding nothing", () =>
   story(

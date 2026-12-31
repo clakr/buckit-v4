@@ -8,12 +8,14 @@ import { entryFields, entryInput } from "../Entry.ts";
 import { InexactAmount } from "../InexactAmount.rejection.ts";
 import { InvalidDate } from "../InvalidDate.rejection.ts";
 import { NameTooLong } from "../NameTooLong.rejection.ts";
-import { NotOwner } from "../NotOwner.rejection.ts";
 import { NoteTooLong } from "../NoteTooLong.rejection.ts";
+import { NotOwner } from "../NotOwner.rejection.ts";
 import { recordedReply } from "../recorded.ts";
 import { Session } from "../Session.middleware.ts";
 import { UserId } from "../User.id.ts";
 import { AccountId } from "./Account.id.ts";
+import { AccountNameClaimed } from "./AccountNameClaimed.event.ts";
+import { AccountNameTaken } from "./AccountNameTaken.rejection.ts";
 
 export class AccountOpened extends Domain.Event("AccountOpened", {
   ownerId: UserId,
@@ -22,10 +24,6 @@ export class AccountOpened extends Domain.Event("AccountOpened", {
   decimals: Schema.Int,
   openingBalance: Amount,
   ...entryFields,
-}) {}
-
-export class AccountNameClaimed extends Domain.Event("AccountNameClaimed", {
-  accountId: AccountId,
 }) {}
 
 export class InvalidAccountId extends Domain.Rejection(
@@ -38,15 +36,6 @@ export class AccountAlreadyOpen extends Domain.Rejection(
   "AccountAlreadyOpen",
   { accountId: AccountId },
   { description: "An account with this ID already exists." },
-) {}
-
-export class AccountNameTaken extends Domain.Rejection(
-  "AccountNameTaken",
-  { accountId: AccountId },
-  {
-    description:
-      "Another of the user's open accounts has this name, ignoring case and spacing. Its ID is returned.",
-  },
 ) {}
 
 export class UnknownCurrency extends Domain.Rejection(

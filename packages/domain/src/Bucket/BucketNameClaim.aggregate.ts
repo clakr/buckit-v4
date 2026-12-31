@@ -2,7 +2,8 @@ import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
 import { BucketId } from "./Bucket.id.ts";
 import { BucketNameClaimId } from "./BucketNameClaim.id.ts";
-import { BucketNameClaimed } from "./CreateBucket.command.ts";
+import { BucketNameClaimed } from "./BucketNameClaimed.event.ts";
+import { BucketNameFreed } from "./BucketNameFreed.event.ts";
 
 export class BucketNameClaim extends Domain.Aggregate("BucketNameClaim", {
   id: BucketNameClaimId,
@@ -11,9 +12,10 @@ export class BucketNameClaim extends Domain.Aggregate("BucketNameClaim", {
     Schema.TaggedStruct("Claimed", { bucketId: BucketId }),
   ]),
   initial: { _tag: "Free" },
-  events: [BucketNameClaimed],
+  events: [BucketNameClaimed, BucketNameFreed],
   evolve: {
     BucketNameClaimed: (_, e) => ({ _tag: "Claimed" as const, bucketId: e.bucketId }),
+    BucketNameFreed: () => ({ _tag: "Free" as const }),
   },
   transitions: {
     AClaimedNameNeverPassesToAnotherBucket: ({ before, after }) =>

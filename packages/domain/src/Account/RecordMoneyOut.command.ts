@@ -2,6 +2,7 @@ import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
 import { BucketId } from "../Bucket/Bucket.id.ts";
+import { BucketIsClosed } from "../Bucket/BucketIsClosed.rejection.ts";
 import { entryFields } from "../Entry.ts";
 import { Session } from "../Session.middleware.ts";
 import { EarmarkOutcome } from "./earmarks.ts";
@@ -36,6 +37,7 @@ export class RecordMoneyOut extends Domain.Command(
     rejects: [
       ...recordMoneyRejects,
       BalanceExceeded,
+      BucketIsClosed,
     ],
     reply: {
       fromBucket: Amount.annotate({
@@ -48,6 +50,6 @@ export class RecordMoneyOut extends Domain.Command(
   },
   {
     description:
-      "Record money that left an account to somewhere outside buckit, such as a purchase. It can name the bucket it was for, which then holds that much less in the account. What the bucket doesn't hold there comes from unallocated funds, as does everything when no bucket is named. Money out that exceeds unallocated funds is still recorded, and leaves the account over-earmarked: ask the user which earmarks to release.",
+      "Record money that left an account to somewhere outside buckit, such as a purchase. It can name the bucket it was for, which then holds that much less in the account. What the bucket doesn't hold there comes from unallocated funds, as does everything when no bucket is named, or when the bucket is closed and was never used in this account. Money out that exceeds unallocated funds is still recorded, and leaves the account over-earmarked: ask the user which earmarks to release.",
   },
 ) {}
