@@ -45,7 +45,7 @@ export class BucketCreation extends Domain.Decision(CreateBucket, {
   }),
   reply: (_, events) => {
     const [{ ownerId, name }] = events as readonly [BucketCreated, BucketNameClaimed];
-    return { ownerId, name };
+    return { command: "CreateBucket", input: { ownerId, name } };
   },
   transitions: {
     ABucketIsCreatedOnce: ({ before }) => before.bucket._tag === "Uncreated",

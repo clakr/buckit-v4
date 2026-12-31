@@ -7,6 +7,7 @@ import { Session } from "../Session.middleware.ts";
 import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
 import { earmarkedFields } from "./earmarks.ts";
 import { EntryId } from "./Entry.id.ts";
+import { OtherSide } from "./otherSide.ts";
 import { EarmarkChange } from "./pastEntries.ts";
 
 const notTakenBack = Amount.annotate({
@@ -22,6 +23,8 @@ export class EntryReversed extends Domain.Event("EntryReversed", {
   earmark: Schema.optionalKey(
     Schema.Struct({ ...EarmarkChange.fields, notTakenBack, ...earmarkedFields }),
   ),
+  /** When the entry it reverses has another side. */
+  otherSide: Schema.optionalKey(OtherSide),
   ...entryFields,
 }) {}
 
@@ -40,6 +43,15 @@ export class EntryAlreadyReversed extends Domain.Rejection(
   },
 ) {}
 
+export class EntryIsTransfer extends Domain.Rejection(
+  "EntryIsTransfer",
+  { entryId: EntryId, otherEntryId: EntryId },
+  {
+    description:
+      "The entry is one side of a transfer, or of the reversal of one. It is reversed only together with the other side, whose ID is returned.",
+  },
+) {}
+
 export class ReverseEntry extends Domain.Command(
   "ReverseEntry",
   {
@@ -49,7 +61,7 @@ export class ReverseEntry extends Domain.Command(
       note: entryInput.note,
     },
     events: [EntryReversed],
-    rejects: [EntryNotFound, EntryAlreadyReversed, NoteTooLong, BalanceTooLarge],
+    rejects: [EntryNotFound, EntryIsTransfer, EntryAlreadyReversed, NoteTooLong, BalanceTooLarge],
     reply: { notTakenBack },
   },
   {

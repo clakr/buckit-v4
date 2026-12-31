@@ -78,6 +78,8 @@ export class AccountSummary extends Domain.View("AccountSummary", {
     }),
     MoneyInRecorded: (account, e) => withBalance(account, e.balanceAfter),
     MoneyOutRecorded: (account, e) => withMovement(account, e),
+    TransferSent: (account, e) => withBalance(account, e.balanceAfter),
+    TransferReceived: (account, e) => withBalance(account, e.balanceAfter),
     AccountReconciled: (account, e) => withBalance(account, e.balanceAfter),
     EntryReversed: (account, e) => withMovement(account, e),
     MoneyEarmarked: (account, e) => withEarmark(account, e),

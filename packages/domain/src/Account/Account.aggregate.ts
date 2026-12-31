@@ -7,6 +7,7 @@ import { Amount, isExact, whole } from "../Amount.ts";
 import { AmountNotPositive } from "../AmountNotPositive.rejection.ts";
 import type { BucketId } from "../Bucket/Bucket.id.ts";
 import { CalendarDate, earliestDateAt, isAfter } from "../CalendarDate.ts";
+import { Currency } from "../Currency.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { entryOf, entryRefusal, noteRefusal } from "../Entry.ts";
@@ -18,7 +19,7 @@ import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
 import { DateBeforeOpening } from "./DateBeforeOpening.rejection.ts";
 import { EarmarkMoney, MoneyEarmarked } from "./EarmarkMoney.command.ts";
 import { Earmarks, heldFor, withHeld } from "./earmarks.ts";
-import { accountIdOf, entryId, placeOf } from "./Entry.id.ts";
+import { accountIdOf, type EntryId, entryId, placeOf } from "./Entry.id.ts";
 import { AccountOpened } from "./OpenAccount.command.ts";
 import { PastEntries, pastEntry, withPastEntry, withReversal } from "./pastEntries.ts";
 import { AccountReconciled, DatePassed, ReconcileAccount } from "./ReconcileAccount.command.ts";
@@ -27,15 +28,19 @@ import { BalanceExceeded, MoneyOutRecorded, RecordMoneyOut } from "./RecordMoney
 import { EarmarkExceeded, EarmarkReleased, ReleaseEarmark } from "./ReleaseEarmark.command.ts";
 import {
   EntryAlreadyReversed,
+  EntryIsTransfer,
   EntryNotFound,
   EntryReversed,
   ReverseEntry,
 } from "./ReverseEntry.command.ts";
+import { type TransferMoney, TransferReceived, TransferSent } from "./TransferMoney.command.ts";
 
 const Open = Schema.TaggedStruct("Open", {
   ownerId: UserId,
   name: Schema.String,
   opened: CalendarDate,
+  currency: Currency,
+  decimals: Schema.Int,
   balance: Amount,
   /** What all its buckets hold together. */
   earmarked: Amount,
@@ -46,17 +51,32 @@ const Open = Schema.TaggedStruct("Open", {
 const AccountState = Schema.Union([Schema.TaggedStruct("Unopened", {}), Open]);
 
 /** The user's own open account, or why they have none here. */
-const ownAccount = (account: typeof AccountState.Type, accountId: AccountId, userId: UserId) =>
+export const ownAccount = (account: typeof AccountState.Type, accountId: AccountId, userId: UserId) =>
   account._tag === "Open" && account.ownerId === userId
     ? account
     : new AccountNotFound({ account: accountId, similar: [] });
 
+/** An entry of the user's own open account with that account, or why they have none here. */
+export const ownEntry = (
+  state: typeof AccountState.Type,
+  accountId: AccountId,
+  id: EntryId,
+  userId: UserId,
+) => {
+  const account = ownAccount(state, accountId, userId);
+  if (account._tag !== "Open") return new EntryNotFound({ entryId: id });
+  const entry = pastEntry(account.entries, placeOf(id));
+  return entry === undefined
+    ? new EntryNotFound({ entryId: id })
+    : { _tag: "Found" as const, account, entry };
+};
+
 type MovesMoney = RecordMoneyIn | RecordMoneyOut | EarmarkMoney | ReleaseEarmark;
 
 /** Why an entry can't have the date and note it was asked for. */
-const accountEntryRefusal = (
+export const accountEntryRefusal = (
   opened: string,
-  cmd: MovesMoney | ReconcileAccount,
+  cmd: MovesMoney | ReconcileAccount | TransferMoney,
   now: DateTime.Utc,
 ) => {
   const refusal = entryRefusal(cmd, now);
@@ -64,6 +84,12 @@ const accountEntryRefusal = (
   return isAfter(opened, cmd.date)
     ? new DateBeforeOpening({ date: cmd.date, opened })
     : undefined;
+};
+
+/** Why money of this amount can't be recorded. */
+export const amountRefusal = (amount: number) => {
+  if (!isExact(amount)) return new InexactAmount({ amount });
+  return amount <= 0 ? new AmountNotPositive({ amount }) : undefined;
 };
 
 /** The user's own open account, or why no money can be recorded on it. */
@@ -75,13 +101,11 @@ export const accountFor = (
 ) => {
   const account = ownAccount(state, cmd.accountId, userId);
   if (account._tag !== "Open") return account;
-  if (!isExact(cmd.amount)) return new InexactAmount({ amount: cmd.amount });
-  if (cmd.amount <= 0) return new AmountNotPositive({ amount: cmd.amount });
-  return accountEntryRefusal(account.opened, cmd, now) ?? account;
+  return amountRefusal(cmd.amount) ?? accountEntryRefusal(account.opened, cmd, now) ?? account;
 };
 
 /** Whether a balance and what is earmarked in it can both be exact, with what is left unallocated. */
-const areExact = (balance: number, earmarked: number) =>
+export const areExact = (balance: number, earmarked: number) =>
   isExact(balance) && isExact(earmarked) && isExact(balance - earmarked);
 
 /** How much of an amount a bucket can cover with what it holds in the account. */
@@ -120,7 +144,7 @@ const withEarmark = (
 const withMovement = (
   account: typeof Open.Type,
   place: number,
-  entry: { readonly change: number; readonly date: string },
+  entry: { readonly change: number; readonly date: string; readonly otherEntryId?: EntryId },
   { balanceAfter, earmark }: Pick<MoneyOutRecorded | EntryReversed, "balanceAfter" | "earmark">,
 ) => {
   if (earmark === undefined) return withEntry(account, place, entry, balanceAfter);
@@ -138,7 +162,7 @@ export class Account extends Domain.Aggregate("Account", {
   state: AccountState,
   initial: { _tag: "Unopened" },
   commands: [RecordMoneyIn, RecordMoneyOut, ReconcileAccount, ReverseEntry, ReleaseEarmark],
-  events: [AccountOpened, MoneyEarmarked],
+  events: [AccountOpened, MoneyEarmarked, TransferSent, TransferReceived],
   keyOf: (cmd) =>
     cmd._tag === "ReverseEntry" ? accountIdOf(cmd.entryId) : cmd.accountId,
   decide: {
@@ -214,10 +238,12 @@ export class Account extends Domain.Aggregate("Account", {
     ReverseEntry: Effect.fn(function* (state, cmd, { id }) {
       const userId = yield* CurrentUser;
       const agentId = yield* CurrentAgent;
-      const account = ownAccount(state, id, userId);
-      if (account._tag !== "Open") return yield* new EntryNotFound({ entryId: cmd.entryId });
-      const entry = pastEntry(account.entries, placeOf(cmd.entryId));
-      if (entry === undefined) return yield* new EntryNotFound({ entryId: cmd.entryId });
+      const found = ownEntry(state, id, cmd.entryId, userId);
+      if (found._tag !== "Found") return yield* found;
+      const { account, entry } = found;
+      if (entry.otherEntryId !== undefined) {
+        return yield* new EntryIsTransfer({ entryId: cmd.entryId, otherEntryId: entry.otherEntryId });
+      }
       if (entry.reversedBy !== undefined) {
         return yield* new EntryAlreadyReversed({
           entryId: cmd.entryId,
@@ -287,6 +313,8 @@ export class Account extends Domain.Aggregate("Account", {
       ownerId: e.ownerId,
       name: e.name,
       opened: e.date,
+      currency: e.currency,
+      decimals: e.decimals,
       balance: e.openingBalance,
       earmarked: 0,
       earmarks: HashMap.empty(),
@@ -301,6 +329,20 @@ export class Account extends Domain.Aggregate("Account", {
       if (s._tag !== "Open") return s;
       return withMovement(s, seq, { change: 0 - whole(e.amount), date: e.date }, e);
     },
+    TransferSent: (s, e, { seq }) =>
+      withEntry(
+        s,
+        seq,
+        { change: 0 - whole(e.amount), date: e.date, otherEntryId: e.otherSide.entryId },
+        e.balanceAfter,
+      ),
+    TransferReceived: (s, e, { seq }) =>
+      withEntry(
+        s,
+        seq,
+        { change: e.amount, date: e.date, otherEntryId: e.otherSide.entryId },
+        e.balanceAfter,
+      ),
     AccountReconciled: (s, e, { seq }) =>
       withEntry(s, seq, { change: e.difference, date: e.date }, e.balanceAfter),
     EntryReversed: (s, e, { seq }) => {
@@ -309,7 +351,13 @@ export class Account extends Domain.Aggregate("Account", {
         ...s,
         entries: withReversal(s.entries, placeOf(e.reverses), String(seq)),
       };
-      return withMovement(reversed, seq, { change: e.change, date: e.date }, e);
+      const entry = { change: e.change, date: e.date };
+      return withMovement(
+        reversed,
+        seq,
+        e.otherSide === undefined ? entry : { ...entry, otherEntryId: e.otherSide.entryId },
+        e,
+      );
     },
     MoneyEarmarked: (s, e, { seq }) => {
       if (s._tag !== "Open") return s;
@@ -357,6 +405,7 @@ export class Account extends Domain.Aggregate("Account", {
       return (
         entry !== undefined &&
         entry.reversedBy === undefined &&
+        entry.otherEntryId === undefined &&
         after.balance === before.balance - entry.change
       );
     },

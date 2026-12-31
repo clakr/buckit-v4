@@ -74,3 +74,13 @@ Found on 2026-12-31 while building *Set money aside in buckets*, on the same ver
 Found on 2026-12-31 while building *Spend from a bucket*, on the same version.
 
 - Money out now looks up what its bucket holds, so its rules are `Bounded` in the proof, tried with up to two buckets, instead of proved for any number. The account's proof takes about 100 seconds, so its time limit is 300.
+
+## From transfers between accounts
+
+Found on 2026-12-31 while building *Transfer between accounts*, on the same version.
+
+- `decide` in a decision gets the `version` of each instance it reads, and nothing commits if one has changed since. So a decision can know the place its event will get, and each side of a transfer holds the ID of the other. On the local server the two IDs matched for 20 transfers in a row and for 10 sent at once.
+- `keyOf` sees only the command, so a decision can't look up which other account an entry involves. Reversing a transfer takes both entry IDs. `ReverseEntry` refuses one side with the ID of the other, and the MCP tool then reverses both.
+- A decision's receipt is kept on one instance: the first, by name, of those it reads. For a transfer that can be either account.
+- All decisions share one list of receipts on an instance, whatever their command. An ID used for a transfer and then for an earmark on the same account got the transfer's reply, which didn't fit the earmark's schema, so the agent saw an internal server error. Nothing was recorded. Every decision now replies in one shape that names its command, and the server refuses the ID. Stories can't show this: in memory, each decision keeps its own receipts.
+- The prover found that two linked entries on one account would have been accepted as a transfer's two sides. No recorded history could hold such a pair, but the decision now refuses it.

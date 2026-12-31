@@ -341,7 +341,10 @@ it.effect("a request ID reused for another earmark records nothing, and answers 
     Story.when(new EarmarkMoney(request), { commandId: "request-1" }),
     Story.then(savings, earmarked),
     Story.when(new EarmarkMoney({ ...request, amount: 1, note: "Other" }), { commandId: "request-1" }),
-    Story.replied({ bucketId: tithes.id, amount: 50_000, date: "2026-01-15" }),
+    Story.replied({
+      command: "EarmarkMoney",
+      input: { bucketId: tithes.id, amount: 50_000, date: "2026-01-15" },
+    }),
     Story.then(savings),
   ),
 );

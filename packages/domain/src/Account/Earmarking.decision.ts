@@ -6,6 +6,7 @@ import { BucketNotFound } from "../Bucket/BucketNotFound.rejection.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { entryOf } from "../Entry.ts";
+import { noteOf } from "../recorded.ts";
 import { Account, accountFor } from "./Account.aggregate.ts";
 import { EarmarkMoney, MoneyEarmarked, UnallocatedFundsExceeded } from "./EarmarkMoney.command.ts";
 import { heldFor } from "./earmarks.ts";
@@ -38,8 +39,9 @@ export class Earmarking extends Domain.Decision(EarmarkMoney, {
     ];
   }),
   reply: (_, events) => {
-    const [{ bucketId, amount, date, note }] = events as readonly [MoneyEarmarked];
-    return { bucketId, amount, date, ...(note === undefined ? {} : { note }) };
+    const [earmarked] = events as readonly [MoneyEarmarked];
+    const { bucketId, amount, date } = earmarked;
+    return { command: "EarmarkMoney", input: { bucketId, amount, date, ...noteOf(earmarked) } };
   },
   transitions: {
     AnEarmarkNeverExceedsUnallocatedFunds: ({ before, after, command }) =>

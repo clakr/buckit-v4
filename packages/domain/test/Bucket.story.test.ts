@@ -162,7 +162,7 @@ it.effect("a request ID sent again records nothing new, and answers with what wa
     Story.then(tithes, new BucketCreated(created)),
     Story.then(bucketNameOf(ana, "Tithes"), new BucketNameClaimed({ bucketId: tithes.id })),
     Story.when(new CreateBucket({ ...request, name: "Trip" }), { commandId: "request-1" }),
-    Story.replied({ ownerId: ana, name: "Tithes" }),
+    Story.replied({ command: "CreateBucket", input: { ownerId: ana, name: "Tithes" } }),
     Story.then(tithes),
   ),
 );

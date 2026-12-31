@@ -43,6 +43,14 @@ export const opened = {
   agentId: agent,
 };
 
+/** An account in another currency, holding USD 100.00. */
+export const openedDollars = {
+  ...opened,
+  name: "Dollars",
+  currency: Currency.make("USD"),
+  openingBalance: 10_000,
+};
+
 export const listed = {
   accountId: savings.id,
   ownerId: ana,

@@ -10,6 +10,7 @@ import { InvalidDate } from "../InvalidDate.rejection.ts";
 import { NameTooLong } from "../NameTooLong.rejection.ts";
 import { NotOwner } from "../NotOwner.rejection.ts";
 import { NoteTooLong } from "../NoteTooLong.rejection.ts";
+import { recordedReply } from "../recorded.ts";
 import { Session } from "../Session.middleware.ts";
 import { UserId } from "../User.id.ts";
 import { AccountId } from "./Account.id.ts";
@@ -94,6 +95,7 @@ export class OpenAccount extends Domain.Command(
       DateInFuture,
       NoteTooLong,
     ],
+    reply: recordedReply,
   },
   { description: "Open an account with the balance it already holds." },
 ) {}

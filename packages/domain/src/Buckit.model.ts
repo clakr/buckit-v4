@@ -10,6 +10,8 @@ import { Earmarking } from "./Account/Earmarking.decision.ts";
 import { EntryIndex, EntryIndexLive } from "./Account/EntryIndex.projection.ts";
 import { EntryList, EntryListLive } from "./Account/EntryList.query.ts";
 import { OwnedAccounts } from "./Account/OwnedAccounts.view.ts";
+import { TransferReversal } from "./Account/TransferReversal.decision.ts";
+import { Transferring } from "./Account/Transferring.decision.ts";
 import { Bucket } from "./Bucket/Bucket.aggregate.ts";
 import { BucketCreation } from "./Bucket/BucketCreation.decision.ts";
 import { BucketDetails, BucketDetailsLive } from "./Bucket/BucketDetails.query.ts";
@@ -19,7 +21,7 @@ import { OwnedBuckets } from "./Bucket/OwnedBuckets.view.ts";
 
 export class Buckit extends Domain.Model("Buckit", {
   aggregates: [Account, AccountNameClaim, Bucket, BucketNameClaim],
-  decisions: [AccountOpening, BucketCreation, Earmarking],
+  decisions: [AccountOpening, BucketCreation, Earmarking, Transferring, TransferReversal],
   views: [AccountSummary, OwnedAccounts, OwnedBuckets],
   projections: [EntryIndex],
   queries: [AccountDetails, AccountList, EntryList, BucketDetails, BucketList],

@@ -52,6 +52,10 @@ _Avoid_: Withdrawal, expense, debit
 Money moved from one account to another account in buckit.
 _Avoid_: Money in, money out
 
+**Other Side**:
+For one of the two entries of a transfer or of its reversal, the entry on the other account. Neither is reversed without the other.
+_Avoid_: Counterpart, matching entry
+
 **Balance**:
 The amount an account holds, as the result of everything recorded on it.
 

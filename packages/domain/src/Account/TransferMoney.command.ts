@@ -1,0 +1,80 @@
+import * as Domain from "@alchemy.run/domain";
+import * as Schema from "effect/Schema";
+import { Amount } from "../Amount.ts";
+import { Currency } from "../Currency.ts";
+import { entryFields, entryInput } from "../Entry.ts";
+import { recordedReply } from "../recorded.ts";
+import { Session } from "../Session.middleware.ts";
+import { AccountId } from "./Account.id.ts";
+import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
+import { OtherSide } from "./otherSide.ts";
+import { BalanceExceeded } from "./RecordMoneyOut.command.ts";
+import { recordMoneyRejects } from "./recordMoney.ts";
+
+const transferFields = {
+  amount: Amount,
+  balanceAfter: Amount,
+  otherSide: OtherSide,
+  ...entryFields,
+};
+
+export class TransferSent extends Domain.Event("TransferSent", transferFields) {}
+
+export class TransferReceived extends Domain.Event("TransferReceived", transferFields) {}
+
+export class SameAccount extends Domain.Rejection(
+  "SameAccount",
+  {},
+  { description: "A transfer needs two different accounts." },
+) {}
+
+export class ArrivedAmountMissing extends Domain.Rejection(
+  "ArrivedAmountMissing",
+  { fromCurrency: Currency, toCurrency: Currency },
+  {
+    description:
+      "The accounts have different currencies, or count one currency in different smallest units, so the amount that arrived is needed too. Ask the user for it: buckit never works it out from a rate.",
+  },
+) {}
+
+export class ArrivedAmountDiffers extends Domain.Rejection(
+  "ArrivedAmountDiffers",
+  { amount: Amount, amountArrived: Amount },
+  {
+    description:
+      "Within one currency, what arrives is what left. Record a fee as separate money out.",
+  },
+) {}
+
+export class TransferMoney extends Domain.Command(
+  "TransferMoney",
+  {
+    middleware: [Session],
+    input: {
+      fromAccountId: AccountId,
+      toAccountId: AccountId,
+      amount: Schema.Finite.annotate({
+        description:
+          "What left the first account, as a whole number of its currency's smallest unit, above zero: 150050 is PHP 1,500.50.",
+      }),
+      amountArrived: Schema.optionalKey(Schema.Finite).annotate({
+        description:
+          "What arrived in the second account, in its currency's smallest unit. Needed only when the accounts have different currencies.",
+      }),
+      ...entryInput,
+    },
+    events: [TransferSent, TransferReceived],
+    rejects: [
+      ...recordMoneyRejects,
+      SameAccount,
+      ArrivedAmountMissing,
+      ArrivedAmountDiffers,
+      BalanceExceeded,
+      BalanceTooLarge,
+    ],
+    reply: recordedReply,
+  },
+  {
+    description:
+      "Move money from one of the user's accounts to another. It is neither money in nor money out. Every earmark stays behind, so a transfer that exceeds unallocated funds is still recorded, and leaves the first account over-earmarked: ask the user which earmarks to release. A fee is a separate money out." },
+) {}

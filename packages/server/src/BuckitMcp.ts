@@ -6,13 +6,15 @@ import { EarmarkMoney } from "@buckit/domain/Account/EarmarkMoney.command";
 import { EntryList, entryPageSize } from "@buckit/domain/Account/EntryList.query";
 import { AccountEntry } from "@buckit/domain/Account/EntryStore";
 import { OpenAccount } from "@buckit/domain/Account/OpenAccount.command";
-import { accountIdOf } from "@buckit/domain/Account/Entry.id";
+import { accountIdOf, type EntryId } from "@buckit/domain/Account/Entry.id";
 import { ReconcileAccount } from "@buckit/domain/Account/ReconcileAccount.command";
 import { RecordMoneyIn } from "@buckit/domain/Account/RecordMoneyIn.command";
 import { RecordMoneyOut } from "@buckit/domain/Account/RecordMoneyOut.command";
 import { ReleaseEarmark } from "@buckit/domain/Account/ReleaseEarmark.command";
 import { ReverseEntry } from "@buckit/domain/Account/ReverseEntry.command";
+import { ReverseTransfer } from "@buckit/domain/Account/ReverseTransfer.command";
 import { ShownAccount } from "@buckit/domain/Account/shownAccount";
+import { TransferMoney } from "@buckit/domain/Account/TransferMoney.command";
 import type { BucketId } from "@buckit/domain/Bucket/Bucket.id";
 import { BucketDetails } from "@buckit/domain/Bucket/BucketDetails.query";
 import { BucketList } from "@buckit/domain/Bucket/BucketList.query";
@@ -35,6 +37,8 @@ const requestId = Schema.NonEmptyString.annotate({
 const { _tag, ownerId, ...openAccountInput } = OpenAccount.fields;
 const { _tag: _, ...reverseEntryInput } = ReverseEntry.fields;
 const { _tag: __, ownerId: ___, ...createBucketInput } = CreateBucket.fields;
+const { _tag: ____, fromAccountId, toAccountId, ...transferInput } = TransferMoney.fields;
+const { account: accountInput } = AccountDetails.definition.input!;
 
 const accountNow =
   "Answers with the account as it now stands. After a ConsistencyTimeout the entry is already recorded: send the same request again to see the account.";
@@ -129,13 +133,29 @@ const tools = Toolkit.make(
     ],
     Schema.Struct({ ...ShownAccount.fields, ...RecordMoneyOut.reply.fields }),
   ),
+  writeTool(
+    "transfer_money",
+    `${TransferMoney.annotations.description} Answers with both accounts as they now stand. After a ConsistencyTimeout the transfer is already recorded: send the same request again to see them.`,
+    { fromAccount: accountInput, toAccount: accountInput, ...transferInput },
+    [...TransferMoney.rejects, ...AccountDetails.definition.rejects!],
+    Schema.Struct({ fromAccount: ShownAccount, toAccount: ShownAccount }),
+  ),
   accountTool("reconcile_account", ReconcileAccount, { balance: ReconcileAccount.fields.balance }),
   writeTool(
     "reverse_entry",
-    `${ReverseEntry.annotations.description} ${accountNow}`,
+    `${ReverseEntry.annotations.description} A transfer is reversed on both accounts at once, from either of its entries. ${accountNow}`,
     reverseEntryInput,
-    ReverseEntry.rejects,
-    Schema.Struct({ ...ShownAccount.fields, ...ReverseEntry.reply.fields }),
+    [
+      ...ReverseEntry.rejects,
+      ...ReverseTransfer.rejects,
+    ],
+    Schema.Struct({
+      ...ShownAccount.fields,
+      ...ReverseEntry.reply.fields,
+      otherAccount: Schema.optionalKey(ShownAccount).annotate({
+        description: "For a transfer, which is reversed on both accounts, the other one.",
+      }),
+    }),
   ),
   writeTool(
     "create_bucket",
@@ -228,15 +248,35 @@ interface Receipt {
   readonly version: number;
 }
 
+const accountIn = (
+  accounts: ReadonlyArray<typeof ShownAccount.Type>,
+  accountId: AccountId,
+) =>
+  Effect.fromNullishOr(accounts.find((account) => account.accountId === accountId)).pipe(
+    Effect.orDie,
+  );
+
 const accountAfter = Effect.fn(function* (
   client: BuckitClient,
   accountId: AccountId,
   { stream, version }: Receipt,
 ) {
   const accounts = yield* client.AccountList({}, { atLeast: { stream, version } });
-  return yield* Effect.fromNullishOr(
-    accounts.find((account) => account.accountId === accountId),
-  ).pipe(Effect.orDie);
+  return yield* accountIn(accounts, accountId);
+});
+
+/** Both accounts of a transfer, once the write reached each of them. */
+const accountsAfter = Effect.fn(function* (
+  client: BuckitClient,
+  one: AccountId,
+  other: AccountId,
+  { commits }: { readonly commits: ReadonlyArray<Receipt> },
+) {
+  const accounts = yield* client.AccountList(
+    {},
+    { atLeast: commits.map(({ stream, version }) => ({ stream, version })) },
+  );
+  return [yield* accountIn(accounts, one), yield* accountIn(accounts, other)] as const;
 });
 
 const bucketAfter = Effect.fn(function* (
@@ -257,11 +297,14 @@ const bucketAfter = Effect.fn(function* (
  */
 const unlessReused = (
   commandId: string,
-  { reply }: typeof CreateBucket | typeof EarmarkMoney,
+  command: string,
   asked: Readonly<Record<string, unknown>>,
-  recorded: Readonly<Record<string, unknown>>,
+  { reply }: {
+    readonly reply: { readonly command: string; readonly input: Readonly<Record<string, unknown>> };
+  },
 ) =>
-  Object.keys(reply.fields).every((field) => asked[field] === recorded[field])
+  reply.command === command &&
+  Object.keys({ ...asked, ...reply.input }).every((field) => asked[field] === reply.input[field])
     ? Effect.void
     : Effect.fail(Domain.CommandIdReused.make({ commandId }));
 
@@ -308,29 +351,73 @@ const ToolsLive = tools.toLayer(
         );
         return { ...(yield* accountAfter(client, accountId, receipt)), ...receipt.reply };
       }, inProcess, Effect.scoped),
+      transfer_money: Effect.fn(function* ({ requestId, fromAccount, toAccount, ...input }) {
+        const client = yield* buckit;
+        const from = yield* client.AccountDetails({ account: fromAccount });
+        const to = yield* client.AccountDetails({ account: toAccount });
+        const asked = { ...input, fromAccountId: from.accountId, toAccountId: to.accountId };
+        const receipt = yield* client.TransferMoney(asked, { commandId: requestId });
+        yield* unlessReused(
+          requestId,
+          "TransferMoney",
+          { ...asked, amountArrived: input.amountArrived ?? input.amount },
+          receipt,
+        );
+        const [fromNow, toNow] = yield* accountsAfter(client, from.accountId, to.accountId, receipt);
+        return { fromAccount: fromNow, toAccount: toNow };
+      }, inProcess, Effect.scoped),
       reconcile_account: onAccount((client, accountId, { requestId, account, ...input }) =>
         client.ReconcileAccount({ ...input, accountId }, { commandId: requestId }),
       ),
       reverse_entry: Effect.fn(function* ({ requestId, ...input }) {
         const client = yield* buckit;
-        const receipt = yield* client.ReverseEntry(input, { commandId: requestId });
-        const account = yield* accountAfter(client, accountIdOf(input.entryId), receipt);
-        return { ...account, ...receipt.reply };
+        const { entryId } = input;
+        const reverseTransfer = Effect.fn(function* (otherEntryId: EntryId) {
+          const asked = { ...input, otherEntryId };
+          const receipt = yield* client.ReverseTransfer(asked, { commandId: requestId });
+          yield* unlessReused(requestId, "ReverseTransfer", asked, receipt);
+          const [account, otherAccount] = yield* accountsAfter(
+            client,
+            accountIdOf(entryId),
+            accountIdOf(otherEntryId),
+            receipt,
+          );
+          return { ...account, notTakenBack: 0, otherAccount };
+        });
+        return yield* client.ReverseEntry(input, { commandId: requestId }).pipe(
+          Effect.flatMap((receipt) =>
+            Effect.map(accountAfter(client, accountIdOf(entryId), receipt), (account) => ({
+              ...account,
+              ...receipt.reply,
+            })),
+          ),
+          Effect.catchTag("EntryIsTransfer", ({ otherEntryId }) => reverseTransfer(otherEntryId)),
+        );
       }, inProcess, Effect.scoped),
       create_bucket: Effect.fn(function* ({ requestId, ...input }) {
         const { userId } = yield* current;
         const client = yield* buckit;
-        const asked = { ...input, ownerId: userId };
-        const receipt = yield* client.CreateBucket(asked, { commandId: requestId });
-        yield* unlessReused(requestId, CreateBucket, asked, receipt.reply);
+        const receipt = yield* client.CreateBucket(
+          { ...input, ownerId: userId },
+          { commandId: requestId },
+        );
+        yield* unlessReused(
+          requestId,
+          "CreateBucket",
+          { ownerId: userId, name: input.name },
+          receipt,
+        );
         return yield* bucketAfter(client, input.bucketId, receipt);
       }, inProcess, Effect.scoped),
       earmark_money: onAccount((client, accountId, { requestId, account, bucket, ...input }) =>
         Effect.gen(function* () {
           const { bucketId } = yield* client.BucketDetails({ bucket });
-          const asked = { ...input, accountId, bucketId };
-          const receipt = yield* client.EarmarkMoney(asked, { commandId: requestId });
-          yield* unlessReused(requestId, EarmarkMoney, asked, receipt.reply);
+          const asked = { ...input, bucketId };
+          const receipt = yield* client.EarmarkMoney(
+            { ...asked, accountId },
+            { commandId: requestId },
+          );
+          yield* unlessReused(requestId, "EarmarkMoney", asked, receipt);
           return receipt;
         }),
       ),

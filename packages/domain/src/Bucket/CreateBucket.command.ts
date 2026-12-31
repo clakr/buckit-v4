@@ -4,6 +4,7 @@ import { AgentId } from "../Agent.id.ts";
 import { BlankName } from "../BlankName.rejection.ts";
 import { NameTooLong } from "../NameTooLong.rejection.ts";
 import { NotOwner } from "../NotOwner.rejection.ts";
+import { recordedReply } from "../recorded.ts";
 import { Session } from "../Session.middleware.ts";
 import { UserId } from "../User.id.ts";
 import { BucketId } from "./Bucket.id.ts";
@@ -60,8 +61,7 @@ export class CreateBucket extends Domain.Command(
       NameTooLong,
       BucketNameTaken,
     ],
-    /** What was recorded, which shows a sender that it reused a request ID for something else. */
-    reply: { ownerId: UserId, name: Schema.String },
+    reply: recordedReply,
   },
   { description: "Create a bucket: an open-ended purpose to set money aside for." },
 ) {}

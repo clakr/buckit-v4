@@ -35,8 +35,8 @@ it.effect(
       expect(report.commands).toHaveLength(6);
       expect(report.transitions).toHaveLength(8);
       expect(report.initial).toBe(true);
-      // Earmarking has a proof of its own.
-      expect(report.outside).toEqual(["MoneyEarmarked"]);
+      // Earmarking and transfers have proofs of their own.
+      expect(report.outside).toEqual(["MoneyEarmarked", "TransferSent", "TransferReceived"]);
       for (const { accepted, dies } of report.commands) {
         expect(accepted).not.toBe(false);
         expect(dies).toBeUndefined();

@@ -10,6 +10,7 @@ import { InexactAmount } from "../InexactAmount.rejection.ts";
 import { isBlank, isTooLong, longestName } from "../Name.ts";
 import { NameTooLong } from "../NameTooLong.rejection.ts";
 import { NotOwner } from "../NotOwner.rejection.ts";
+import { noteOf } from "../recorded.ts";
 import { isUuid } from "../Uuid.ts";
 import { Account } from "./Account.aggregate.ts";
 import { AccountNameClaim } from "./AccountNameClaim.aggregate.ts";
@@ -67,6 +68,14 @@ export class AccountOpening extends Domain.Decision(OpenAccount, {
       claim.record(new AccountNameClaimed({ accountId: account.id })),
     ];
   }),
+  reply: (_, events) => {
+    const [opened, { accountId }] = events as readonly [AccountOpened, AccountNameClaimed];
+    const { ownerId, name, currency, openingBalance, date } = opened;
+    return {
+      command: "OpenAccount",
+      input: { accountId, ownerId, name, currency, openingBalance, date, ...noteOf(opened) },
+    };
+  },
   transitions: {
     AnAccountOpensOnce: ({ before }) => before.account._tag === "Unopened",
     AnAccountOpensWithItsNameClaimed: ({ after, command }) =>

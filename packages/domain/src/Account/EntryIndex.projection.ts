@@ -11,11 +11,14 @@ import { MoneyInRecorded } from "./RecordMoneyIn.command.ts";
 import { MoneyOutRecorded } from "./RecordMoneyOut.command.ts";
 import { EarmarkReleased } from "./ReleaseEarmark.command.ts";
 import { EntryReversed } from "./ReverseEntry.command.ts";
+import { TransferReceived, TransferSent } from "./TransferMoney.command.ts";
 
 const indexed = [
   AccountOpened,
   MoneyInRecorded,
   MoneyOutRecorded,
+  TransferSent,
+  TransferReceived,
   EntryReversed,
   AccountReconciled,
   MoneyEarmarked,
@@ -41,11 +44,16 @@ const whatItRecords = (event: InstanceType<(typeof indexed)[number]>) => {
       return { kind: "moneyIn", amount: event.amount } as const;
     case "MoneyOutRecorded":
       return { kind: "moneyOut", amount: event.amount, ...bucketChange(event) } as const;
+    case "TransferSent":
+      return { kind: "transferOut", amount: event.amount, otherSide: event.otherSide } as const;
+    case "TransferReceived":
+      return { kind: "transferIn", amount: event.amount, otherSide: event.otherSide } as const;
     case "EntryReversed":
       return {
         kind: "reversal",
         amount: event.change,
         reverses: event.reverses,
+        ...(event.otherSide === undefined ? {} : { otherSide: event.otherSide }),
         ...bucketChange(event),
       } as const;
     case "AccountReconciled":

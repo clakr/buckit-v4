@@ -19,7 +19,7 @@ export const recordMoneyInput = {
   ...entryInput,
 };
 
-/** What money in, money out, earmarks and releases are all refused for. */
+/** What money in, money out, transfers, earmarks and releases are all refused for. */
 export const recordMoneyRejects = [
   AccountNotFound,
   InexactAmount,

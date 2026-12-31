@@ -6,6 +6,7 @@ import { Amount } from "../Amount.ts";
 import { entryFields } from "../Entry.ts";
 import { AccountId } from "./Account.id.ts";
 import { EntryId } from "./Entry.id.ts";
+import { OtherSide } from "./otherSide.ts";
 import { EarmarkChange } from "./pastEntries.ts";
 
 export const AccountEntry = Schema.Struct({
@@ -15,6 +16,8 @@ export const AccountEntry = Schema.Struct({
     "openingBalance",
     "moneyIn",
     "moneyOut",
+    "transferOut",
+    "transferIn",
     "reversal",
     "reconciliation",
     "earmark",
@@ -27,6 +30,9 @@ export const AccountEntry = Schema.Struct({
   earmark: Schema.optionalKey(EarmarkChange).annotate({
     description:
       "What the entry did to a bucket: above zero when it set money aside, below when it took some back.",
+  }),
+  otherSide: Schema.optionalKey(OtherSide).annotate({
+    description: "For a transfer or the reversal of one, its entry on the other account.",
   }),
   reverses: Schema.optionalKey(EntryId).annotate({
     description: "The ID of the entry that a reversal cancels.",

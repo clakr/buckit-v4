@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
 import { BucketId } from "../Bucket/Bucket.id.ts";
 import { CalendarDate } from "../CalendarDate.ts";
+import { EntryId } from "./Entry.id.ts";
 
 /** What an entry did to what a bucket holds: above zero when it set money aside. */
 export const EarmarkChange = Schema.Struct({ bucketId: BucketId, change: Amount });
@@ -13,6 +14,8 @@ const PastEntry = Schema.Struct({
   change: Amount,
   earmark: Schema.optionalKey(EarmarkChange),
   date: CalendarDate,
+  /** The ID of its other side, for a transfer or the reversal of one. */
+  otherEntryId: Schema.optionalKey(EntryId),
   /** The place of its reversal. */
   reversedBy: Schema.optionalKey(Schema.String),
 });

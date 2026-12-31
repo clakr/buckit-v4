@@ -3,6 +3,7 @@ import { Amount } from "../Amount.ts";
 import { BucketId } from "../Bucket/Bucket.id.ts";
 import { BucketNotFound } from "../Bucket/BucketNotFound.rejection.ts";
 import { entryFields } from "../Entry.ts";
+import { recordedReply } from "../recorded.ts";
 import { Session } from "../Session.middleware.ts";
 import { earmarkedFields } from "./earmarks.ts";
 import { recordMoneyInput, recordMoneyRejects } from "./recordMoney.ts";
@@ -30,13 +31,7 @@ export class EarmarkMoney extends Domain.Command(
     input: { ...recordMoneyInput, bucketId: BucketId },
     events: [MoneyEarmarked],
     rejects: [...recordMoneyRejects, BucketNotFound, UnallocatedFundsExceeded],
-    /** What was recorded, which shows a sender that it reused a request ID for something else. */
-    reply: {
-      bucketId: BucketId,
-      amount: Amount,
-      date: entryFields.date,
-      note: entryFields.note,
-    },
+    reply: recordedReply,
   },
   {
     description:
