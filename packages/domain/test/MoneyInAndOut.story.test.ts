@@ -1,13 +1,12 @@
-import { CommandIdReused } from "@alchemy.run/domain";
-import { type Step, Story } from "@alchemy.run/domain/Story";
+import { Story } from "@alchemy.run/domain/Story";
 import { it } from "@effect/vitest";
 import { AccountId } from "../src/Account/Account.id.ts";
 import { AccountDetails } from "../src/Account/AccountDetails.query.ts";
 import { AccountNotFound } from "../src/Account/AccountNotFound.rejection.ts";
+import { BalanceTooLarge } from "../src/Account/BalanceTooLarge.rejection.ts";
 import { DateBeforeOpening } from "../src/Account/DateBeforeOpening.rejection.ts";
 import { AccountOpened } from "../src/Account/OpenAccount.command.ts";
 import {
-  BalanceTooLarge,
   MoneyInRecorded,
   RecordMoneyIn,
 } from "../src/Account/RecordMoneyIn.command.ts";
@@ -22,16 +21,12 @@ import { DateInFuture } from "../src/DateInFuture.rejection.ts";
 import { InexactAmount } from "../src/InexactAmount.rejection.ts";
 import { InvalidDate } from "../src/InvalidDate.rejection.ts";
 import { NoteTooLong } from "../src/NoteTooLong.rejection.ts";
-import { agent, ana, as, ben, cash, given, handlers, listed, opened, savings, throughAgent } from "./fixtures.ts";
+import { agent, ana, as, ben, cash, given, handlers, listed, opened, refusedAsReused, savings, throughAgent } from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
 
 const today = Story.clock("2026-01-20T08:00:00Z");
 const givenSavings = given(savings, new AccountOpened(opened));
-
-// Story.rejected takes only what a command declares, and the framework adds this one to them all.
-const refusedAsReused = (commandId: string): Step =>
-  Story.rejected(new CommandIdReused({ commandId }));
 
 const request = { accountId: savings.id, amount: 50_000, date: "2026-01-15" };
 const entry = { date: "2026-01-15", userId: ana, agentId: agent };

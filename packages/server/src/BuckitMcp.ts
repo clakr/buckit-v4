@@ -6,8 +6,11 @@ import { AccountSummaryState } from "@buckit/domain/Account/AccountSummary.view"
 import { EntryList, entryPageSize } from "@buckit/domain/Account/EntryList.query";
 import { AccountEntry } from "@buckit/domain/Account/EntryStore";
 import { OpenAccount } from "@buckit/domain/Account/OpenAccount.command";
+import { accountIdOf } from "@buckit/domain/Account/Entry.id";
+import { ReconcileAccount } from "@buckit/domain/Account/ReconcileAccount.command";
 import { RecordMoneyIn } from "@buckit/domain/Account/RecordMoneyIn.command";
 import { RecordMoneyOut } from "@buckit/domain/Account/RecordMoneyOut.command";
+import { ReverseEntry } from "@buckit/domain/Account/ReverseEntry.command";
 import { BuckitApi } from "@buckit/domain/BuckitApi.api";
 import { NotSignedIn } from "@buckit/domain/Session.middleware";
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
@@ -23,19 +26,28 @@ const requestId = Schema.NonEmptyString.annotate({
 });
 
 const { _tag, ownerId, ...openAccountInput } = OpenAccount.fields;
+const { _tag: _, ...reverseEntryInput } = ReverseEntry.fields;
 
-const recordMoneyTool = <const Name extends string>(
+const accountNow =
+  "Answers with the account as it now stands. After a ConsistencyTimeout the entry is already recorded: send the same request again to see the account.";
+
+/** A tool that records something and answers with the account. */
+const writeTool = <
+  const Name extends string,
+  Input extends Schema.Struct.Fields,
+  const Rejects extends ReadonlyArray<Schema.Top>,
+>(
   name: Name,
-  command: typeof RecordMoneyIn | typeof RecordMoneyOut,
-) => {
-  const { _tag, accountId, ...input } = command.fields;
-  return Tool.make(name, {
-    description: `${command.annotations.description} Answers with the account as it now stands. After a ConsistencyTimeout the entry is already recorded: send the same request again to see the account.`,
-    parameters: Schema.Struct({ requestId, ...AccountDetails.definition.input!, ...input }),
+  description: string,
+  input: Input,
+  rejects: Rejects,
+) =>
+  Tool.make(name, {
+    description,
+    parameters: Schema.Struct({ requestId, ...input }),
     success: AccountSummaryState,
     failure: Schema.Union([
-      ...command.rejects,
-      ...AccountDetails.definition.rejects!,
+      ...rejects,
       Domain.CommandIdReused,
       Domain.ConsistencyTimeout,
       NotSignedIn,
@@ -45,11 +57,35 @@ const recordMoneyTool = <const Name extends string>(
     .annotate(Tool.Destructive, false)
     .annotate(Tool.Idempotent, true)
     .annotate(Tool.OpenWorld, false);
-};
+
+/** A tool that records an entry on an account given by its name or ID. */
+const accountTool = <const Name extends string, Amounts extends Schema.Struct.Fields>(
+  name: Name,
+  command: typeof RecordMoneyIn | typeof RecordMoneyOut | typeof ReconcileAccount,
+  amounts: Amounts,
+) =>
+  writeTool(
+    name,
+    `${command.annotations.description} ${accountNow}`,
+    {
+      ...AccountDetails.definition.input!,
+      ...amounts,
+      date: command.fields.date,
+      note: command.fields.note,
+    },
+    [...command.rejects, ...AccountDetails.definition.rejects!],
+  );
 
 const tools = Toolkit.make(
-  recordMoneyTool("record_money_in", RecordMoneyIn),
-  recordMoneyTool("record_money_out", RecordMoneyOut),
+  accountTool("record_money_in", RecordMoneyIn, { amount: RecordMoneyIn.fields.amount }),
+  accountTool("record_money_out", RecordMoneyOut, { amount: RecordMoneyOut.fields.amount }),
+  accountTool("reconcile_account", ReconcileAccount, { balance: ReconcileAccount.fields.balance }),
+  writeTool(
+    "reverse_entry",
+    `${ReverseEntry.annotations.description} ${accountNow}`,
+    reverseEntryInput,
+    ReverseEntry.rejects,
+  ),
   Tool.make("list_entries", {
     description: EntryList.annotations.description,
     parameters: Schema.Struct({
@@ -74,21 +110,12 @@ const tools = Toolkit.make(
   })
     .annotate(Tool.Readonly, true)
     .annotate(Tool.OpenWorld, false),
-  Tool.make("open_account", {
-    description: `${OpenAccount.annotations.description} Answers with the account as it now stands. After a ConsistencyTimeout the account is already open: send the same request again to see it.`,
-    parameters: Schema.Struct({ requestId, ...openAccountInput }),
-    success: AccountSummaryState,
-    failure: Schema.Union([
-      ...OpenAccount.rejects,
-      Domain.CommandIdReused,
-      Domain.ConsistencyTimeout,
-      NotSignedIn,
-    ]),
-    failureMode: "return",
-  })
-    .annotate(Tool.Destructive, false)
-    .annotate(Tool.Idempotent, true)
-    .annotate(Tool.OpenWorld, false),
+  writeTool(
+    "open_account",
+    `${OpenAccount.annotations.description} Answers with the account as it now stands. After a ConsistencyTimeout the account is already open: send the same request again to see it.`,
+    openAccountInput,
+    OpenAccount.rejects,
+  ),
   Tool.make("list_accounts", {
     description: AccountList.annotations.description,
     success: Schema.Struct({ accounts: Schema.Array(AccountSummaryState) }),
@@ -134,6 +161,18 @@ const ToolsLive = tools.toLayer(
     const { current } = yield* SignIn;
     const services = yield* Effect.context<Effect.Services<typeof BuckitApi.clientInProcess>>();
     const buckit = BuckitApi.clientInProcess.pipe(Effect.provideContext(services));
+    const onAccount = <Args extends { readonly account: string }, E, R>(
+      record: (
+        client: BuckitClient,
+        accountId: AccountId,
+        args: Args,
+      ) => Effect.Effect<Parameters<typeof accountAfter>[2], E, R>,
+    ) =>
+      Effect.fn(function* (args: Args) {
+        const client = yield* buckit;
+        const { accountId } = yield* client.AccountDetails({ account: args.account });
+        return yield* accountAfter(client, accountId, yield* record(client, accountId, args));
+      }, inProcess, Effect.scoped);
     return tools.of({
       open_account: Effect.fn(function* ({ requestId, ...input }) {
         const { userId } = yield* current;
@@ -144,23 +183,19 @@ const ToolsLive = tools.toLayer(
         );
         return yield* accountAfter(client, input.accountId, receipt);
       }, inProcess, Effect.scoped),
-      record_money_in: Effect.fn(function* ({ requestId, account, ...input }) {
+      record_money_in: onAccount((client, accountId, { requestId, account, ...input }) =>
+        client.RecordMoneyIn({ ...input, accountId }, { commandId: requestId }),
+      ),
+      record_money_out: onAccount((client, accountId, { requestId, account, ...input }) =>
+        client.RecordMoneyOut({ ...input, accountId }, { commandId: requestId }),
+      ),
+      reconcile_account: onAccount((client, accountId, { requestId, account, ...input }) =>
+        client.ReconcileAccount({ ...input, accountId }, { commandId: requestId }),
+      ),
+      reverse_entry: Effect.fn(function* ({ requestId, ...input }) {
         const client = yield* buckit;
-        const { accountId } = yield* client.AccountDetails({ account });
-        const receipt = yield* client.RecordMoneyIn(
-          { ...input, accountId },
-          { commandId: requestId },
-        );
-        return yield* accountAfter(client, accountId, receipt);
-      }, inProcess, Effect.scoped),
-      record_money_out: Effect.fn(function* ({ requestId, account, ...input }) {
-        const client = yield* buckit;
-        const { accountId } = yield* client.AccountDetails({ account });
-        const receipt = yield* client.RecordMoneyOut(
-          { ...input, accountId },
-          { commandId: requestId },
-        );
-        return yield* accountAfter(client, accountId, receipt);
+        const receipt = yield* client.ReverseEntry(input, { commandId: requestId });
+        return yield* accountAfter(client, accountIdOf(input.entryId), receipt);
       }, inProcess, Effect.scoped),
       list_entries: Effect.fn(function* ({ account, take, cursor }) {
         const client = yield* buckit;

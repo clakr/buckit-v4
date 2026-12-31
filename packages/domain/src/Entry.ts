@@ -36,6 +36,11 @@ export const entryOf = (
   agentId: AgentId,
 ) => ({ date, userId, agentId, ...(note === undefined ? {} : { note }) });
 
+export const noteRefusal = ({ note }: { readonly note?: string }): NoteTooLong | undefined =>
+  note !== undefined && isLongerThan(note, longestNote)
+    ? new NoteTooLong({ longest: longestNote })
+    : undefined;
+
 /** What every entry must satisfy, whatever it records. */
 export const entryRefusal = (
   entry: EntryRequest,
@@ -44,8 +49,5 @@ export const entryRefusal = (
   if (!isCalendarDate(entry.date)) return new InvalidDate({ date: entry.date });
   const latest = latestDateAt(now);
   if (isAfter(entry.date, latest)) return new DateInFuture({ date: entry.date, latest });
-  if (entry.note !== undefined && isLongerThan(entry.note, longestNote)) {
-    return new NoteTooLong({ longest: longestNote });
-  }
-  return undefined;
+  return noteRefusal(entry);
 };

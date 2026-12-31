@@ -38,7 +38,7 @@
 - Money out that exceeds the balance is refused.
 - Transfers out and debt payments follow the same balance and over-earmarking rules as money out.
 - Money out that names a bucket or goal holding less than the amount uses what is there and takes the rest from unallocated funds. The agent is told.
-- Corrections (reversals and reconciliations) are never refused. They can leave an account overdrawn or over-earmarked.
+- Corrections (reversals and reconciliations) are never refused for what they do to the balance, unless the balance or the difference would be too large to be exact. They can leave an account overdrawn or over-earmarked.
 - An earmark can move between buckets and goals within one account in one step.
 - A transfer leaves earmarks behind unless it names a bucket or goal. Then the earmark moves with the money.
 - An account closes only at zero balance with no earmarks.
@@ -77,7 +77,7 @@
 - Writes take effect immediately. Buckit has no approval step.
 - Nothing is deleted. A mistake is reversed by a new entry that points to it.
 - Every entry records the user and the agent that made it, the date it happened and the time it was recorded. A note is optional.
-- Every write carries a request ID. Sending the same write again with it records nothing new. An old request ID with different input for the same account records nothing, and money in and money out refuse it. For another account it is a new write.
+- Every write carries a request ID. Sending the same write again with it records nothing new. An old request ID with different input for the same account records nothing, and every write except opening an account refuses it. For another account it is a new write.
 
 ### MCP tools
 
@@ -107,6 +107,7 @@
 - Automated tests are domain stories, plus proofs of the rules a decision must always keep. Rules therefore live in the domain model. Sign-in, the MCP layer and hosting stay thin and are checked by hand.
 - Record IDs are UUIDs made by the sender, so that a retry can send the same one. An entry is the exception: buckit makes its ID from the account's ID and the entry's place in that account, and the request ID covers retries.
 - Entries are copied from the recorded history into a D1 database, which can sort them by the date they happened. The history stays the source: the copy can be rebuilt from it. A write tool answers once the copy has the new entry.
+- An account's state keeps the change and date of each of its entries, so that a correction never depends on the copy. Cloudflare stores that state as one value of at most 2 MB, which limits an account to roughly 33,000 to 45,000 entries.
 - Currencies come from ISO 4217 List One, published by SIX, without funds and codes that have no minor unit. An account records its currency's number of decimals when it opens, so a later change to the list never changes past amounts.
 - MCP is the first interface built. The server speaks protocol version 2026-07-28 only, which both supported agents use.
 - `pnpm dev` runs everything on the developer's machine, without a Cloudflare account. Until sign-in exists, one stand-in user and agent make every request there. A deployed server never has them and refuses every request.

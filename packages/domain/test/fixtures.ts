@@ -1,4 +1,5 @@
-import { Story } from "@alchemy.run/domain/Story";
+import { CommandIdReused } from "@alchemy.run/domain";
+import { type Step, Story } from "@alchemy.run/domain/Story";
 import * as Layer from "effect/Layer";
 import { Account } from "../src/Account/Account.aggregate.ts";
 import { AccountId } from "../src/Account/Account.id.ts";
@@ -42,6 +43,7 @@ export const listed = {
   currency: Currency.make("PHP"),
   decimals: 2,
   balance: 150_050,
+  overdrawn: false,
 };
 
 export const nameOf = (owner: UserId, name: string) =>
@@ -52,3 +54,7 @@ export const given = (account: typeof savings, event: AccountOpened) =>
     Story.given(account, event),
     Story.given(nameOf(event.ownerId, event.name), new AccountNameClaimed({ accountId: account.id })),
   ] as const;
+
+// Story.rejected takes only what a command declares, and the framework adds this one to them all.
+export const refusedAsReused = (commandId: string): Step =>
+  Story.rejected(new CommandIdReused({ commandId }));

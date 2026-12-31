@@ -10,8 +10,14 @@ import { EntryId } from "./Entry.id.ts";
 export const AccountEntry = Schema.Struct({
   entryId: EntryId,
   accountId: AccountId,
-  kind: Schema.Literals(["openingBalance", "moneyIn", "moneyOut"]),
-  amount: Amount,
+  kind: Schema.Literals(["openingBalance", "moneyIn", "moneyOut", "reversal", "reconciliation"]),
+  amount: Amount.annotate({
+    description:
+      "In the currency's smallest unit. For a reversal or a reconciliation, it is above zero when it raised the balance and below when it lowered it.",
+  }),
+  reverses: Schema.optionalKey(EntryId).annotate({
+    description: "The ID of the entry that a reversal cancels.",
+  }),
   recordedAt: Schema.String,
   ...entryFields,
 });

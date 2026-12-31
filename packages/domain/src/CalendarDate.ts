@@ -15,4 +15,8 @@ export const isCalendarDate = (text: string): boolean =>
 export const latestDateAt = (now: DateTime.Utc): string =>
   DateTime.formatIsoDateUtc(DateTime.addDuration(now, "14 hours"));
 
+/** The date where the day ends last, at UTC-12. */
+export const earliestDateAt = (now: DateTime.Utc): string =>
+  DateTime.formatIsoDateUtc(DateTime.subtractDuration(now, "12 hours"));
+
 export const isAfter = (date: string, other: string): boolean => date > other;

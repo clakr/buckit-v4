@@ -50,3 +50,12 @@ Found on 2026-12-31 while building *Record money in and money out*, on the same 
 - Commands that an aggregate implements do refuse a reused request ID with other input. Over MCP the agent gets `CommandIdReused`.
 - `Prove.invariants` proves an aggregate's rules for every input, given the decisions that also record on it. It refuses to add an amount it can't tell is whole, and it can't tell from `Number.isInteger`. The amount goes through `Math.trunc`, which changes nothing.
 - An aggregate's `transitions` are also checked for decisions that record on it, so a rule must allow for the account not being open yet.
+
+## From correcting mistakes
+
+Found on 2026-12-31 while building *Correct mistakes*, on the same version.
+
+- An aggregate's whole state is stored as one value on every write, and Cloudflare allows 2 MB for one. An account remembers the change and date of each entry, so that it can reverse one. That takes about 45 bytes an entry, or 61 once reversed, which leaves room for roughly 33,000 to 45,000 entries in one account. The framework's compaction shortens the history, not the state.
+- `Prove.invariants` accepts only full proofs. It tries a map in the state with up to two entries and calls the result `Bounded`, for every command that reads or changes the map. Naming the functions that change the map as `opaque` brings full proofs back for the commands that only add to it. A reversal reads the map, so the proof test takes `Bounded` for that command alone, through `Prove.report`.
+- The prover can't follow a number taken out of an ID by a regular expression. It follows text taken out with `slice` and `lastIndexOf`.
+- A stored state is loaded as it is, not worked out again from the events. After a required field is added to an aggregate's state, writes to accounts stored before that fail. Once real money is recorded, a change to the state must allow for the old shape, and a changed view needs a new `version`.

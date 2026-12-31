@@ -13,7 +13,10 @@ export const AccountSummaryState = Schema.Struct({
   currency: Currency,
   decimals: Schema.Int,
   balance: Amount,
+  overdrawn: Schema.Boolean,
 });
+
+const holding = (balance: number) => ({ balance, overdrawn: balance < 0 });
 
 export class AccountSummary extends Domain.View("AccountSummary", {
   from: [Account],
@@ -27,9 +30,11 @@ export class AccountSummary extends Domain.View("AccountSummary", {
       name: e.name,
       currency: e.currency,
       decimals: e.decimals,
-      balance: e.openingBalance,
+      ...holding(e.openingBalance),
     }),
-    MoneyInRecorded: (account, e) => account && { ...account, balance: e.balanceAfter },
-    MoneyOutRecorded: (account, e) => account && { ...account, balance: e.balanceAfter },
+    MoneyInRecorded: (account, e) => account && { ...account, ...holding(e.balanceAfter) },
+    MoneyOutRecorded: (account, e) => account && { ...account, ...holding(e.balanceAfter) },
+    AccountReconciled: (account, e) => account && { ...account, ...holding(e.balanceAfter) },
+    EntryReversed: (account, e) => account && { ...account, ...holding(e.balanceAfter) },
   },
 }) {}
