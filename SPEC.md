@@ -16,6 +16,7 @@
 - Every record has a globally unique ID.
 - Names are unique per owner within each type. When a shared thing has the same name as another the user can see, it is shown with its owner.
 - A request that matches several things is rejected with the matches listed. It is never guessed.
+- Only a whole name matches, ignoring case and spacing. When nothing matches, the refusal lists the things whose names contain the request.
 
 ### Sharing
 
@@ -76,11 +77,12 @@
 - Writes take effect immediately. Buckit has no approval step.
 - Nothing is deleted. A mistake is reversed by a new entry that points to it.
 - Every entry records the user and the agent that made it, the date it happened and the time it was recorded. A note is optional.
-- Every write carries a request ID. Repeating a request ID records nothing new.
+- Every write carries a request ID. Sending the same write again with it records nothing new. A different write under an old request ID is a new write.
 
 ### MCP tools
 
 - One tool per action, plus an overview tool to call first.
+- A write tool answers with the thing as it now stands, so an agent sees what was really recorded.
 - Tools accept a name or an ID.
 
 ### Activity log
@@ -105,7 +107,9 @@
 - Automated tests are domain stories, plus proofs of the rules a decision must always keep. Rules therefore live in the domain model. Sign-in, the MCP layer and hosting stay thin and are checked by hand.
 - Record IDs are UUIDs made by the sender, so that a retry can send the same one.
 - Currencies come from ISO 4217 List One, published by SIX, without funds and codes that have no minor unit. An account records its currency's number of decimals when it opens, so a later change to the list never changes past amounts.
-- MCP is the first interface built.
+- MCP is the first interface built. The server speaks protocol version 2026-07-28 only, which both supported agents use.
+- `pnpm dev` runs everything on the developer's machine, without a Cloudflare account. Until sign-in exists, one stand-in user and agent make every request there. A deployed server never has them and refuses every request.
+- This repo's `.mcp.json` and `opencode.json` connect Claude Code and OpenCode to the local server.
 - Web: React, client-rendered, with TanStack Router and Query. Every page except sign-in requires a session. Other TanStack libraries are added when a screen needs them.
 - Sign-in: Better Auth with Google, for the web app and as the OAuth server for MCP. Users can revoke an agent. Sign-up is invite-only at first.
 - Exchange rates: Frankfurter API v2, cached.
@@ -129,7 +133,6 @@ Overview, accounts, buckets, goals, debts, distributions, activity and settings.
 
 ## Verify early
 
-- Which MCP protocol versions Claude Code and OpenCode send, and that one Worker can serve them all.
 - That Better Auth can fetch client metadata documents safely on Workers. Its bundled fetcher is for Node.js.
 - That a deployed Alchemy Domain beta can be upgraded without losing recorded history, before real money is recorded.
 

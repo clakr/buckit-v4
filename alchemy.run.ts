@@ -9,7 +9,12 @@ export default Alchemy.Stack(
   "Buckit",
   {
     providers: Layer.mergeAll(Cloudflare.providers(), DomainCloudflare.providers()),
-    state: Cloudflare.state(),
+    state: Layer.unwrap(
+      Alchemy.ALCHEMY_DEV.pipe(
+        Effect.orDie,
+        Effect.map((dev) => (dev ? Alchemy.localState() : Cloudflare.state())),
+      ),
+    ),
   },
   Effect.gen(function* () {
     const server = yield* BuckitWorker;

@@ -9,6 +9,7 @@
   "scripts": {
     "build": "pnpm --filter @buckit/web build",
     "check": "tsc -b",
+    "dev": "alchemy dev",
     "test": "pnpm -r test"
   },
   "devDependencies": {

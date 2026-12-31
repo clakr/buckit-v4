@@ -313,7 +313,7 @@ it.effect("an account ID already in use is refused", () =>
   ),
 );
 
-it.effect("repeating a request ID records nothing new", () =>
+it.effect("sending the same write again with its request ID records nothing new", () =>
   story(
     as(ana),
     throughAgent,
@@ -327,7 +327,7 @@ it.effect("repeating a request ID records nothing new", () =>
   ),
 );
 
-it.effect("repeating a request ID records nothing new, even when the rest of the request changed", () =>
+it.effect("repeating a request ID for the same account records nothing new, even with another balance", () =>
   story(
     as(ana),
     throughAgent,

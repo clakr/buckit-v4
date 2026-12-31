@@ -71,6 +71,10 @@ _Avoid_: Over-earmarked, negative
 One accepted change as it was recorded, with the user and the agent that made it, the date it happened, the time it was recorded and an optional note.
 _Avoid_: Transaction, log line
 
+**Request ID**:
+The sender's own ID for one write. Sending the same write again with it records nothing new.
+_Avoid_: Command ID, idempotency key
+
 **Reversal**:
 A new entry that cancels the effect of an earlier one. Both stay in the history.
 _Avoid_: Delete, undo, edit

@@ -13,8 +13,7 @@ All checked on 2026-12-30 against `@alchemy.run/domain` 2.0.0-beta.88, in `clakr
 
 ## Open risks
 
-- Some dependencies expected older versions of TypeScript, Effect and unenv than the ones installed. Checks, the test and the web build passed. The server had not been run.
-- Agents may send different MCP protocol versions. The docs advised the 2026-07-28 version on Workers, while one public compatibility table listed Claude Code as using the older kind.
+- Some dependencies expected older versions of TypeScript, Effect and unenv than the ones installed. On 2026-12-31 the server ran locally without trouble from any of them. The Effect mismatch (4.1.7 expected, 4.2.3 installed) is in Cloudflare's API client, which only a deployment uses, so check it at the first deployment.
 - Better Auth's bundled fetcher for client metadata documents was for Node.js, so Workers need their own.
 - The package is in beta. An upgrade that keeps recorded history has to be proven before real money is recorded.
 
@@ -28,3 +27,15 @@ Found on 2026-12-30 while building *Open an account and see its balance*, on the
 - A query with `waitsFor` waits before its handler checks access, which could leak timing. Without it, a client that must read its own write sends the command with `consistency: "strong"`.
 - A decision's `keyOf` sees only the command, not the current user. That is why `OpenAccount` takes an `ownerId`, which `decide` then checks against the current user.
 - In a story, `note: undefined` and a missing note are different. Optional fields use `optionalKey`.
+
+## From running the server for the first time
+
+Found on 2026-12-31 while building *Use buckit from a local agent*, on the same version.
+
+- Claude Code 2.1.358 and OpenCode 2.4.3 both sent MCP protocol version 2026-07-28 for every request. Against a server without it, both fell back to 2025-11-25. Effect's transport for Workers, `McpServer.layerHttpRequestScoped`, serves only 2026-07-28.
+- `Cloudflare.state()` keeps the stack's state in a Cloudflare account, even for `alchemy dev`. The stack uses `Alchemy.localState()` in dev, and then runs with no account.
+- `consistency: "strong"` doesn't wait for a view that is still receiving its history. In dev that starts with the first call, so the first write on a fresh server came back before the account was listed. A query with `waitsFor`, asked with the write's receipt as `atLeast`, does wait. It passed on six fresh starts out of six.
+- A request ID sent again with a different input should fail with `CommandIdReused`. For a command that a decision implements, it doesn't: the first receipt comes back as if the new input had been accepted. Nothing is recorded, but the caller can't tell. That is why a write tool answers with the thing as it now stands. Commands that one aggregate implements are checked.
+- Request IDs are remembered per instance, not globally. For a decision, that is the first instance it writes to, here the account. On the local server, an old request ID with a new account ID and name opened a second account. The in-memory host behind stories remembers them per decision instead, so no story can show this. The user decided that only true retries need protecting.
+- `Story.query` has no `atLeast`, so waiting for a write can't be covered by a story either.
+- The generated tools (`toMcp`) leave the command ID optional, so buckit declares its own tools with a required `requestId`.
