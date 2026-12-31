@@ -5,10 +5,10 @@ export class BuckitApi extends Domain.Api(
   "BuckitApi",
   {
     model: Buckit,
-    commands: ["OpenAccount"],
+    commands: ["OpenAccount", "RecordMoneyIn", "RecordMoneyOut"],
     views: [],
     streams: [],
-    queries: ["AccountDetails", "AccountList"],
+    queries: ["AccountDetails", "AccountList", "EntryList"],
   },
   { description: "What a user reaches in buckit, through an agent." },
 ) {}

@@ -3,10 +3,9 @@ import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import { Account } from "../src/Account/Account.aggregate.ts";
 import { AccountId } from "../src/Account/Account.id.ts";
-import { AccountDetails, AccountNotFound, SeveralAccountsMatch } from "../src/Account/AccountDetails.query.ts";
+import { AccountDetails } from "../src/Account/AccountDetails.query.ts";
 import { AccountList } from "../src/Account/AccountList.query.ts";
-import { AccountNameClaim } from "../src/Account/AccountNameClaim.aggregate.ts";
-import { accountNameClaimId } from "../src/Account/AccountNameClaim.id.ts";
+import { AccountNotFound } from "../src/Account/AccountNotFound.rejection.ts";
 import { AccountSummary } from "../src/Account/AccountSummary.view.ts";
 import {
   AccountAlreadyOpen,
@@ -15,32 +14,23 @@ import {
   AccountNameTooLong,
   AccountOpened,
   BlankAccountName,
-  DateInFuture,
-  InexactAmount,
   InvalidAccountId,
-  InvalidDate,
   NegativeOpeningBalance,
   NotOwner,
   OpenAccount,
   UnknownCurrency,
 } from "../src/Account/OpenAccount.command.ts";
-import { AgentId } from "../src/Agent.id.ts";
-import { Buckit, BuckitHandlers } from "../src/Buckit.model.ts";
+import { SeveralAccountsMatch } from "../src/Account/SeveralAccountsMatch.rejection.ts";
+import { Buckit } from "../src/Buckit.model.ts";
 import { Currency } from "../src/Currency.ts";
-import { CurrentAgent } from "../src/CurrentAgent.context.ts";
-import { CurrentUser } from "../src/CurrentUser.context.ts";
+import { DateInFuture } from "../src/DateInFuture.rejection.ts";
+import { InexactAmount } from "../src/InexactAmount.rejection.ts";
+import { InvalidDate } from "../src/InvalidDate.rejection.ts";
+import { NoteTooLong } from "../src/NoteTooLong.rejection.ts";
 import { UserId } from "../src/User.id.ts";
+import { ana, as, ben, cash, given, handlers, listed, nameOf, opened, savings, throughAgent } from "./fixtures.ts";
 
-const story = Story.make(Buckit, { layer: BuckitHandlers });
-
-const ana = UserId.make("user-ana");
-const ben = UserId.make("user-ben");
-const agent = AgentId.make("agent-1");
-const savings = Account.ref(AccountId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7a01"));
-const cash = Account.ref(AccountId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7a02"));
-
-const as = (user: UserId) => Story.provide(CurrentUser, user);
-const throughAgent = Story.provide(CurrentAgent, agent);
+const story = Story.make(Buckit, { layer: handlers });
 
 const request = {
   accountId: savings.id,
@@ -50,35 +40,6 @@ const request = {
   openingBalance: 150_050,
   date: "2025-12-31",
 };
-
-const opened = {
-  ownerId: ana,
-  name: "BPI Savings",
-  currency: Currency.make("PHP"),
-  decimals: 2,
-  openingBalance: 150_050,
-  date: "2025-12-31",
-  userId: ana,
-  agentId: agent,
-};
-
-const listed = {
-  accountId: savings.id,
-  ownerId: ana,
-  name: "BPI Savings",
-  currency: Currency.make("PHP"),
-  decimals: 2,
-  balance: 150_050,
-};
-
-const nameOf = (owner: UserId, name: string) =>
-  AccountNameClaim.ref(accountNameClaimId(owner, name));
-
-const given = (account: typeof savings, event: AccountOpened) =>
-  [
-    Story.given(account, event),
-    Story.given(nameOf(event.ownerId, event.name), new AccountNameClaimed({ accountId: account.id })),
-  ] as const;
 
 it.effect("a user opens an account and sees it listed with its balance", () =>
   story(
@@ -497,3 +458,17 @@ for (const id of [
     );
   });
 }
+
+it.effect("a note on opening can have 500 characters but not 501", () => {
+  const note = "a".repeat(500);
+  return story(
+    as(ana),
+    throughAgent,
+    Story.when(new OpenAccount({ ...request, note: `${note}a` })),
+    Story.rejected(new NoteTooLong({ longest: 500 })),
+    Story.then(savings),
+    Story.when(new OpenAccount({ ...request, note })),
+    Story.then(savings, new AccountOpened({ ...opened, note })),
+    Story.then(nameOf(ana, "BPI Savings"), new AccountNameClaimed({ accountId: savings.id })),
+  );
+});

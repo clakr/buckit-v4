@@ -39,3 +39,14 @@ Found on 2026-12-31 while building *Use buckit from a local agent*, on the same 
 - Request IDs are remembered per instance, not globally. For a decision, that is the first instance it writes to, here the account. On the local server, an old request ID with a new account ID and name opened a second account. The in-memory host behind stories remembers them per decision instead, so no story can show this. The user decided that only true retries need protecting.
 - `Story.query` has no `atLeast`, so waiting for a write can't be covered by a story either.
 - The generated tools (`toMcp`) leave the command ID optional, so buckit declares its own tools with a required `requestId`.
+
+## From recording money in and money out
+
+Found on 2026-12-31 while building *Record money in and money out*, on the same version.
+
+- A view can list what it emitted, but only in the order it was recorded. Sorting entries by the date they happened needed a projection into D1 and a paged query over it.
+- D1 runs locally under `alchemy dev` with no Cloudflare account, and its rows survive a restart. Migrations are applied on start.
+- No command option waits for a projection, not even `consistency: "strong"`. `AccountList` names the `EntryIndex` projection in `waitsFor`, so the read that follows every write waits for the new entry too. On the local server, 40 entry lists out of 40 included the write just before them.
+- Commands that an aggregate implements do refuse a reused request ID with other input. Over MCP the agent gets `CommandIdReused`.
+- `Prove.invariants` proves an aggregate's rules for every input, given the decisions that also record on it. It refuses to add an amount it can't tell is whole, and it can't tell from `Number.isInteger`. The amount goes through `Math.trunc`, which changes nothing.
+- An aggregate's `transitions` are also checked for decisions that record on it, so a rule must allow for the account not being open yet.

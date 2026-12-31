@@ -1,10 +1,11 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import { isExact } from "../Amount.ts";
-import { isAfter, isCalendarDate, latestDateAt } from "../CalendarDate.ts";
 import { decimalsOf, isCurrency } from "../Currency.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
+import { entryOf, entryRefusal } from "../Entry.ts";
+import { InexactAmount } from "../InexactAmount.rejection.ts";
 import { isBlank, isTooLong, longestName } from "../Name.ts";
 import { isUuid } from "../Uuid.ts";
 import { Account } from "./Account.aggregate.ts";
@@ -17,10 +18,7 @@ import {
   AccountNameTooLong,
   AccountOpened,
   BlankAccountName,
-  DateInFuture,
-  InexactAmount,
   InvalidAccountId,
-  InvalidDate,
   NegativeOpeningBalance,
   NotOwner,
   OpenAccount,
@@ -53,9 +51,8 @@ export class AccountOpening extends Domain.Decision(OpenAccount, {
     if (cmd.openingBalance < 0) {
       return yield* new NegativeOpeningBalance({ openingBalance: cmd.openingBalance });
     }
-    if (!isCalendarDate(cmd.date)) return yield* new InvalidDate({ date: cmd.date });
-    const latest = latestDateAt(now);
-    if (isAfter(cmd.date, latest)) return yield* new DateInFuture({ date: cmd.date, latest });
+    const refusal = entryRefusal(cmd, now);
+    if (refusal !== undefined) return yield* refusal;
     return [
       account.record(
         new AccountOpened({
@@ -64,10 +61,7 @@ export class AccountOpening extends Domain.Decision(OpenAccount, {
           currency: cmd.currency,
           decimals: decimalsOf(cmd.currency),
           openingBalance: cmd.openingBalance,
-          date: cmd.date,
-          userId,
-          agentId,
-          ...(cmd.note === undefined ? {} : { note: cmd.note }),
+          ...entryOf(cmd, userId, agentId),
         }),
       ),
       claim.record(new AccountNameClaimed({ accountId: account.id })),

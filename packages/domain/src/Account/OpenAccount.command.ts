@@ -2,7 +2,11 @@ import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
 import { Currency } from "../Currency.ts";
-import { entryFields } from "../Entry.ts";
+import { DateInFuture } from "../DateInFuture.rejection.ts";
+import { entryFields, entryInput } from "../Entry.ts";
+import { InexactAmount } from "../InexactAmount.rejection.ts";
+import { InvalidDate } from "../InvalidDate.rejection.ts";
+import { NoteTooLong } from "../NoteTooLong.rejection.ts";
 import { Session } from "../Session.middleware.ts";
 import { UserId } from "../User.id.ts";
 import { AccountId } from "./Account.id.ts";
@@ -65,31 +69,10 @@ export class UnknownCurrency extends Domain.Rejection(
   { description: "The currency must be the uppercase ISO 4217 code of a current currency." },
 ) {}
 
-export class InexactAmount extends Domain.Rejection(
-  "InexactAmount",
-  { amount: Schema.Finite },
-  {
-    description:
-      "An amount must be a whole number of the currency's smallest unit, and small enough to be exact.",
-  },
-) {}
-
 export class NegativeOpeningBalance extends Domain.Rejection(
   "NegativeOpeningBalance",
   { openingBalance: Amount },
   { description: "An opening balance can be zero but not negative." },
-) {}
-
-export class InvalidDate extends Domain.Rejection(
-  "InvalidDate",
-  { date: Schema.String },
-  { description: "A date must be a real calendar date, written as YYYY-MM-DD." },
-) {}
-
-export class DateInFuture extends Domain.Rejection(
-  "DateInFuture",
-  { date: Schema.String, latest: Schema.String },
-  { description: "The date has not started anywhere in the world yet." },
 ) {}
 
 export class OpenAccount extends Domain.Command(
@@ -109,7 +92,7 @@ export class OpenAccount extends Domain.Command(
       date: Schema.String.annotate({
         description: "The date the opening balance applies to, as YYYY-MM-DD.",
       }),
-      note: Schema.optionalKey(Schema.String),
+      note: entryInput.note,
     },
     events: [AccountOpened, AccountNameClaimed],
     rejects: [
@@ -124,6 +107,7 @@ export class OpenAccount extends Domain.Command(
       NegativeOpeningBalance,
       InvalidDate,
       DateInFuture,
+      NoteTooLong,
     ],
   },
   { description: "Open an account with the balance it already holds." },

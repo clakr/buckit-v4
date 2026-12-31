@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { Session } from "../Session.middleware.ts";
 import { AccountSummaryState } from "./AccountSummary.view.ts";
+import { EntryIndex } from "./EntryIndex.projection.ts";
 import { OwnedAccounts, sortedAccounts } from "./OwnedAccounts.view.ts";
 
 export class AccountList extends Domain.Query(
@@ -11,7 +12,8 @@ export class AccountList extends Domain.Query(
   {
     middleware: [Session],
     success: Schema.Array(AccountSummaryState),
-    waitsFor: [OwnedAccounts],
+    // Every write is followed by this list, so it also waits until the new entry can be listed.
+    waitsFor: [OwnedAccounts, EntryIndex],
   },
   { description: "The user's own accounts, each with its balance, in alphabetical order." },
 ) {}

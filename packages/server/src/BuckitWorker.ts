@@ -6,13 +6,14 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
 import { BuckitMcp } from "./BuckitMcp.ts";
+import { D1EntryStore } from "./D1EntryStore.ts";
 import { SessionLive } from "./Session.ts";
 import { standInEnv, StandInLive } from "./StandIn.ts";
 
 const BuckitLive = SessionLive.pipe(
   Layer.provideMerge(StandInLive),
   Layer.provideMerge(Buckit.layer(BuckitHandlers)),
-  Layer.provide(DomainCloudflare.layerDurableObjects()),
+  Layer.provide(Layer.mergeAll(DomainCloudflare.layerDurableObjects(), D1EntryStore)),
 );
 
 const Routes = Layer.mergeAll(

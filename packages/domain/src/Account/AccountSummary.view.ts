@@ -29,5 +29,7 @@ export class AccountSummary extends Domain.View("AccountSummary", {
       decimals: e.decimals,
       balance: e.openingBalance,
     }),
+    MoneyInRecorded: (account, e) => account && { ...account, balance: e.balanceAfter },
+    MoneyOutRecorded: (account, e) => account && { ...account, balance: e.balanceAfter },
   },
 }) {}
