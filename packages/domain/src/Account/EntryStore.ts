@@ -5,6 +5,7 @@ import { Amount } from "../Amount.ts";
 import { entryFields } from "../Entry.ts";
 import type { Runtime } from "../Runtime.ts";
 import { AccountId } from "./Account.id.ts";
+import { DebtSide } from "./debtSide.ts";
 import { EarmarkChange } from "./earmarks.ts";
 import { EntryId } from "./Entry.id.ts";
 import { OtherSide } from "./otherSide.ts";
@@ -40,6 +41,10 @@ export const AccountEntry = Schema.Struct({
   }),
   otherSide: Schema.optionalKey(OtherSide).annotate({
     description: "For a transfer or the reversal of one, its entry on the other account.",
+  }),
+  debt: Schema.optionalKey(DebtSide).annotate({
+    description:
+      "For money lent, borrowed or paid back, or the reversal of that, the debt and its own entry. Reverse it with reverse_debt_entry.",
   }),
   reverses: Schema.optionalKey(EntryId).annotate({
     description: "The ID of the entry that a reversal cancels.",

@@ -15,7 +15,7 @@ The email addresses of the people who may sign in to buckit.
 _Avoid_: Allowlist, whitelist, waitlist
 
 **Owner**:
-The one user an account, bucket, goal or settings belong to.
+The one user an account, bucket, goal, contact, debt or settings belong to.
 _Avoid_: Admin, creator
 
 **Member**:
@@ -69,7 +69,7 @@ The state of an account or bucket that is no longer used. It is final. Its histo
 _Avoid_: Deleted, archived, inactive
 
 **Name Claim**:
-The hold an open account, bucket or goal has on its name, so that no other open one of the same type and owner can use it.
+The hold an open account, bucket or goal, or a contact, has on its name, so that no other one of the same type and owner can use it.
 _Avoid_: Name lock, name reservation
 
 **Money In**:
@@ -85,7 +85,7 @@ Money moved from one account to another account in buckit.
 _Avoid_: Money in, money out
 
 **Other Side**:
-For one of the two entries of a transfer or of its reversal, the entry on the other account. Neither is reversed without the other.
+For one of two entries recorded together, on both accounts of a transfer or on a debt and an account, the other entry. Neither is reversed without the other.
 _Avoid_: Counterpart, matching entry
 
 **Balance**:
@@ -120,7 +120,7 @@ The history of every accepted change a user is allowed to see.
 _Avoid_: Audit log, statement, feed
 
 **Overview**:
-Where a user stands now: their settings, their open accounts and buckets, their goals, the totals per currency and the estimated totals.
+Where a user stands now: their settings, their open accounts and buckets, their goals and debts, the totals per currency and the estimated totals.
 _Avoid_: Dashboard, summary, net worth
 
 **Estimated Total**:
@@ -199,8 +199,20 @@ _Avoid_: Expired, late, failed
 One loan between a user and a contact, in one currency, that is either owed by the user or owed to the user.
 _Avoid_: Loan, IOU, credit
 
+**Payment**:
+An amount given back on a debt by whoever owes it, through an account or not.
+_Avoid_: Repayment, instalment
+
+**Outstanding**:
+What is still owed on a debt.
+_Avoid_: Balance, remainder, unpaid amount
+
+**Settled**:
+The state of a debt with nothing outstanding. It isn't final.
+_Avoid_: Closed, paid off, done
+
 **Write-off**:
-Ending what remains of a debt without a payment.
+Ending all that is outstanding on a debt without a payment.
 _Avoid_: Forgiveness, cancellation
 
 ### Splitting money

@@ -9,6 +9,10 @@ export interface Unit {
   readonly decimals: number;
 }
 
+/** Whether an amount means the same in both units. A currency's decimals can change over time. */
+export const countAlike = (one: Unit, other: Unit): boolean =>
+  one.currency === other.currency && one.decimals === other.decimals;
+
 /** Several accounts together can hold more than is exact, and must stay readable. */
 export const Total = Schema.Finite;
 

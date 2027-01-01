@@ -5,13 +5,13 @@ import { amountRefusal } from "../amountRefusal.ts";
 import { Bucket } from "../Bucket/Bucket.aggregate.ts";
 import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
 import { isAfter, todayFor } from "../CalendarDate.ts";
-import type { Currency } from "../Currency.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentTimeZone } from "../CurrentTimeZone.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { entryOf } from "../Entry.ts";
 import { Goal } from "../Goal/Goal.aggregate.ts";
 import { GoalUsedInAccount } from "../Goal/GoalUsedInAccount.event.ts";
+import { countAlike } from "../perCurrency.ts";
 import { isNoPurpose, purposeOf } from "../Purpose.ts";
 import { noteOf, recorded } from "../recorded.ts";
 import { Account, accountEntryRefusal, areExact, ownAccount } from "./Account.aggregate.ts";
@@ -30,15 +30,6 @@ import {
   TransferSent,
 } from "./TransferMoney.command.ts";
 import { isUsedIn } from "./usedAccounts.ts";
-
-interface Unit {
-  readonly currency: Currency;
-  readonly decimals: number;
-}
-
-/** Whether an amount means the same in both accounts. A currency's decimals can change over time. */
-const countAlike = (one: Unit, other: Unit) =>
-  one.currency === other.currency && one.decimals === other.decimals;
 
 export class Transferring extends Domain.Decision(TransferMoney, {
   reads: { from: Account, to: Account, buckets: Bucket, goals: Goal },

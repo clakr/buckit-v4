@@ -37,7 +37,7 @@
 - Money out can name one bucket or goal, which reduces its earmark in that account. Otherwise it comes from unallocated funds.
 - Money out that exceeds unallocated funds is recorded. The account becomes over-earmarked, the agent is told, and new earmarks are refused until it is resolved.
 - Money out that exceeds the balance is refused.
-- Transfers out and debt payments follow the same balance and over-earmarking rules as money out.
+- Transfers out, lending and debt payments follow the same balance and over-earmarking rules as money out.
 - Money out that names a bucket or goal holding less than the amount uses what is there and takes the rest from unallocated funds. The agent is told. The entry lists the bucket or goal only when something was taken from it.
 - Corrections (reversals and reconciliations) are never refused for what they do to the balance, unless the balance or the difference would be too large to be exact. They can leave an account overdrawn or over-earmarked.
 - An earmark can move between buckets and goals within one account in one step.
@@ -70,11 +70,16 @@
 
 ### Debts
 
-- A debt can start with or without an account movement.
-- Lending and repaying from an account are real movements.
-- A debt can be written off without a payment.
-- Repaying more than a debt's outstanding amount is refused.
-- The other person is a contact, not a buckit user.
+- The other person is a contact, not a buckit user. A contact is created once, can be renamed, and can't be closed.
+- A debt is one loan. Lending more to the same contact is another debt, so a payment always says which debt it is for.
+- A debt, and each payment on it, can go through an account or not. Without one, only the debt changes.
+- Through an account, lending and what the user pays back are money out, and borrowing and what a contact pays back are money in. Only money out can name a bucket or goal. Lending from a goal counts as spent from it, and being paid back doesn't take that off again.
+- A debt has its own currency. Through an account in another currency, both real amounts are recorded.
+- Paying more than what is outstanding is refused.
+- A write-off ends all that is outstanding, never a part.
+- A debt with nothing outstanding is settled, and leaves the lists. That isn't final: reversing a payment or the write-off opens it again.
+- Nothing on a debt is dated before the date it started.
+- An entry of a debt is reversed together with what it did to an account, never one without the other. The start of a debt is reversed only once no payment or write-off counts on it.
 
 ### Distributions
 
@@ -90,7 +95,7 @@
 - Writes take effect immediately. Buckit has no approval step.
 - Nothing is deleted. A mistake is reversed by a new entry that points to it.
 - Every entry records the user and the agent that made it, the date it happened and the time it was recorded. A note is optional.
-- Every write carries a request ID. Sending the same write again with it records nothing new. An old request ID with different input for the same account, bucket or goal records nothing, and every write except opening an account refuses it. For another account, bucket or goal it is a new write. One gap comes from the framework: it remembers the request IDs of earmarks, earmark moves, transfers and their reversals, renames and closings apart from those of other writes on an account, so an ID used for one of those and then for money in, for example, records both. It also remembers the ID of a transfer on only one of its two accounts, so an ID used for a transfer and then for something else that involves only one of them, such as an earmark move or a transfer with a third account, can record both. The same goes for closing a bucket, or abandoning a goal, that was used in several accounts.
+- Every write carries a request ID. Sending the same write again with it records nothing new. An old request ID with different input for the same account, bucket or goal records nothing, and every write except opening an account refuses it. For another account, bucket or goal it is a new write. One gap comes from the framework: it remembers the request IDs of earmarks, earmark moves, transfers and their reversals, renames and closings apart from those of other writes on an account, so an ID used for one of those and then for money in, for example, records both. It also remembers the ID of a transfer on only one of its two accounts, so an ID used for a transfer and then for something else that involves only one of them, such as an earmark move or a transfer with a third account, can record both. The same goes for closing a bucket, or abandoning a goal, that was used in several accounts. For a debt, it tells an ID apart only for writes of the same sort through the same account, or none: an ID used for starting a debt and then for paying it or writing it off, or for a payment without an account and then for one with it, records both. So does one used for a payment through an account and then for another write on that account.
 
 ### MCP tools
 
@@ -105,9 +110,9 @@
 - It holds every accepted change: money movements, earmarks, debts, distributions, reversals, sharing, renames and closures. Refused attempts are left out.
 - Connecting and revoking agents aren't in it.
 - Each entry shows what changed, the user, the agent, when it happened and when it was recorded. A rename, a change of settings or a changed target or deadline also shows what was there before.
-- It is read newest first, by when things were recorded. Renames, closures, new buckets, settings and changes to goals themselves have no other date.
-- A change that records several entries shows each of them. A transfer is two, one for each account.
-- Accounts, buckets and goals show the name they have now.
+- It is read newest first, by when things were recorded. Renames, closures, new buckets, new contacts, settings and changes to goals themselves have no other date.
+- A change that records several entries shows each of them. A transfer is two, one for each account. Part of a debt that went through an account is two as well, one for the debt and one for the account.
+- Accounts, buckets, goals and contacts show the name they have now.
 - Users see their own activity and everyone's activity on things shared with them. Private names stay hidden.
 - It is readable through MCP and the web app.
 - The web app shows the newest 50 entries, and 50 older ones each time the user asks for more. Times are in the user's time zone, or the browser's until they set one. An agent is shown by its name, also after it was revoked, or by its ID when it has none.
@@ -120,6 +125,7 @@
 - The overview shows real amounts per currency and one estimated total in each home currency. Each of those is all of the user's money, so they are never added up.
 - An estimated total shows the balance and how much of it is unallocated, like the real totals. Its date is that of the oldest exchange rate used.
 - A currency's real total is the balance of all open accounts in it, and how much of that is unallocated. An account whose unallocated funds are below zero lowers the unallocated total. Accounts whose currency had another number of decimals when they opened get a total of their own.
+- The overview lists debts with something outstanding, and what the user owes and is owed in each currency. Debts are never part of the real or estimated totals, which are only what the accounts hold.
 - The overview gives each open bucket's totals per currency only. Each account in it already says which buckets and goals it holds money for. A goal also gets its target, deadline and progress.
 
 ### Exchange rates
@@ -134,7 +140,7 @@
 - Automated tests are domain stories, plus proofs of the rules a decision must always keep. Rules therefore live in the domain model. Sign-in, the MCP layer and hosting stay thin and are checked by hand.
 - `pnpm test` runs the stories. `pnpm prove` runs the proofs, or only those named, on a copy of the domain package. It ends any proof that passes a hard limit, 30 minutes unless `--minutes` says otherwise.
 - A pre-commit hook runs `pnpm check` and `pnpm test`. `pnpm install` sets it up. There is no CI.
-- Record IDs are UUIDs made by the sender, so that a retry can send the same one. An entry is the exception: buckit makes its ID from the account's ID and the entry's place in that account, and the request ID covers retries.
+- Record IDs are UUIDs made by the sender, so that a retry can send the same one. An entry is the exception: buckit makes its ID from the ID of its account or debt and the entry's place there, and the request ID covers retries.
 - Entries are copied from the recorded history into a D1 database, which can sort them by the date they happened. The history stays the source: the copy can be rebuilt from it. A write tool answers once the copy has the new entry.
 - The activity log is read from the copy of the recorded history that backups use, so it also holds what was recorded before the log existed. What buckit records for itself, such as name claims, is left out. A change that reaches the copy late, while someone reads the log page by page, can be missing from their later pages. Reading from the start shows it.
 - An account's state keeps the change and date of each of its entries, and what the entry did to a bucket or goal, so that a correction never depends on the copy. Cloudflare stores that state as one value of at most 2 MB, which limits an account to roughly 15,000 entries if they all involve a bucket or goal, and 33,000 to 45,000 if none do. An entry of a transfer also keeps the ID of its other side, and an earmark move keeps a second bucket or goal. Each takes about as much as the first one does.

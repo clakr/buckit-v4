@@ -1,6 +1,12 @@
 import type { AccountSummaryState } from "../Account/AccountSummary.view.ts";
+import type { DebtSide } from "../Account/debtSide.ts";
 import type { EarmarkChange } from "../Account/earmarks.ts";
+import { namedOtherSide } from "../Account/namedOtherSide.ts";
 import { recordedEntry } from "../Account/recordedEntry.ts";
+import type { NamedContact } from "../Contact/NamedContact.ts";
+import { shownDebtEntry } from "../Debt/debtEntry.ts";
+import type { OwnedDebt } from "../Debt/OwnedDebts.view.ts";
+import { contactNamed } from "../Debt/shownDebt.ts";
 import { isSameTarget } from "../Goal/target.ts";
 import type { PastEvent } from "../History/recordedEvents.ts";
 import { namedPurpose, type OwnPurposes } from "../namedPurpose.ts";
@@ -21,6 +27,8 @@ export const internalKinds = [
   "GoalNameFreed",
   "GoalUsedInAccount",
   "GoalAbandonedInAccount",
+  "ContactNameClaimed",
+  "ContactNameFreed",
 ] as const satisfies ReadonlyArray<Kind>;
 
 const isInternal = (
@@ -32,6 +40,7 @@ const replaced: { readonly [K in Kind]?: ReadonlyArray<Kind> } = {
   AccountRenamed: ["AccountOpened", "AccountRenamed"],
   BucketRenamed: ["BucketCreated", "BucketRenamed"],
   GoalRenamed: ["GoalCreated", "GoalRenamed"],
+  ContactRenamed: ["ContactCreated", "ContactRenamed"],
   GoalChanged: ["GoalCreated", "GoalChanged"],
   HomeCurrencySet: ["HomeCurrencySet", "HomeCurrenciesSet"],
   HomeCurrenciesSet: ["HomeCurrencySet", "HomeCurrenciesSet"],
@@ -57,6 +66,8 @@ const homeCurrenciesIn = (event: Event | undefined) => {
 
 interface Known extends OwnPurposes {
   readonly accounts: ReadonlyArray<typeof AccountSummaryState.Type>;
+  readonly contacts: ReadonlyArray<typeof NamedContact.Type>;
+  readonly debts: ReadonlyArray<typeof OwnedDebt.Type>;
   /** The events that hold what others replaced, each thing's own in order. */
   readonly earlier: ReadonlyArray<PastEvent>;
 }
@@ -64,7 +75,7 @@ interface Known extends OwnPurposes {
 /** A recorded event as the activity log shows it, or nothing for one that is internal. */
 export const shownLogEntry = (
   past: PastEvent,
-  { accounts, buckets, goals, earlier }: Known,
+  { accounts, buckets, goals, contacts, debts, earlier }: Known,
 ): typeof ActivityLogEntry.Type | undefined => {
   const { stream, place, recordedAt, event } = past;
   const id = stream.slice(stream.indexOf("/") + 1);
@@ -82,6 +93,29 @@ export const shownLogEntry = (
   const goal =
     ownGoal === undefined ? {} : { goal: { goalId: ownGoal.goalId, name: ownGoal.name } };
   const ownBucket = buckets.find(({ bucketId }) => bucketId === id);
+  const ownContact = contacts.find(({ contactId }) => contactId === id);
+  const contact =
+    ownContact === undefined
+      ? {}
+      : { contact: { contactId: ownContact.contactId, name: ownContact.name } };
+  const debtAndContact = (
+    debt: typeof OwnedDebt.Type | undefined,
+    entry?: typeof DebtSide.Type,
+  ) => {
+    if (debt === undefined) return {};
+    const { debtId, contactId, direction, currency, decimals } = debt;
+    return {
+      contact: contactNamed(contacts, contactId),
+      debt: {
+        debtId,
+        direction,
+        currency,
+        decimals,
+        ...(entry === undefined ? {} : { entryId: entry.entryId, amount: entry.amount }),
+      },
+    };
+  };
+  const ownDebt = debts.find(({ debtId }) => debtId === id);
   const account = ownAccount === undefined ? {} : { account: named(ownAccount) };
   const bucket =
     ownBucket === undefined
@@ -141,6 +175,23 @@ export const shownLogEntry = (
       return { kind: "goalAchieved", ...goal, ...by };
     case "GoalAbandoned":
       return { kind: "goalAbandoned", ...goal, ...by };
+    case "ContactCreated":
+      return { kind: "contactCreated", ...contact, ...by };
+    case "ContactRenamed":
+      return {
+        kind: "contactRenamed",
+        ...contact,
+        name: { before: nameIn(before) ?? id, after: event.name },
+        ...by,
+      };
+    case "DebtStarted":
+    case "DebtPaid":
+    case "DebtWrittenOff":
+    case "DebtEntryReversed": {
+      if (ownDebt === undefined) return undefined;
+      const shown = shownDebtEntry(past, ownDebt.debtId, accounts);
+      return shown && { ...shown, ...debtAndContact(ownDebt) };
+    }
     case "HomeCurrencySet":
     case "HomeCurrenciesSet":
       return {
@@ -159,24 +210,20 @@ export const shownLogEntry = (
       };
   }
   if (ownAccount === undefined) return undefined;
-  const { accountId, earmark, otherEarmark, otherSide, ...entry } = recordedEntry(event, {
+  const { accountId, earmark, otherEarmark, otherSide, debt, ...entry } = recordedEntry(event, {
     accountId: ownAccount.accountId,
     place,
     recordedAt,
   });
-  const other = accounts.find((one) => one.accountId === otherSide?.accountId);
   return {
     ...entry,
     ...account,
     ...(earmark === undefined ? {} : { earmark: changed(earmark) }),
     ...(otherEarmark === undefined ? {} : { otherEarmark: changed(otherEarmark) }),
-    ...(otherSide === undefined
-      ? {}
-      : {
-          otherSide: {
-            ...otherSide,
-            ...(other === undefined ? { name: otherSide.accountId } : named(other)),
-          },
-        }),
+    ...(otherSide === undefined ? {} : { otherSide: namedOtherSide(otherSide, accounts) }),
+    ...debtAndContact(
+      debts.find((one) => one.debtId === debt?.debtId),
+      debt,
+    ),
   };
 };

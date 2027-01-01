@@ -24,6 +24,19 @@ import { BucketList, BucketListLive } from "./Bucket/BucketList.query.ts";
 import { BucketNameClaim } from "./Bucket/BucketNameClaim.aggregate.ts";
 import { BucketRenaming } from "./Bucket/BucketRenaming.decision.ts";
 import { OwnedBuckets } from "./Bucket/OwnedBuckets.view.ts";
+import { Contact } from "./Contact/Contact.aggregate.ts";
+import { ContactCreation } from "./Contact/ContactCreation.decision.ts";
+import { ContactList, ContactListLive } from "./Contact/ContactList.query.ts";
+import { ContactNameClaim } from "./Contact/ContactNameClaim.aggregate.ts";
+import { ContactRenaming } from "./Contact/ContactRenaming.decision.ts";
+import { OwnedContacts } from "./Contact/OwnedContacts.view.ts";
+import { Debt } from "./Debt/Debt.aggregate.ts";
+import { DebtDetails, DebtDetailsLive } from "./Debt/DebtDetails.query.ts";
+import { DebtList, DebtListLive } from "./Debt/DebtList.query.ts";
+import { DebtPaying } from "./Debt/DebtPaying.decision.ts";
+import { DebtReversal } from "./Debt/DebtReversal.decision.ts";
+import { DebtStarting } from "./Debt/DebtStarting.decision.ts";
+import { OwnedDebts } from "./Debt/OwnedDebts.view.ts";
 import { Goal } from "./Goal/Goal.aggregate.ts";
 import { GoalAbandoning } from "./Goal/GoalAbandoning.decision.ts";
 import { GoalAchieving } from "./Goal/GoalAchieving.decision.ts";
@@ -46,6 +59,9 @@ export const recording = [
   BucketNameClaim,
   Goal,
   GoalNameClaim,
+  Contact,
+  ContactNameClaim,
+  Debt,
   Settings,
 ] as const;
 
@@ -62,12 +78,17 @@ export class Buckit extends Domain.Model("Buckit", {
     GoalRenaming,
     GoalAchieving,
     GoalAbandoning,
+    ContactCreation,
+    ContactRenaming,
+    DebtStarting,
+    DebtPaying,
+    DebtReversal,
     Earmarking,
     EarmarkMoving,
     Transferring,
     TransferReversal,
   ],
-  views: [AccountSummary, OwnedAccounts, OwnedBuckets, OwnedGoals],
+  views: [AccountSummary, OwnedAccounts, OwnedBuckets, OwnedGoals, OwnedContacts, OwnedDebts],
   projections: [EntryIndex, ...histories],
   queries: [
     AccountDetails,
@@ -78,6 +99,9 @@ export class Buckit extends Domain.Model("Buckit", {
     BucketList,
     GoalDetails,
     GoalList,
+    ContactList,
+    DebtDetails,
+    DebtList,
     Overview,
     SettingsDetails,
   ],
@@ -93,6 +117,9 @@ export const BuckitHandlers = Layer.mergeAll(
   BucketListLive,
   GoalDetailsLive,
   GoalListLive,
+  ContactListLive,
+  DebtDetailsLive,
+  DebtListLive,
   HistoryLive,
   OverviewLive,
   SettingsDetailsLive,

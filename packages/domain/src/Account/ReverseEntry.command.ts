@@ -6,6 +6,7 @@ import { NoteTooLong } from "../NoteTooLong.rejection.ts";
 import { Session } from "../Session.middleware.ts";
 import { AccountIsClosed } from "./AccountIsClosed.rejection.ts";
 import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
+import { DebtSide } from "./debtSide.ts";
 import { EarmarkReversal, notTakenBack } from "./earmarks.ts";
 import { EntryId } from "./Entry.id.ts";
 import { OtherSide } from "./otherSide.ts";
@@ -20,13 +21,15 @@ export class EntryReversed extends Domain.Event("EntryReversed", {
   otherEarmark: Schema.optionalKey(EarmarkReversal),
   /** When the entry it reverses has another side. */
   otherSide: Schema.optionalKey(OtherSide),
+  /** When the entry it reverses is part of a debt. */
+  debt: Schema.optionalKey(DebtSide),
   ...entryFields,
 }) {}
 
 export class EntryNotFound extends Domain.Rejection(
   "EntryNotFound",
   { entryId: EntryId },
-  { description: "None of the user's accounts has an entry with this ID." },
+  { description: "The user has no entry with this ID." },
 ) {}
 
 export class EntryAlreadyReversed extends Domain.Rejection(
@@ -47,6 +50,15 @@ export class EntryIsTransfer extends Domain.Rejection(
   },
 ) {}
 
+export class EntryIsForDebt extends Domain.Rejection(
+  "EntryIsForDebt",
+  { entryId: EntryId, debtEntryId: EntryId },
+  {
+    description:
+      "The entry lent, borrowed or paid back money, or reversed that. It is reversed only together with the debt's own entry, whose ID is returned: reverse that one with reverse_debt_entry.",
+  },
+) {}
+
 export class ReverseEntry extends Domain.Command(
   "ReverseEntry",
   {
@@ -60,6 +72,7 @@ export class ReverseEntry extends Domain.Command(
       EntryNotFound,
       AccountIsClosed,
       EntryIsTransfer,
+      EntryIsForDebt,
       EntryAlreadyReversed,
       NoteTooLong,
       BalanceTooLarge,
@@ -68,6 +81,6 @@ export class ReverseEntry extends Domain.Command(
   },
   {
     description:
-      "Cancel a wrong entry of any kind with a new entry that points to it and has the same date. Reversing an earmark takes back only what the bucket or goal still holds, and whatever the entry took from one goes back in full, unless it is a closed bucket or an abandoned goal: then the money stays unallocated. A reversal can leave the account overdrawn or over-earmarked.",
+      "Cancel a wrong entry of an account with a new entry that points to it and has the same date. Reversing an earmark takes back only what the bucket or goal still holds, and whatever the entry took from one goes back in full, unless it is a closed bucket or an abandoned goal: then the money stays unallocated. A reversal can leave the account overdrawn or over-earmarked.",
   },
 ) {}

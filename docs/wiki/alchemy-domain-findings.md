@@ -177,7 +177,7 @@ Found on 2027-01-01 on a throwaway server with made-up users, since removed. It 
 - It went from 2.0.0-beta.88 to the preview build of Alchemy's `main` of that day, 533 commits later. Every overview, account, bucket and entry read back identical. Old entries and transfers could be reversed, an old bucket spent from and closed, a taken name was still refused, and a retry recorded nothing new.
 - Then the model changed: a new required field in two views, with their `version` raised, and a new optional field in an account's state. The deployment worked the views out again from the whole history in 20 seconds. The new field was right for every account and nothing else changed.
 - beta.88 was the newest release. buckit doesn't run on beta.87, which lacks features it uses. Preview builds install from `https://pkg.alchemy.run/<package>/branch:main`.
-- The next release needs two changes in buckit. Several instances under one name in `reads` must be declared as `Schema.Array(Account)`, in `BucketClosing`, and since goals also in `GoalAbandoning`, `Earmarking`, `EarmarkMoving` and `Transferring`. And `transitions` can no longer read the current user, so the rules about who did something must read it from the events. The test left those rules out.
+- The next release needs two changes in buckit. Several instances under one name in `reads` must be declared as `Schema.Array(Account)`, in `BucketClosing`, and since goals also in `GoalAbandoning`, `Earmarking`, `EarmarkMoving` and `Transferring`, and since debts in `DebtStarting`, `DebtPaying` and `DebtReversal`. And `transitions` can no longer read the current user, so the rules about who did something must read it from the events. The test left those rules out.
 - Not covered: a real amount of history, a deployment while something is being recorded, and going back to an older version.
 
 ## From changing a setting that was already recorded
@@ -197,3 +197,12 @@ Found on 2027-01-01 while building *Save towards goals*, on 2.0.0-beta.88.
 - Comparing the largest of several numbers with a limit, through `Math.max` and `Math.abs`, is one case. Checking them one by one is many.
 - A proof that keeps running doesn't say which one it is or how far it got. The limit given to a test doesn't stop it either: two proofs with limits of 10 and 15 minutes ran for 43. `pnpm prove` ends the whole process instead, and runs on a copy, as the prover reads the source files while it runs.
 - Two optional fields of which exactly one is set are four cases. A union of two shapes is two. An entry that the account remembers is stored the same either way, so only its type changed.
+
+## From tracking debts
+
+Found on 2027-01-01 while building *Track debts*, on 2.0.0-beta.88.
+
+- The prover replays what it read on the real code. When `keyOf` takes an ID out of another one, as from an entry's ID, and a refusal doesn't name that ID, the replay stores the record under an empty ID. The real code then finds nothing, and the report says "read wrongly" though nothing is wrong. Passing the function that takes the ID out as `opaque` avoids it.
+- Money out of an account is one function for purchases, lending and payments. The prover can't subtract a number that an `opaque` lookup returned from inside such a function, and says "not supported". `Math.trunc` around it doesn't help, so the two debt proofs look up what a bucket or goal holds, which makes them slow.
+- The framework tells a reused command ID apart only among writes that read the same records. Starting, paying and writing off one debt with one ID records all three. `SPEC.md` has the details.
+- A new optional field in the entries an account remembers needed no change to stored accounts.

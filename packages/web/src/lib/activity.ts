@@ -57,6 +57,12 @@ export const kindNames: Readonly<Record<Entry["kind"], string>> = {
   goalChanged: "Goal changed",
   goalAchieved: "Goal achieved",
   goalAbandoned: "Goal abandoned",
+  contactCreated: "Contact created",
+  contactRenamed: "Contact renamed",
+  debtStarted: "Debt started",
+  debtPaid: "Debt paid",
+  debtWrittenOff: "Debt written off",
+  debtEntryReversed: "Debt entry reversed",
   homeCurrenciesSet: "Home currencies set",
   timeZoneSet: "Time zone set",
 };
@@ -91,15 +97,24 @@ const purposeChange = (purpose: NonNullable<Entry["earmark"]>, unit: Unit) =>
 /** What an entry did and to what, a line for each part of it. */
 export const detailsOf = (entry: Entry): ReadonlyArray<string> => {
   const { kind, account, amount, earmark, otherEarmark, otherSide, reverses } = entry;
-  const { name, target, deadline, homeCurrencies, timeZone } = entry;
+  const { contact, debt, name, target, deadline, homeCurrencies, timeZone } = entry;
   const lines: Array<string> = [];
   const thing = account ?? entry.bucket ?? entry.goal;
-  // Only these two can go either way.
-  const sign = kind === "reversal" || kind === "reconciliation" ? "exceptZero" : "auto";
+  // Only these can go either way.
+  const isSigned = kind === "reversal" || kind === "reconciliation" || kind === "debtEntryReversed";
+  const sign = isSigned ? "exceptZero" : "auto";
   if (account !== undefined && amount !== undefined) {
     lines.push(`${account.name}: ${money(amount, account, sign)}`);
   } else if (thing !== undefined) {
     lines.push(thing.name);
+  }
+  if (debt !== undefined && contact !== undefined) {
+    const owed = debt.direction === "owedToUser" ? "owed to you" : "owed by you";
+    const onDebt = account === undefined ? amount : debt.amount;
+    const moved = onDebt === undefined ? "" : `: ${money(onDebt, debt, sign)}`;
+    lines.push(`Debt with ${contact.name}, ${owed}${moved}`);
+  } else if (contact !== undefined) {
+    lines.push(contact.name);
   }
   if (account !== undefined) {
     if (earmark !== undefined) lines.push(purposeChange(earmark, account));

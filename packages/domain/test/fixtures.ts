@@ -19,10 +19,18 @@ import { BucketNameClaimed } from "../src/Bucket/BucketNameClaimed.event.ts";
 import { BucketUsedInAccount } from "../src/Bucket/BucketUsedInAccount.event.ts";
 import { BucketCreated } from "../src/Bucket/CreateBucket.command.ts";
 import { BuckitHandlers } from "../src/Buckit.model.ts";
+import { Contact } from "../src/Contact/Contact.aggregate.ts";
+import { ContactId } from "../src/Contact/Contact.id.ts";
+import { ContactNameClaim } from "../src/Contact/ContactNameClaim.aggregate.ts";
+import { contactNameClaimId } from "../src/Contact/ContactNameClaim.id.ts";
+import { ContactNameClaimed } from "../src/Contact/ContactNameClaimed.event.ts";
+import { ContactCreated } from "../src/Contact/CreateContact.command.ts";
 import { Currency } from "../src/Currency.ts";
 import { CurrentAgent } from "../src/CurrentAgent.context.ts";
 import { CurrentTimeZone } from "../src/CurrentTimeZone.context.ts";
 import { CurrentUser } from "../src/CurrentUser.context.ts";
+import { Debt } from "../src/Debt/Debt.aggregate.ts";
+import { DebtId } from "../src/Debt/Debt.id.ts";
 import { CreateGoal, GoalCreated } from "../src/Goal/CreateGoal.command.ts";
 import { Goal } from "../src/Goal/Goal.aggregate.ts";
 import { GoalId } from "../src/Goal/Goal.id.ts";
@@ -54,6 +62,12 @@ export const trip = Bucket.ref(BucketId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7b
 
 export const house = Goal.ref(GoalId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7c01"));
 export const laptop = Goal.ref(GoalId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7c02"));
+
+export const carla = Contact.ref(ContactId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7d01"));
+export const dan = Contact.ref(ContactId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7d02"));
+
+export const firstDebt = Debt.ref(DebtId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7e01"));
+export const otherDebt = Debt.ref(DebtId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7e02"));
 
 export const as = (user: UserId) => Story.provide(CurrentUser, user);
 export const throughAgent = Story.provide(CurrentAgent, agent);
@@ -188,6 +202,47 @@ export const givenHouseInSavings = [
   ),
   Story.given(house, goalUsedIn(savings)),
 ] as const;
+
+export const createdContact = { ownerId: ana, name: "Carla", userId: ana, agentId: agent };
+
+export const contactNameOf = (owner: UserId, name: string) =>
+  ContactNameClaim.ref(contactNameClaimId(owner, name));
+
+export const givenContact = (contact: typeof carla, event: ContactCreated) =>
+  [
+    Story.given(contact, event),
+    Story.given(
+      contactNameOf(event.ownerId, event.name),
+      new ContactNameClaimed({ contactId: contact.id }),
+    ),
+  ] as const;
+
+/** Carla owes PHP 1,000.00, without any account involved. */
+export const startedDebt = {
+  debtId: firstDebt.id,
+  ownerId: ana,
+  contactId: carla.id,
+  direction: "owedToUser",
+  amount: 100_000,
+  currency: Currency.make("PHP"),
+  decimals: 2,
+  date: "2026-01-10",
+  userId: ana,
+  agentId: agent,
+} as const;
+
+/** How that debt reads before any payment. */
+export const listedDebt = {
+  debtId: firstDebt.id,
+  direction: "owedToUser",
+  amount: 100_000,
+  currency: startedDebt.currency,
+  decimals: 2,
+  outstanding: 100_000,
+  date: "2026-01-10",
+  contact: { contactId: carla.id, name: "Carla" },
+  settled: false,
+} as const;
 
 const savingsTithes = {
   bucketId: tithes.id,

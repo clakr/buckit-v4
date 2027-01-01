@@ -19,6 +19,14 @@ import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
 import { BucketClosed } from "../Bucket/CloseBucket.command.ts";
 import { BucketCreated } from "../Bucket/CreateBucket.command.ts";
 import { BucketRenamed } from "../Bucket/RenameBucket.command.ts";
+import { ContactNameClaimed } from "../Contact/ContactNameClaimed.event.ts";
+import { ContactNameFreed } from "../Contact/ContactNameFreed.event.ts";
+import { ContactCreated } from "../Contact/CreateContact.command.ts";
+import { ContactRenamed } from "../Contact/RenameContact.command.ts";
+import { DebtPaid } from "../Debt/PayDebt.command.ts";
+import { DebtEntryReversed } from "../Debt/ReverseDebtEntry.command.ts";
+import { DebtStarted } from "../Debt/StartDebt.command.ts";
+import { DebtWrittenOff } from "../Debt/WriteOffDebt.command.ts";
 import { GoalAbandoned } from "../Goal/AbandonGoal.command.ts";
 import { GoalAchieved } from "../Goal/AchieveGoal.command.ts";
 import { GoalChanged } from "../Goal/ChangeGoal.command.ts";
@@ -55,6 +63,9 @@ export const recordedEvents = {
   BucketNameClaim: [BucketNameClaimed, BucketNameFreed],
   Goal: [GoalCreated, GoalRenamed, GoalChanged, GoalUsedInAccount, GoalAchieved, GoalAbandoned],
   GoalNameClaim: [GoalNameClaimed, GoalNameFreed],
+  Contact: [ContactCreated, ContactRenamed],
+  ContactNameClaim: [ContactNameClaimed, ContactNameFreed],
+  Debt: [DebtStarted, DebtPaid, DebtWrittenOff, DebtEntryReversed],
   Settings: [HomeCurrencySet, HomeCurrenciesSet, TimeZoneSet],
 } as const;
 
@@ -65,6 +76,9 @@ const allEvents = [
   ...recordedEvents.BucketNameClaim,
   ...recordedEvents.Goal,
   ...recordedEvents.GoalNameClaim,
+  ...recordedEvents.Contact,
+  ...recordedEvents.ContactNameClaim,
+  ...recordedEvents.Debt,
   ...recordedEvents.Settings,
 ] as const;
 

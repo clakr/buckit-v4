@@ -2,12 +2,16 @@ import * as Schema from "effect/Schema";
 import { EntryId } from "../Account/Entry.id.ts";
 import { AccountEntry, entryKinds } from "../Account/EntryStore.ts";
 import { NamedAccount } from "../Account/NamedAccount.ts";
-import { OtherSide } from "../Account/otherSide.ts";
+import { NamedOtherSide } from "../Account/namedOtherSide.ts";
 import { AgentId } from "../Agent.id.ts";
 import { Amount } from "../Amount.ts";
 import { NamedBucket } from "../Bucket/NamedBucket.ts";
 import { CalendarDate } from "../CalendarDate.ts";
+import { NamedContact } from "../Contact/NamedContact.ts";
 import { Currency } from "../Currency.ts";
+import { DebtId } from "../Debt/Debt.id.ts";
+import { debtEntryKinds } from "../Debt/debtEntry.ts";
+import { Direction } from "../Debt/debtFields.ts";
 import { NamedGoal } from "../Goal/NamedGoal.ts";
 import { Target } from "../Goal/target.ts";
 import { NamedPurpose } from "../namedPurpose.ts";
@@ -32,11 +36,15 @@ export const ActivityLogEntry = Schema.Struct({
     "goalChanged",
     "goalAchieved",
     "goalAbandoned",
+    "contactCreated",
+    "contactRenamed",
+    ...debtEntryKinds,
     "homeCurrenciesSet",
     "timeZoneSet",
   ]).annotate({ description: "What changed. An account opens with its openingBalance." }),
   entryId: Schema.optionalKey(EntryId).annotate({
-    description: "For an entry of an account, its ID, the same one that list_entries shows.",
+    description:
+      "For an entry of an account or a debt, its ID, the same one that list_entries and read_debt show.",
   }),
   account: Schema.optionalKey(Schema.Struct({ ...NamedAccount.fields, ...unitFields })).annotate({
     description:
@@ -58,16 +66,25 @@ export const ActivityLogEntry = Schema.Struct({
     description:
       "What the entry did to a second bucket or goal, for an earmark move or the reversal of one: there, `earmark` is the one the money moved to and this is where it came from.",
   }),
-  otherSide: Schema.optionalKey(
+  otherSide: Schema.optionalKey(NamedOtherSide).annotate({
+    description:
+      "For a transfer or the reversal of one, its entry on the other account. For an entry of a debt that went through an account, the entry there. The log shows that one by itself too.",
+  }),
+  contact: Schema.optionalKey(NamedContact).annotate({
+    description:
+      "The contact that was created or renamed, or that a debt is with, with the name they have now.",
+  }),
+  debt: Schema.optionalKey(
     Schema.Struct({
-      ...OtherSide.fields,
-      name: Schema.String,
-      currency: Schema.optionalKey(unitFields.currency),
-      decimals: Schema.optionalKey(unitFields.decimals),
+      debtId: DebtId,
+      direction: Direction,
+      ...unitFields,
+      entryId: Schema.optionalKey(EntryId),
+      amount: Schema.optionalKey(Amount),
     }),
   ).annotate({
     description:
-      "For a transfer or the reversal of one, its entry on the other account, which the log shows by itself too.",
+      "The debt that the entry is part of. For an entry of the debt itself, amounts are in its currency. For one on an account, this also has the debt's own entry and its amount. The log shows that one by itself too.",
   }),
   reverses,
   name: Schema.optionalKey(Schema.Struct({ before: Schema.String, after: Schema.String })).annotate(
@@ -95,7 +112,7 @@ export const ActivityLogEntry = Schema.Struct({
   }),
   date: Schema.optionalKey(date).annotate({
     description:
-      "The date it happened, for an entry of an account. Anything else happened when it was recorded.",
+      "The date it happened, for an entry of an account or a debt. Anything else happened when it was recorded.",
   }),
   recordedAt: Schema.String,
   userId: UserId,

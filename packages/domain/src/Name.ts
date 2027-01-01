@@ -16,7 +16,7 @@ export const byName = (a: { readonly name: string }, b: { readonly name: string 
  * The things whose whole name or ID this is, and the open ones whose names only contain it. Closed
  * things free their names, so one is found by its name only when no open thing has it.
  */
-export const matchingName = <Named extends { readonly name: string; readonly closed: boolean }>(
+export const matchingName = <Named extends { readonly name: string; readonly closed?: boolean }>(
   things: ReadonlyArray<Named>,
   idOf: (thing: Named) => string,
   text: string,

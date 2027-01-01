@@ -5,12 +5,18 @@ import { Account } from "../Account/Account.aggregate.ts";
 import { OwnedAccounts, sortedAccounts } from "../Account/OwnedAccounts.view.ts";
 import { Bucket } from "../Bucket/Bucket.aggregate.ts";
 import { OwnedBuckets, sortedBuckets } from "../Bucket/OwnedBuckets.view.ts";
+import { Contact } from "../Contact/Contact.aggregate.ts";
+import { OwnedContacts, sortedContacts } from "../Contact/OwnedContacts.view.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
+import { Debt } from "../Debt/Debt.aggregate.ts";
+import { debtsByDate, OwnedDebts } from "../Debt/OwnedDebts.view.ts";
 import { Goal } from "../Goal/Goal.aggregate.ts";
 import { OwnedGoals, sortedGoals } from "../Goal/OwnedGoals.view.ts";
 import {
   AccountHistory,
   BucketHistory,
+  ContactHistory,
+  DebtHistory,
   GoalHistory,
   SettingsHistory,
 } from "../History/History.projection.ts";
@@ -32,16 +38,20 @@ export class ActivityLog extends Domain.Query(
       OwnedAccounts,
       OwnedBuckets,
       OwnedGoals,
+      OwnedContacts,
+      OwnedDebts,
       AccountHistory,
       BucketHistory,
       GoalHistory,
+      ContactHistory,
+      DebtHistory,
       SettingsHistory,
     ],
     rejects: [InvalidCursor],
   },
   {
     description:
-      "Every accepted change to the user's accounts, buckets, goals and settings, the one recorded last first: what changed, the user and the agent that made it, the date it happened and when it was recorded. Closed accounts and buckets, and achieved and abandoned goals, are included. A transfer shows as two entries, one for each account. Refused attempts, and connecting or revoking agents, aren't in it.",
+      "Every accepted change to the user's accounts, buckets, goals, contacts, debts and settings, the one recorded last first: what changed, the user and the agent that made it, the date it happened and when it was recorded. Closed accounts and buckets, and achieved and abandoned goals, are included. A transfer shows as two entries, one for each account, and so does part of a debt that went through an account: one for the debt and one for the account. Refused attempts, and connecting or revoking agents, aren't in it.",
   },
 ) {}
 
@@ -63,6 +73,8 @@ export const ActivityLogLive = ActivityLog.toLayer(
     const ownedAccounts = yield* OwnedAccounts;
     const ownedBuckets = yield* OwnedBuckets;
     const ownedGoals = yield* OwnedGoals;
+    const ownedContacts = yield* OwnedContacts;
+    const ownedDebts = yield* OwnedDebts;
     const { newestFirst, ofKinds } = yield* HistoryStore;
     return Effect.fn(function* (_, { after, take }) {
       const userId = yield* CurrentUser;
@@ -73,10 +85,14 @@ export const ActivityLogLive = ActivityLog.toLayer(
       const accounts = sortedAccounts(yield* ownedAccounts.get(userId).pipe(Effect.orDie));
       const buckets = sortedBuckets(yield* ownedBuckets.get(userId).pipe(Effect.orDie));
       const goals = sortedGoals(yield* ownedGoals.get(userId).pipe(Effect.orDie));
+      const contacts = sortedContacts(yield* ownedContacts.get(userId).pipe(Effect.orDie));
+      const debts = debtsByDate(yield* ownedDebts.get(userId).pipe(Effect.orDie));
       const visible = [
         ...accounts.map(({ accountId }) => streamOf(Account.ref(accountId))),
         ...buckets.map(({ bucketId }) => streamOf(Bucket.ref(bucketId))),
         ...goals.map(({ goalId }) => streamOf(Goal.ref(goalId))),
+        ...contacts.map(({ contactId }) => streamOf(Contact.ref(contactId))),
+        ...debts.map(({ debtId }) => streamOf(Debt.ref(debtId))),
         streamOf(Settings.ref(userId)),
       ];
       const stored = yield* newestFirst(visible, internalKinds, position, take + 1);
@@ -92,7 +108,8 @@ export const ActivityLogLive = ActivityLog.toLayer(
       const last = page.at(-1);
       return {
         entries: page.flatMap(
-          (past) => shownLogEntry(past, { accounts, buckets, goals, earlier }) ?? [],
+          (past) =>
+            shownLogEntry(past, { accounts, buckets, goals, contacts, debts, earlier }) ?? [],
         ),
         cursor: stored.length > take && last !== undefined ? cursorAt(last) : null,
       };

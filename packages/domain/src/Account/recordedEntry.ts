@@ -1,5 +1,6 @@
 import { purposeOf } from "../Purpose.ts";
 import type { AccountId } from "./Account.id.ts";
+import type { DebtSide } from "./debtSide.ts";
 import { MoneyEarmarked } from "./EarmarkMoney.command.ts";
 import { EarmarkReleased } from "./EarmarkReleased.event.ts";
 import type { EarmarkChange, EntryOutcome } from "./earmarks.ts";
@@ -39,14 +40,22 @@ const earmarkChanges = ({ earmark, otherEarmark }: Omit<EntryOutcome, "balanceAf
   ...(otherEarmark === undefined ? {} : { otherEarmark: changeOf(otherEarmark) }),
 });
 
+const debtOf = ({ debt }: { readonly debt?: typeof DebtSide.Type }) =>
+  debt === undefined ? {} : { debt };
+
 const whatItRecords = (event: EntryEvent) => {
   switch (event._tag) {
     case "AccountOpened":
       return { kind: "openingBalance", amount: event.openingBalance } as const;
     case "MoneyInRecorded":
-      return { kind: "moneyIn", amount: event.amount } as const;
+      return { kind: "moneyIn", amount: event.amount, ...debtOf(event) } as const;
     case "MoneyOutRecorded":
-      return { kind: "moneyOut", amount: event.amount, ...earmarkChanges(event) } as const;
+      return {
+        kind: "moneyOut",
+        amount: event.amount,
+        ...debtOf(event),
+        ...earmarkChanges(event),
+      } as const;
     case "TransferSent":
       return {
         kind: "transferOut",
@@ -67,6 +76,7 @@ const whatItRecords = (event: EntryEvent) => {
         amount: event.change,
         reverses: event.reverses,
         ...(event.otherSide === undefined ? {} : { otherSide: event.otherSide }),
+        ...debtOf(event),
         ...earmarkChanges(event),
       } as const;
     case "AccountReconciled":

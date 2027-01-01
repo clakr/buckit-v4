@@ -15,6 +15,8 @@ export const PastEntry = Schema.Struct({
   date: CalendarDate,
   /** The ID of its other side, for a transfer or the reversal of one. */
   otherEntryId: Schema.optionalKey(EntryId),
+  /** The ID of the debt's own entry, for one that lent, borrowed or paid back money, or reversed that. */
+  debtEntryId: Schema.optionalKey(EntryId),
   /** The place of its reversal. */
   reversedBy: Schema.optionalKey(Schema.String),
 });
@@ -25,19 +27,21 @@ export const PastEntry = Schema.Struct({
  * at most 2 MB, so this holds only what a reversal needs.
  */
 export const PastEntries = Schema.HashMap(Schema.String, PastEntry);
-type PastEntries = typeof PastEntries.Type;
 
-export const pastEntry = (entries: PastEntries, place: string): typeof PastEntry.Type | undefined =>
+/** What is remembered of entries, by place. */
+type Remembered<Entry> = HashMap.HashMap<string, Entry>;
+
+export const pastEntry = <Entry>(entries: Remembered<Entry>, place: string): Entry | undefined =>
   Option.getOrUndefined(HashMap.get(entries, place));
 
-export const withPastEntry = (
-  entries: PastEntries,
+export const withPastEntry = <Entry>(
+  entries: Remembered<Entry>,
   place: string,
-  entry: typeof PastEntry.Type,
-): PastEntries => HashMap.set(entries, place, entry);
+  entry: Entry,
+): Remembered<Entry> => HashMap.set(entries, place, entry);
 
-export const withReversal = (
-  entries: PastEntries,
+export const withReversal = <Entry>(
+  entries: Remembered<Entry>,
   place: string,
   reversedBy: string,
-): PastEntries => HashMap.modify(entries, place, (entry) => ({ ...entry, reversedBy }));
+): Remembered<Entry> => HashMap.modify(entries, place, (entry) => ({ ...entry, reversedBy }));

@@ -23,7 +23,7 @@ export const entryInput = {
   note: Schema.optionalKey(Schema.String),
 };
 
-interface EntryRequest {
+export interface EntryRequest {
   readonly date: string;
   readonly note?: string;
 }

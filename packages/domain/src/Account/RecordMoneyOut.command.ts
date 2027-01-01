@@ -8,6 +8,8 @@ import { NotOnePurpose } from "../NotOnePurpose.rejection.ts";
 import { purposeFields } from "../Purpose.ts";
 import { Session } from "../Session.middleware.ts";
 import { UserTimeZone } from "../UserTimeZone.middleware.ts";
+import { Covered } from "./covered.ts";
+import { DebtSide } from "./debtSide.ts";
 import { EarmarkOutcome } from "./earmarks.ts";
 import { recordMoneyInput, recordMoneyRejects } from "./recordMoney.ts";
 
@@ -16,6 +18,8 @@ export class MoneyOutRecorded extends Domain.Event("MoneyOutRecorded", {
   balanceAfter: Amount,
   /** What it took from the bucket or goal it names, when that held something in the account. */
   earmark: Schema.optionalKey(EarmarkOutcome),
+  /** When it lent, borrowed or paid back money, the debt's own entry. */
+  debt: Schema.optionalKey(DebtSide),
   ...entryFields,
 }) {}
 
@@ -44,18 +48,7 @@ export class RecordMoneyOut extends Domain.Command(
       BucketIsClosed,
       GoalIsAbandoned,
     ],
-    reply: {
-      fromBucket: Amount.annotate({
-        description: "How much of the amount came from what the bucket held in this account.",
-      }),
-      fromGoal: Schema.optionalKey(Amount).annotate({
-        description:
-          "How much of the amount came from what the goal held in this account. Left out when no goal was named, or when it held nothing here.",
-      }),
-      fromUnallocated: Amount.annotate({
-        description: "How much of the amount came from unallocated funds.",
-      }),
-    },
+    reply: Covered.fields,
   },
   {
     description:

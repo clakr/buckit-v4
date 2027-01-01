@@ -30,6 +30,21 @@ import { CreateBucket } from "@buckit/domain/Bucket/CreateBucket.command";
 import { RenameBucket } from "@buckit/domain/Bucket/RenameBucket.command";
 import { ShownBucket } from "@buckit/domain/Bucket/shownBucket";
 import { BuckitApi } from "@buckit/domain/BuckitApi.api";
+import type { ContactId } from "@buckit/domain/Contact/Contact.id";
+import { ContactList, ShownContact } from "@buckit/domain/Contact/ContactList.query";
+import { ContactNotFound } from "@buckit/domain/Contact/ContactNotFound.rejection";
+import { CreateContact } from "@buckit/domain/Contact/CreateContact.command";
+import { RenameContact } from "@buckit/domain/Contact/RenameContact.command";
+import type { DebtId } from "@buckit/domain/Debt/Debt.id";
+import { DebtDetails } from "@buckit/domain/Debt/DebtDetails.query";
+import { ThroughAccount } from "@buckit/domain/Debt/debtFields";
+import { debtIdOf } from "@buckit/domain/Debt/debtIdOf";
+import { DebtList } from "@buckit/domain/Debt/DebtList.query";
+import { PayDebt } from "@buckit/domain/Debt/PayDebt.command";
+import { ReverseDebtEntry } from "@buckit/domain/Debt/ReverseDebtEntry.command";
+import { ShownDebt } from "@buckit/domain/Debt/shownDebt";
+import { StartDebt } from "@buckit/domain/Debt/StartDebt.command";
+import { WriteOffDebt } from "@buckit/domain/Debt/WriteOffDebt.command";
 import { AbandonGoal } from "@buckit/domain/Goal/AbandonGoal.command";
 import { AchieveGoal } from "@buckit/domain/Goal/AchieveGoal.command";
 import { ChangeGoal } from "@buckit/domain/Goal/ChangeGoal.command";
@@ -82,6 +97,7 @@ const { _tag, ownerId, ...openAccountInput } = OpenAccount.fields;
 const { _tag: _, ...reverseEntryInput } = ReverseEntry.fields;
 const { _tag: __, ownerId: ___, ...createBucketInput } = CreateBucket.fields;
 const { _tag: ____, ownerId: _____, ...createGoalInput } = CreateGoal.fields;
+const { _tag: ______, ownerId: _______, ...createContactInput } = CreateContact.fields;
 const { amount, amountArrived, date, note } = TransferMoney.fields;
 
 const accountIdInput = CloseAccount.fields.accountId.annotate({
@@ -101,6 +117,26 @@ const purposeInput = {
   goalId: Schema.optionalKey(goalIdInput),
 };
 
+const contactIdInput = RenameContact.fields.contactId.annotate({
+  description: "The contact's ID, never their name. list_contacts shows it.",
+});
+
+const debtIdInput = PayDebt.fields.debtId.annotate({
+  description: "The debt's ID. read_overview and list_debts show it.",
+});
+
+/** The account that a debt's money goes through. */
+const throughAccountInput = ({
+  ast: { annotations },
+}: typeof StartDebt.fields.account | typeof PayDebt.fields.account) =>
+  Schema.optionalKey(
+    Schema.Struct({
+      accountId: accountIdInput,
+      amount: ThroughAccount.fields.amount,
+      ...purposeInput,
+    }),
+  ).annotate({ ...annotations });
+
 const settingsNow =
   "Ask the user which one they want: never guess it. Answers with the settings as they now stand.";
 
@@ -112,6 +148,21 @@ const bucketNow =
 
 const goalNow =
   "Answers with the goal as it now stands. After a ConsistencyTimeout it is already recorded: send the same request again to see it.";
+
+const contactNow =
+  "Answers with the contact as it now stands. After a ConsistencyTimeout it is already recorded: send the same request again to see it.";
+
+const debtNow =
+  "Answers with the debt as it now stands, and with the account when it went through one. After a ConsistencyTimeout it is already recorded: send the same request again to see them.";
+
+const debtAnswer = Schema.Struct({
+  debt: ShownDebt,
+  account: Schema.optionalKey(ShownAccount),
+});
+const debtMoneyAnswer = Schema.Struct({
+  ...debtAnswer.fields,
+  covered: StartDebt.reply.fields.covered,
+});
 
 const pageInput = ({
   default: usual,
@@ -385,6 +436,80 @@ const tools = Toolkit.make(
     success: ShownGoal,
     failure: Schema.Union([...rejectsOf(GoalDetails)]),
   }),
+  writeTool(
+    "create_contact",
+    `${CreateContact.annotations.description} ${contactNow}`,
+    createContactInput,
+    CreateContact.rejects,
+    ShownContact,
+  ),
+  writeTool(
+    "rename_contact",
+    `${RenameContact.annotations.description} ${contactNow}`,
+    { contactId: contactIdInput, name: RenameContact.fields.name },
+    RenameContact.rejects,
+    ShownContact,
+  ),
+  readTool("list_contacts", {
+    description: ContactList.annotations.description,
+    success: Schema.Struct({ contacts: Schema.Array(ShownContact) }),
+    failure: Domain.ConsistencyTimeout,
+  }),
+  writeTool(
+    "start_debt",
+    `${StartDebt.annotations.description} ${debtNow}`,
+    {
+      debtId: StartDebt.fields.debtId,
+      contactId: contactIdInput,
+      direction: StartDebt.fields.direction,
+      amount: StartDebt.fields.amount,
+      currency: StartDebt.fields.currency,
+      account: throughAccountInput(StartDebt.fields.account),
+      date: StartDebt.fields.date,
+      note: StartDebt.fields.note,
+    },
+    [...StartDebt.rejects, BucketNotFound, GoalNotFound],
+    debtMoneyAnswer,
+  ),
+  writeTool(
+    "pay_debt",
+    `${PayDebt.annotations.description} ${debtNow}`,
+    {
+      debtId: debtIdInput,
+      amount: PayDebt.fields.amount,
+      account: throughAccountInput(PayDebt.fields.account),
+      date: PayDebt.fields.date,
+      note: PayDebt.fields.note,
+    },
+    [...PayDebt.rejects, BucketNotFound, GoalNotFound],
+    debtMoneyAnswer,
+  ),
+  writeTool(
+    "write_off_debt",
+    `${WriteOffDebt.annotations.description} Answers with the debt as it now stands. After a ConsistencyTimeout it is already recorded: send the same request again to see it.`,
+    { debtId: debtIdInput, date: WriteOffDebt.fields.date, note: WriteOffDebt.fields.note },
+    WriteOffDebt.rejects,
+    debtAnswer,
+  ),
+  writeTool(
+    "reverse_debt_entry",
+    `${ReverseDebtEntry.annotations.description} ${debtNow}`,
+    { entryId: ReverseDebtEntry.fields.entryId, note: ReverseDebtEntry.fields.note },
+    ReverseDebtEntry.rejects,
+    Schema.Struct({ ...debtAnswer.fields, ...ReverseEntry.reply.fields }),
+  ),
+  readTool("list_debts", {
+    description: DebtList.annotations.description,
+    parameters: Schema.Struct(inputOf(DebtList)),
+    success: Schema.Struct({ debts: Schema.Array(ShownDebt) }),
+    failure: Schema.Union([...rejectsOf(DebtList), Domain.ConsistencyTimeout]),
+  }),
+  readTool("read_debt", {
+    description: DebtDetails.annotations.description,
+    parameters: Schema.Struct({ debtId: debtIdInput }),
+    success: DebtDetails.definition.success,
+    failure: Schema.Union([...rejectsOf(DebtDetails), Domain.ConsistencyTimeout]),
+  }),
   readTool("list_entries", {
     description: EntryList.annotations.description,
     parameters: Schema.Struct({
@@ -543,6 +668,47 @@ const ownGoal = Effect.fn(function* (client: BuckitClient, goalId: GoalId) {
   const goal = goals.find((one) => one.goalId === goalId);
   return goal ?? (yield* new GoalNotFound({ goal: goalId, similar: [] }));
 });
+
+const contactAfter = Effect.fn(function* (
+  client: BuckitClient,
+  contactId: ContactId,
+  receipt: Commits,
+) {
+  const contacts = yield* client.ContactList({}, { atLeast: reached(receipt) });
+  return yield* Effect.fromNullishOr(
+    contacts.find((contact) => contact.contactId === contactId),
+  ).pipe(Effect.orDie);
+});
+
+/** The debt after a write, with the account it went through, if any. */
+const debtAfter = Effect.fn(function* (
+  client: BuckitClient,
+  debtId: DebtId,
+  accountId: AccountId | undefined,
+  receipt: Receipt | Commits,
+) {
+  const debts = yield* client
+    .DebtList({ includeSettled: true }, { atLeast: reached(receipt) })
+    .pipe(Effect.catchTag(["ContactNotFound", "SeveralContactsMatch"], Effect.die));
+  const debt = yield* Effect.fromNullishOr(debts.find((one) => one.debtId === debtId)).pipe(
+    Effect.orDie,
+  );
+  if (accountId === undefined) return { debt };
+  return { debt, account: yield* accountAfter(client, accountId, receipt) };
+});
+
+/** What was asked of an account for a debt, as the reply tells it. */
+const accountAsked = (
+  amount: number,
+  account: (Purpose & { readonly accountId: AccountId; readonly amount?: number }) | undefined,
+) =>
+  account === undefined
+    ? {}
+    : {
+        accountId: account.accountId,
+        accountAmount: account.amount ?? amount,
+        ...purposeOf(account),
+      };
 
 /** Refuses a bucket or a goal that the user doesn't have. */
 const checkPurpose = Effect.fn(function* (client: BuckitClient, { bucketId, goalId }: Purpose) {
@@ -913,6 +1079,135 @@ const ToolsLive = tools.toLayer(
         function* (input) {
           const client = yield* buckit;
           return yield* client.GoalDetails(input);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      create_contact: Effect.fn(
+        function* ({ requestId, ...input }) {
+          const { userId } = yield* SignIn;
+          const client = yield* buckit;
+          const receipt = yield* client.CreateContact(
+            { ...input, ownerId: userId },
+            { commandId: requestId },
+          );
+          const asked = { ownerId: userId, name: input.name };
+          yield* unlessReused(requestId, "CreateContact", asked, receipt);
+          return yield* contactAfter(client, input.contactId, receipt);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      rename_contact: Effect.fn(
+        function* ({ requestId, contactId, name }) {
+          const { userId } = yield* SignIn;
+          const client = yield* buckit;
+          const contact = (yield* client.ContactList({})).find(
+            (one) => one.contactId === contactId,
+          );
+          if (contact === undefined) {
+            return yield* new ContactNotFound({ contact: contactId, similar: [] });
+          }
+          const receipt = yield* client.RenameContact(
+            { contactId, ownerId: userId, currentName: contact.name, name },
+            { commandId: requestId },
+          );
+          yield* unlessReused(requestId, "RenameContact", { name }, receipt);
+          return yield* contactAfter(client, contactId, receipt);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      list_contacts: Effect.fn(
+        function* () {
+          const client = yield* buckit;
+          return { contacts: yield* client.ContactList({}) };
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      start_debt: Effect.fn(
+        function* ({ requestId, ...input }) {
+          const client = yield* buckit;
+          const { account, ...asked } = input;
+          if (account !== undefined) yield* checkPurpose(client, account);
+          const receipt = yield* client.StartDebt(input, { commandId: requestId });
+          yield* unlessReused(
+            requestId,
+            "StartDebt",
+            { ...asked, ...accountAsked(asked.amount, account) },
+            receipt,
+          );
+          const now = yield* debtAfter(client, asked.debtId, account?.accountId, receipt);
+          const { covered } = receipt.reply;
+          return { ...now, ...(covered === undefined ? {} : { covered }) };
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      pay_debt: Effect.fn(
+        function* ({ requestId, ...input }) {
+          const client = yield* buckit;
+          const { account, ...asked } = input;
+          if (account !== undefined) yield* checkPurpose(client, account);
+          const receipt = yield* client.PayDebt(input, { commandId: requestId });
+          yield* unlessReused(
+            requestId,
+            "PayDebt",
+            { ...asked, ...accountAsked(asked.amount, account) },
+            receipt,
+          );
+          const now = yield* debtAfter(client, asked.debtId, account?.accountId, receipt);
+          const { covered } = receipt.reply;
+          return { ...now, ...(covered === undefined ? {} : { covered }) };
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      write_off_debt: Effect.fn(
+        function* ({ requestId, ...input }) {
+          const client = yield* buckit;
+          const receipt = yield* client.WriteOffDebt(input, { commandId: requestId });
+          return yield* debtAfter(client, input.debtId, undefined, receipt);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      reverse_debt_entry: Effect.fn(
+        function* ({ requestId, ...input }) {
+          const client = yield* buckit;
+          const reverse = Effect.fn(function* (through: { readonly accountEntryId?: EntryId }) {
+            const asked = { ...input, ...through };
+            const receipt = yield* client.ReverseDebtEntry(asked, { commandId: requestId });
+            yield* unlessReused(requestId, "ReverseDebtEntry", asked, receipt);
+            const { accountEntryId } = through;
+            const accountId =
+              accountEntryId === undefined ? undefined : accountIdOf(accountEntryId);
+            const now = yield* debtAfter(client, debtIdOf(input.entryId), accountId, receipt);
+            return { ...now, notTakenBack: receipt.reply.notTakenBack ?? 0 };
+          });
+          // Only the debt knows the entry's other side, and it answers with it.
+          return yield* reverse({}).pipe(
+            Effect.catchTag("AccountEntryDiffers", ({ accountEntryId }) =>
+              reverse(accountEntryId === undefined ? {} : { accountEntryId }),
+            ),
+          );
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      list_debts: Effect.fn(
+        function* (input) {
+          const client = yield* buckit;
+          return { debts: yield* client.DebtList(input) };
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      read_debt: Effect.fn(
+        function* (input) {
+          const client = yield* buckit;
+          return yield* client.DebtDetails(input);
         },
         inProcess,
         Effect.scoped,

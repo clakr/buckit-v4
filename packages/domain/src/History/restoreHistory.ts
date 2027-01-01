@@ -10,6 +10,12 @@ import { Bucket } from "../Bucket/Bucket.aggregate.ts";
 import { BucketId } from "../Bucket/Bucket.id.ts";
 import { BucketNameClaim } from "../Bucket/BucketNameClaim.aggregate.ts";
 import { BucketNameClaimId } from "../Bucket/BucketNameClaim.id.ts";
+import { Contact } from "../Contact/Contact.aggregate.ts";
+import { ContactId } from "../Contact/Contact.id.ts";
+import { ContactNameClaim } from "../Contact/ContactNameClaim.aggregate.ts";
+import { ContactNameClaimId } from "../Contact/ContactNameClaim.id.ts";
+import { Debt } from "../Debt/Debt.aggregate.ts";
+import { DebtId } from "../Debt/Debt.id.ts";
 import { Goal } from "../Goal/Goal.aggregate.ts";
 import { GoalId } from "../Goal/Goal.id.ts";
 import { GoalNameClaim } from "../Goal/GoalNameClaim.aggregate.ts";
@@ -78,6 +84,18 @@ export const restoreHistory = Effect.fn(function* ({
     case "GoalNameClaim": {
       const past = yield* decoded(Schema.Union(recordedEvents.GoalNameClaim), events);
       return yield* (yield* GoalNameClaim).import(GoalNameClaimId.make(id), past, options);
+    }
+    case "Contact": {
+      const past = yield* decoded(Schema.Union(recordedEvents.Contact), events);
+      return yield* (yield* Contact).import(ContactId.make(id), past, options);
+    }
+    case "ContactNameClaim": {
+      const past = yield* decoded(Schema.Union(recordedEvents.ContactNameClaim), events);
+      return yield* (yield* ContactNameClaim).import(ContactNameClaimId.make(id), past, options);
+    }
+    case "Debt": {
+      const past = yield* decoded(Schema.Union(recordedEvents.Debt), events);
+      return yield* (yield* Debt).import(DebtId.make(id), past, options);
     }
     case "Settings": {
       const past = yield* decoded(Schema.Union(recordedEvents.Settings), events);

@@ -11,7 +11,7 @@ import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentTimeZone } from "../CurrentTimeZone.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { DatePassed } from "../DatePassed.rejection.ts";
-import { entryOf, entryRefusal, noteRefusal } from "../Entry.ts";
+import { entryOf, entryRefusal, type EntryRequest, noteRefusal } from "../Entry.ts";
 import { GoalAbandonedInAccount } from "../Goal/GoalAbandonedInAccount.event.ts";
 import { InexactAmount } from "../InexactAmount.rejection.ts";
 import { NotOnePurpose } from "../NotOnePurpose.rejection.ts";
@@ -23,7 +23,9 @@ import { AccountIsClosed } from "./AccountIsClosed.rejection.ts";
 import { AccountNotFound } from "./AccountNotFound.rejection.ts";
 import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
 import { AccountClosed } from "./CloseAccount.command.ts";
+import { coveredFrom } from "./covered.ts";
 import { DateBeforeOpening } from "./DateBeforeOpening.rejection.ts";
+import type { DebtSide } from "./debtSide.ts";
 import { EarmarkMoney, MoneyEarmarked } from "./EarmarkMoney.command.ts";
 import { EarmarkReleased } from "./EarmarkReleased.event.ts";
 import {
@@ -56,12 +58,13 @@ import { EarmarkExceeded, ReleaseEarmark } from "./ReleaseEarmark.command.ts";
 import { AccountRenamed } from "./RenameAccount.command.ts";
 import {
   EntryAlreadyReversed,
+  EntryIsForDebt,
   EntryIsTransfer,
   EntryNotFound,
   EntryReversed,
   ReverseEntry,
 } from "./ReverseEntry.command.ts";
-import { type TransferMoney, TransferReceived, TransferSent } from "./TransferMoney.command.ts";
+import { TransferReceived, TransferSent } from "./TransferMoney.command.ts";
 
 const Open = Schema.TaggedStruct("Open", {
   ownerId: UserId,
@@ -115,11 +118,7 @@ export const ownEntry = (
 type MovesMoney = RecordMoneyIn | RecordMoneyOut | EarmarkMoney | ReleaseEarmark | MoveEarmark;
 
 /** Why an entry can't have the date and note it was asked for. */
-export const accountEntryRefusal = (
-  opened: string,
-  cmd: MovesMoney | ReconcileAccount | TransferMoney,
-  today: Today,
-) => {
+export const accountEntryRefusal = (opened: string, cmd: EntryRequest, today: Today) => {
   const refusal = entryRefusal(cmd, today);
   if (refusal !== undefined) return refusal;
   return isAfter(opened, cmd.date) ? new DateBeforeOpening({ date: cmd.date, opened }) : undefined;
@@ -214,11 +213,40 @@ const moveReversalOn = (
 /** How much of an amount a bucket or goal can cover with what it holds in the account. */
 const coveredBy = (held: number, amount: number) => (held < amount ? held : amount);
 
+/** What money that arrives does to an account, or why that can't be exact. */
+export const moneyInTo = (account: typeof Open.Type, amount: number) => {
+  const balanceAfter = account.balance + whole(amount);
+  return areExact(balanceAfter, account.earmarked)
+    ? { _tag: "Moved" as const, does: { amount, balanceAfter } }
+    : new BalanceTooLarge({ balance: account.balance, amount });
+};
+
+/** What money that leaves does to an account and the purpose it names, or why it can't leave. */
+export const moneyOutOf = (account: typeof Open.Type, amount: number, purpose: Purpose) => {
+  if (amount > account.balance) {
+    return new BalanceExceeded({ balance: account.balance, amount });
+  }
+  const does = { amount, balanceAfter: account.balance - whole(amount) };
+  if (isTwoPurposes(purpose)) return new NotOnePurpose();
+  if (isNoPurpose(purpose)) return { _tag: "Moved" as const, does };
+  const closed = closedRefusal(account.closedBuckets, purpose);
+  if (closed !== undefined) return closed;
+  const held = heldFor(account.earmarks, purpose);
+  if (held === 0) return { _tag: "Moved" as const, does };
+  const taken = coveredBy(held, whole(amount));
+  const earmark = outcomeOf(account, { ...purpose, change: 0 - taken });
+  return { _tag: "Moved" as const, does: { ...does, earmark } };
+};
+
+/** What an account remembers of an entry's part in a debt. */
+const debtEntryOf = ({ debt }: { readonly debt?: typeof DebtSide.Type }) =>
+  debt === undefined ? {} : { debtEntryId: debt.entryId };
+
 /** The account once an entry was recorded on it. */
 const withEntry = (
   account: typeof AccountState.Type,
   place: number,
-  entry: Parameters<typeof withPastEntry>[2],
+  entry: typeof PastEntry.Type,
   balanceAfter: number,
 ) =>
   account._tag === "Open"
@@ -243,7 +271,12 @@ const withEarmark = (
 const withMovement = (
   account: typeof Open.Type,
   place: number,
-  entry: { readonly change: number; readonly date: string; readonly otherEntryId?: EntryId },
+  entry: {
+    readonly change: number;
+    readonly date: string;
+    readonly otherEntryId?: EntryId;
+    readonly debtEntryId?: EntryId;
+  },
   { balanceAfter, earmark, otherEarmark }: EntryOutcome,
 ) => {
   if (earmark === undefined) return withEntry(account, place, entry, balanceAfter);
@@ -285,17 +318,9 @@ export class Account extends Domain.Aggregate("Account", {
       const today = todayFor(yield* CurrentTimeZone, now);
       const account = accountFor(state, cmd, userId, today);
       if (account._tag !== "Open") return yield* account;
-      const balanceAfter = account.balance + whole(cmd.amount);
-      if (!areExact(balanceAfter, account.earmarked)) {
-        return yield* new BalanceTooLarge({ balance: account.balance, amount: cmd.amount });
-      }
-      return [
-        new MoneyInRecorded({
-          amount: cmd.amount,
-          balanceAfter,
-          ...entryOf(cmd, userId, agentId),
-        }),
-      ];
+      const moved = moneyInTo(account, cmd.amount);
+      if (moved._tag !== "Moved") return yield* moved;
+      return [new MoneyInRecorded({ ...moved.does, ...entryOf(cmd, userId, agentId) })];
     }),
     RecordMoneyOut: Effect.fn(function* (state, cmd, { now }) {
       const userId = yield* CurrentUser;
@@ -303,28 +328,9 @@ export class Account extends Domain.Aggregate("Account", {
       const today = todayFor(yield* CurrentTimeZone, now);
       const account = accountFor(state, cmd, userId, today);
       if (account._tag !== "Open") return yield* account;
-      if (cmd.amount > account.balance) {
-        return yield* new BalanceExceeded({ balance: account.balance, amount: cmd.amount });
-      }
-      const recorded = {
-        amount: cmd.amount,
-        balanceAfter: account.balance - whole(cmd.amount),
-        ...entryOf(cmd, userId, agentId),
-      };
-      const purpose = purposeOf(cmd);
-      if (isTwoPurposes(purpose)) return yield* new NotOnePurpose();
-      if (isNoPurpose(purpose)) return [new MoneyOutRecorded(recorded)];
-      const closed = closedRefusal(account.closedBuckets, purpose);
-      if (closed !== undefined) return yield* closed;
-      const held = heldFor(account.earmarks, purpose);
-      if (held === 0) return [new MoneyOutRecorded(recorded)];
-      const taken = coveredBy(held, whole(cmd.amount));
-      return [
-        new MoneyOutRecorded({
-          ...recorded,
-          earmark: outcomeOf(account, { ...purpose, change: 0 - taken }),
-        }),
-      ];
+      const moved = moneyOutOf(account, cmd.amount, purposeOf(cmd));
+      if (moved._tag !== "Moved") return yield* moved;
+      return [new MoneyOutRecorded({ ...moved.does, ...entryOf(cmd, userId, agentId) })];
     }),
     ReconcileAccount: Effect.fn(function* (state, cmd, { now }) {
       const userId = yield* CurrentUser;
@@ -360,6 +366,9 @@ export class Account extends Domain.Aggregate("Account", {
           entryId: cmd.entryId,
           otherEntryId: entry.otherEntryId,
         });
+      }
+      if (entry.debtEntryId !== undefined) {
+        return yield* new EntryIsForDebt({ entryId: cmd.entryId, debtEntryId: entry.debtEntryId });
       }
       if (entry.reversedBy !== undefined) {
         return yield* new EntryAlreadyReversed({
@@ -427,10 +436,11 @@ export class Account extends Domain.Aggregate("Account", {
     AccountRenamed: (s, e) => (s._tag === "Open" ? { ...s, name: e.name } : s),
     AccountClosed: (s) => (s._tag === "Open" ? { _tag: "Closed" as const, ownerId: s.ownerId } : s),
     MoneyInRecorded: (s, e, { seq }) =>
-      withEntry(s, seq, { change: e.amount, date: e.date }, e.balanceAfter),
+      withEntry(s, seq, { change: e.amount, date: e.date, ...debtEntryOf(e) }, e.balanceAfter),
     MoneyOutRecorded: (s, e, { seq }) => {
       if (s._tag !== "Open") return s;
-      return withMovement(s, seq, { change: 0 - whole(e.amount), date: e.date }, e);
+      const change = 0 - whole(e.amount);
+      return withMovement(s, seq, { change, date: e.date, ...debtEntryOf(e) }, e);
     },
     TransferSent: (s, e, { seq }) => {
       if (s._tag !== "Open") return s;
@@ -455,6 +465,7 @@ export class Account extends Domain.Aggregate("Account", {
         change: e.change,
         date: e.date,
         ...(e.otherSide === undefined ? {} : { otherEntryId: e.otherSide.entryId }),
+        ...debtEntryOf(e),
       };
       return withMovement(reversed, seq, entry, e);
     },
@@ -490,14 +501,7 @@ export class Account extends Domain.Aggregate("Account", {
     },
   },
   reply: {
-    RecordMoneyOut: (_, events) => {
-      const { amount, earmark } = recorded(events, "MoneyOutRecorded");
-      const change = earmark?.change ?? 0;
-      const fromUnallocated = amount + change;
-      return earmark?.goalId === undefined
-        ? { fromBucket: 0 - change, fromUnallocated }
-        : { fromBucket: 0, fromGoal: 0 - change, fromUnallocated };
-    },
+    RecordMoneyOut: (_, events) => coveredFrom(recorded(events, "MoneyOutRecorded")),
     ReverseEntry: (_, events) => {
       const { earmark, otherEarmark } = recorded(events, "EntryReversed");
       return { notTakenBack: (earmark?.notTakenBack ?? 0) + (otherEarmark?.notTakenBack ?? 0) };
@@ -528,6 +532,7 @@ export class Account extends Domain.Aggregate("Account", {
         entry !== undefined &&
         entry.reversedBy === undefined &&
         entry.otherEntryId === undefined &&
+        entry.debtEntryId === undefined &&
         after.balance === before.balance - entry.change
       );
     },

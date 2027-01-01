@@ -3,7 +3,7 @@ import { Amount } from "../Amount.ts";
 import { AccountId } from "./Account.id.ts";
 import { EntryId, entryId } from "./Entry.id.ts";
 
-/** The entry that the same transfer, or the same reversal of one, recorded on the other account. */
+/** The entry on an account that was recorded together with this one. */
 export const OtherSide = Schema.Struct({
   accountId: AccountId,
   entryId: EntryId,
