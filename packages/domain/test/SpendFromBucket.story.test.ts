@@ -38,6 +38,7 @@ import {
   refusedAsReused,
   savings,
   throughAgent,
+  noTimeZone,
   tithes,
   trip,
 } from "./fixtures.ts";
@@ -74,7 +75,7 @@ const givenEarmarks = [
     }),
   ),
 ] as const;
-const anaAsks = [as(ana), throughAgent] as const;
+const anaAsks = [as(ana), throughAgent, noTimeZone] as const;
 
 /** 20,000 of what tithes held was spent. */
 const spent = new MoneyOutRecorded({

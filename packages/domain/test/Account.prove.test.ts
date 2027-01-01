@@ -6,12 +6,23 @@ import { Account } from "../src/Account/Account.aggregate.ts";
 import { AccountOpening } from "../src/Account/AccountOpening.decision.ts";
 import { isClosedIn, withClosed, withHeld } from "../src/Account/earmarks.ts";
 import { withPastEntry, withReversal } from "../src/Account/pastEntries.ts";
+import { earliestToday, latestToday } from "../src/CalendarDate.ts";
 import { decimalsOf, isCurrency } from "../src/Currency.ts";
 
 const proving = Prove.report(Account, {
   source: "src/Account/Account.aggregate.ts",
   decisions: [{ decision: AccountOpening, source: "src/Account/AccountOpening.decision.ts" }],
-  opaque: [decimalsOf, isCurrency, withPastEntry, withReversal, withHeld, isClosedIn, withClosed],
+  opaque: [
+    earliestToday,
+    latestToday,
+    decimalsOf,
+    isCurrency,
+    withPastEntry,
+    withReversal,
+    withHeld,
+    isClosedIn,
+    withClosed,
+  ],
 });
 
 // The prover tries a map from the state with up to two entries. Only these commands look inside one,

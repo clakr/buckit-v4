@@ -12,6 +12,7 @@ import { NotOwner } from "../NotOwner.rejection.ts";
 import { recordedReply } from "../recorded.ts";
 import { Session } from "../Session.middleware.ts";
 import { UserId } from "../User.id.ts";
+import { UserTimeZone } from "../UserTimeZone.middleware.ts";
 import { BucketId } from "./Bucket.id.ts";
 import { BucketClosedInAccount } from "./BucketClosedInAccount.event.ts";
 import { BucketIsClosed } from "./BucketIsClosed.rejection.ts";
@@ -45,7 +46,7 @@ export class BucketStillHolds extends Domain.Rejection(
 export class CloseBucket extends Domain.Command(
   "CloseBucket",
   {
-    middleware: [Session],
+    middleware: [Session, UserTimeZone],
     input: {
       bucketId: BucketId,
       ownerId: UserId,

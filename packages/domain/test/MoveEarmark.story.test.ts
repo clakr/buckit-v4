@@ -40,6 +40,7 @@ import {
   opened,
   savings,
   throughAgent,
+  noTimeZone,
   tithes,
   trip,
   usedIn,
@@ -57,7 +58,7 @@ const request = {
   amount: 20_000,
   date: "2026-01-15",
 };
-const anaAsks = [as(ana), throughAgent] as const;
+const anaAsks = [as(ana), throughAgent, noTimeZone] as const;
 
 /** Of the PHP 1,500.50 in savings, 500.00 is for tithes. */
 const givenEarmark = [
@@ -466,6 +467,7 @@ it.effect(
       ...givenEarmark,
       as(ben),
       throughAgent,
+      noTimeZone,
       Story.when(new MoveEarmark(request)),
       Story.rejected(new AccountNotFound({ account: savings.id, similar: [] })),
       Story.then(savings),

@@ -27,6 +27,7 @@ import {
   openedDollars,
   savings,
   throughAgent,
+  noTimeZone,
   tithes,
   trip,
   usedIn,
@@ -48,6 +49,7 @@ it.effect("the overview shows every open account and bucket, with real totals pe
     ...givenBucket(trip, new BucketCreated({ ...created, name: "Trip" })),
     as(ana),
     throughAgent,
+    noTimeZone,
     Story.when(
       new EarmarkMoney({
         accountId: cash.id,

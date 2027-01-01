@@ -32,6 +32,7 @@ import {
   openedDollars,
   savings,
   throughAgent,
+  noTimeZone,
   tithes,
 } from "./fixtures.ts";
 
@@ -65,7 +66,7 @@ const givenTransfer = [
     }),
   ),
 ] as const;
-const anaAsks = [as(ana), throughAgent] as const;
+const anaAsks = [as(ana), throughAgent, noTimeZone] as const;
 
 const reverse = new ReverseTransfer({ entryId: inSavings(2), otherEntryId: inCash(2) });
 const givenBack = new EntryReversed({
@@ -240,6 +241,7 @@ it.effect("reversing someone else's transfer is refused as if it did not exist",
     ...givenTransfer,
     as(ben),
     throughAgent,
+    noTimeZone,
     Story.when(reverse),
     Story.rejected(new EntryNotFound({ entryId: inSavings(2) })),
     Story.when(new ReverseEntry({ entryId: inSavings(2) })),

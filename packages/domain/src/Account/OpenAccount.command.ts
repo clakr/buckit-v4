@@ -12,7 +12,9 @@ import { NoteTooLong } from "../NoteTooLong.rejection.ts";
 import { NotOwner } from "../NotOwner.rejection.ts";
 import { recordedReply } from "../recorded.ts";
 import { Session } from "../Session.middleware.ts";
+import { UnknownCurrency } from "../UnknownCurrency.rejection.ts";
 import { UserId } from "../User.id.ts";
+import { UserTimeZone } from "../UserTimeZone.middleware.ts";
 import { AccountId } from "./Account.id.ts";
 import { AccountNameClaimed } from "./AccountNameClaimed.event.ts";
 import { AccountNameTaken } from "./AccountNameTaken.rejection.ts";
@@ -38,12 +40,6 @@ export class AccountAlreadyOpen extends Domain.Rejection(
   { description: "An account with this ID already exists." },
 ) {}
 
-export class UnknownCurrency extends Domain.Rejection(
-  "UnknownCurrency",
-  { currency: Schema.String },
-  { description: "The currency must be the uppercase ISO 4217 code of a current currency." },
-) {}
-
 export class NegativeOpeningBalance extends Domain.Rejection(
   "NegativeOpeningBalance",
   { openingBalance: Amount },
@@ -53,7 +49,7 @@ export class NegativeOpeningBalance extends Domain.Rejection(
 export class OpenAccount extends Domain.Command(
   "OpenAccount",
   {
-    middleware: [Session],
+    middleware: [Session, UserTimeZone],
     input: {
       accountId: AccountId.annotate({
         description: "A new lowercase UUID for the account. Send the same one again when retrying.",

@@ -3,6 +3,7 @@ import { Amount } from "../Amount.ts";
 import { BucketId } from "../Bucket/Bucket.id.ts";
 import { BucketIsClosed } from "../Bucket/BucketIsClosed.rejection.ts";
 import { Session } from "../Session.middleware.ts";
+import { UserTimeZone } from "../UserTimeZone.middleware.ts";
 import { EarmarkReleased } from "./EarmarkReleased.event.ts";
 import { recordMoneyInput, recordMoneyRejects } from "./recordMoney.ts";
 
@@ -18,7 +19,7 @@ export class EarmarkExceeded extends Domain.Rejection(
 export class ReleaseEarmark extends Domain.Command(
   "ReleaseEarmark",
   {
-    middleware: [Session],
+    middleware: [Session, UserTimeZone],
     input: { ...recordMoneyInput, bucketId: BucketId },
     events: [EarmarkReleased],
     rejects: [...recordMoneyRejects, BucketIsClosed, EarmarkExceeded],

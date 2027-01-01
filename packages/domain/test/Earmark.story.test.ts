@@ -50,6 +50,7 @@ import {
   refusedAsReused,
   savings,
   throughAgent,
+  noTimeZone,
   tithes,
   trip,
   usedIn,
@@ -70,7 +71,7 @@ const givenBuckets = [
   ...givenBucket(trip, new BucketCreated({ ...created, name: "Trip" })),
 ] as const;
 const givenAll = [...givenBuckets, ...given(savings, new AccountOpened(opened))] as const;
-const anaAsks = [as(ana), throughAgent] as const;
+const anaAsks = [as(ana), throughAgent, noTimeZone] as const;
 
 const setAside = {
   ...entry,
@@ -625,6 +626,7 @@ for (const [kind, Command, Recorded, after] of [
       ...givenEarmark,
       as(ben),
       throughAgent,
+      noTimeZone,
       ...[savings.id, cash.id].flatMap((accountId) => [
         Story.when(new Command({ ...request, accountId })),
         Story.rejected(new AccountNotFound({ account: accountId, similar: [] })),

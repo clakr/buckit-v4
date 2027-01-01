@@ -1,4 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { OwnedAccounts, sortedAccounts } from "../Account/OwnedAccounts.view.ts";
@@ -7,8 +8,12 @@ import { NamedBucket } from "../Bucket/NamedBucket.ts";
 import { OwnedBuckets, sortedBuckets } from "../Bucket/OwnedBuckets.view.ts";
 import { ShownBucket, shownBucket } from "../Bucket/shownBucket.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
+import { latestRates } from "../ExchangeRate/latestRates.ts";
 import { perCurrency, sumOf, Total, unitFields } from "../perCurrency.ts";
 import { Session } from "../Session.middleware.ts";
+import { Settings } from "../Settings/Settings.aggregate.ts";
+import { ShownSettings, shownSettings } from "../Settings/shownSettings.ts";
+import { EstimatedTotal, estimatedTotal, needsRates } from "./estimatedTotal.ts";
 
 export class Overview extends Domain.Query(
   "Overview",
@@ -16,6 +21,7 @@ export class Overview extends Domain.Query(
     middleware: [Session],
     input: {},
     success: Schema.Struct({
+      settings: ShownSettings,
       totals: Schema.Array(
         Schema.Struct({
           ...unitFields,
@@ -26,6 +32,7 @@ export class Overview extends Domain.Query(
           }),
         }),
       ).annotate({ description: "What all open accounts hold together in each currency." }),
+      estimatedTotal: EstimatedTotal,
       accounts: Schema.Array(ShownAccount),
       buckets: Schema.Array(
         Schema.Struct({ ...NamedBucket.fields, totals: ShownBucket.fields.totals }),
@@ -34,7 +41,7 @@ export class Overview extends Domain.Query(
   },
   {
     description:
-      "Where the user stands: the real totals per currency, every open account with its balance, its earmarks and its unallocated funds, and every open bucket with what it holds per currency. Closed accounts and buckets are left out.",
+      "Where the user stands: their settings with today's date, the real totals per currency, one estimated total in their home currency, every open account with its balance, its earmarks and its unallocated funds, and every open bucket with what it holds per currency. Closed accounts and buckets are left out.",
   },
 ) {}
 
@@ -42,18 +49,28 @@ export const OverviewLive = Overview.toLayer(
   Effect.gen(function* () {
     const ownedAccounts = yield* OwnedAccounts;
     const ownedBuckets = yield* OwnedBuckets;
+    const settings = yield* Settings;
+    const rates = yield* latestRates;
     return Effect.fn(function* () {
       const userId = yield* CurrentUser;
       const accounts = sortedAccounts(yield* ownedAccounts.get(userId).pipe(Effect.orDie));
       const buckets = sortedBuckets(yield* ownedBuckets.get(userId).pipe(Effect.orDie));
       const openAccounts = accounts.filter(({ closed }) => !closed);
+      const own = yield* settings.get(userId);
+      const totals = perCurrency(openAccounts).map(({ currency, decimals, things }) => ({
+        currency,
+        decimals,
+        balance: sumOf(things.map(({ balance }) => balance)),
+        unallocated: sumOf(things.map(({ unallocated }) => unallocated)),
+      }));
       return {
-        totals: perCurrency(openAccounts).map(({ currency, decimals, things }) => ({
-          currency,
-          decimals,
-          balance: sumOf(things.map(({ balance }) => balance)),
-          unallocated: sumOf(things.map(({ unallocated }) => unallocated)),
-        })),
+        settings: shownSettings(own, yield* DateTime.now),
+        totals,
+        estimatedTotal: estimatedTotal(
+          totals,
+          own.homeCurrency,
+          needsRates(totals, own.homeCurrency) ? yield* rates : {},
+        ),
         accounts: openAccounts.map((account) => shownAccount(account, buckets)),
         buckets: buckets
           .filter(({ closed }) => !closed)

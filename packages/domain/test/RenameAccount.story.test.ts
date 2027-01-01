@@ -25,6 +25,7 @@ import {
   nameOf,
   opened,
   savings,
+  noTimeZone,
   throughAgent,
 } from "./fixtures.ts";
 
@@ -41,7 +42,7 @@ const renamed = new AccountRenamed({ name: "Emergency", ...by });
 const freed = new AccountNameFreed({ accountId: savings.id });
 const claimed = new AccountNameClaimed({ accountId: savings.id });
 const givenSavings = given(savings, new AccountOpened(opened));
-const anaAsks = [as(ana), throughAgent] as const;
+const anaAsks = [as(ana), throughAgent, noTimeZone] as const;
 
 it.effect("an account gets another name and keeps everything else", () =>
   story(

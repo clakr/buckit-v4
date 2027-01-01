@@ -1,7 +1,6 @@
-import type * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { AgentId } from "./Agent.id.ts";
-import { CalendarDate, isAfter, isCalendarDate, latestDateAt } from "./CalendarDate.ts";
+import { CalendarDate, isAfter, isCalendarDate, type Today } from "./CalendarDate.ts";
 import { DateInFuture } from "./DateInFuture.rejection.ts";
 import { InvalidDate } from "./InvalidDate.rejection.ts";
 import { NoteTooLong } from "./NoteTooLong.rejection.ts";
@@ -42,18 +41,15 @@ export const noteRefusal = ({ note }: { readonly note?: string }): NoteTooLong |
     ? new NoteTooLong({ longest: longestNote })
     : undefined;
 
-export const dateRefusal = (
-  date: string,
-  now: DateTime.Utc,
-): InvalidDate | DateInFuture | undefined => {
+export const dateRefusal = (date: string, today: Today): InvalidDate | DateInFuture | undefined => {
   if (!isCalendarDate(date)) return new InvalidDate({ date });
-  const latest = latestDateAt(now);
+  const { latest } = today;
   return isAfter(date, latest) ? new DateInFuture({ date, latest }) : undefined;
 };
 
 /** What every entry must satisfy, whatever it records. */
 export const entryRefusal = (
   entry: EntryRequest,
-  now: DateTime.Utc,
+  today: Today,
 ): InvalidDate | DateInFuture | NoteTooLong | undefined =>
-  dateRefusal(entry.date, now) ?? noteRefusal(entry);
+  dateRefusal(entry.date, today) ?? noteRefusal(entry);

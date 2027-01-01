@@ -60,6 +60,7 @@ import {
   openedDollars,
   savings,
   throughAgent,
+  noTimeZone,
   tithes,
   trip,
   usedIn,
@@ -92,7 +93,7 @@ const released = (amount: number) =>
     earmarkedAfter: 0,
     date: today,
   });
-const anaAsks = [as(ana), throughAgent] as const;
+const anaAsks = [as(ana), throughAgent, noTimeZone] as const;
 
 /** Of the PHP 1,500.50 in savings, 1,400.00 is for tithes. */
 const givenTithes = [
@@ -631,6 +632,7 @@ it.effect("closing someone else's bucket is refused as if it did not exist", () 
     ...givenTithes,
     as(ben),
     throughAgent,
+    noTimeZone,
     Story.when(new CloseBucket({ ...request, ownerId: ben, accountIds: [] })),
     Story.rejected(new BucketNotFound({ bucket: tithes.id, similar: [] })),
     Story.when(new CloseBucket(request)),

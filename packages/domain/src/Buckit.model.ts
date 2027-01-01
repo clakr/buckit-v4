@@ -24,9 +24,11 @@ import { BucketNameClaim } from "./Bucket/BucketNameClaim.aggregate.ts";
 import { BucketRenaming } from "./Bucket/BucketRenaming.decision.ts";
 import { OwnedBuckets } from "./Bucket/OwnedBuckets.view.ts";
 import { Overview, OverviewLive } from "./Overview/Overview.query.ts";
+import { Settings } from "./Settings/Settings.aggregate.ts";
+import { SettingsDetails, SettingsDetailsLive } from "./Settings/SettingsDetails.query.ts";
 
 export class Buckit extends Domain.Model("Buckit", {
-  aggregates: [Account, AccountNameClaim, Bucket, BucketNameClaim],
+  aggregates: [Account, AccountNameClaim, Bucket, BucketNameClaim, Settings],
   decisions: [
     AccountOpening,
     AccountRenaming,
@@ -41,7 +43,15 @@ export class Buckit extends Domain.Model("Buckit", {
   ],
   views: [AccountSummary, OwnedAccounts, OwnedBuckets],
   projections: [EntryIndex],
-  queries: [AccountDetails, AccountList, EntryList, BucketDetails, BucketList, Overview],
+  queries: [
+    AccountDetails,
+    AccountList,
+    EntryList,
+    BucketDetails,
+    BucketList,
+    Overview,
+    SettingsDetails,
+  ],
 }) {}
 
 export const BuckitHandlers = Layer.mergeAll(
@@ -52,4 +62,5 @@ export const BuckitHandlers = Layer.mergeAll(
   BucketDetailsLive,
   BucketListLive,
   OverviewLive,
+  SettingsDetailsLive,
 );

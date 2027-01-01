@@ -28,6 +28,9 @@ import { ShownBucket } from "@buckit/domain/Bucket/shownBucket";
 import { BuckitApi } from "@buckit/domain/BuckitApi.api";
 import { Overview } from "@buckit/domain/Overview/Overview.query";
 import { NotSignedIn } from "@buckit/domain/Session.middleware";
+import { SetHomeCurrency } from "@buckit/domain/Settings/SetHomeCurrency.command";
+import { SetTimeZone } from "@buckit/domain/Settings/SetTimeZone.command";
+import { ShownSettings } from "@buckit/domain/Settings/shownSettings";
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -69,6 +72,9 @@ const { bucket: bucketInput } = inputOf(BucketDetails);
 
 const retryById =
   "To retry, give its ID: its old name may find nothing, or something else that has the name now.";
+
+const settingsNow =
+  "Ask the user which one they want: never guess it. Answers with the settings as they now stand.";
 
 const accountNow =
   "Answers with the account as it now stands. After a ConsistencyTimeout it is already recorded: send the same request again to see the account.";
@@ -152,6 +158,20 @@ const tools = Toolkit.make(
   })
     .annotate(Tool.Readonly, true)
     .annotate(Tool.OpenWorld, false),
+  writeTool(
+    "set_home_currency",
+    `${SetHomeCurrency.annotations.description} ${settingsNow}`,
+    { homeCurrency: SetHomeCurrency.fields.homeCurrency },
+    SetHomeCurrency.rejects,
+    ShownSettings,
+  ),
+  writeTool(
+    "set_time_zone",
+    `${SetTimeZone.annotations.description} ${settingsNow}`,
+    { timeZone: SetTimeZone.fields.timeZone },
+    SetTimeZone.rejects,
+    ShownSettings,
+  ),
   accountTool("record_money_in", RecordMoneyIn, { amount: RecordMoneyIn.fields.amount }),
   writeTool(
     "record_money_out",
@@ -424,6 +444,29 @@ const ToolsLive = tools.toLayer(
         function* () {
           const client = yield* buckit;
           return yield* client.Overview({});
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      set_home_currency: Effect.fn(
+        function* ({ requestId, homeCurrency }) {
+          const { userId } = yield* current;
+          const client = yield* buckit;
+          yield* client.SetHomeCurrency(
+            { ownerId: userId, homeCurrency },
+            { commandId: requestId },
+          );
+          return yield* client.SettingsDetails({});
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      set_time_zone: Effect.fn(
+        function* ({ requestId, timeZone }) {
+          const { userId } = yield* current;
+          const client = yield* buckit;
+          yield* client.SetTimeZone({ ownerId: userId, timeZone }, { commandId: requestId });
+          return yield* client.SettingsDetails({});
         },
         inProcess,
         Effect.scoped,

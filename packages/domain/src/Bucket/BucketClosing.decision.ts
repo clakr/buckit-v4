@@ -1,13 +1,13 @@
 import * as Domain from "@alchemy.run/domain";
-import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { Account } from "../Account/Account.aggregate.ts";
 import type { AccountId } from "../Account/Account.id.ts";
 import { DateBeforeOpening } from "../Account/DateBeforeOpening.rejection.ts";
 import { EarmarkReleased } from "../Account/EarmarkReleased.event.ts";
 import { heldFor } from "../Account/earmarks.ts";
-import { earliestDateAt, isAfter } from "../CalendarDate.ts";
+import { isAfter, type Today, todayFor } from "../CalendarDate.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
+import { CurrentTimeZone } from "../CurrentTimeZone.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { DatePassed } from "../DatePassed.rejection.ts";
 import { dateRefusal, entryOf } from "../Entry.ts";
@@ -29,10 +29,10 @@ export const areSameAccounts = (given: ReadonlyArray<AccountId>, used: ReadonlyA
   given.length === used.length && used.every((accountId) => given.includes(accountId));
 
 /** Why money can't be released on this date, as part of closing its bucket. */
-const releaseRefusal = (date: string, openings: ReadonlyArray<string>, now: DateTime.Utc) => {
-  const refusal = dateRefusal(date, now);
+const releaseRefusal = (date: string, openings: ReadonlyArray<string>, today: Today) => {
+  const refusal = dateRefusal(date, today);
   if (refusal !== undefined) return refusal;
-  const earliest = earliestDateAt(now);
+  const { earliest } = today;
   if (isAfter(earliest, date)) return new DatePassed({ date, earliest });
   const opened = openings.find((opening) => isAfter(opening, date));
   return opened === undefined ? undefined : new DateBeforeOpening({ date, opened });
@@ -77,7 +77,7 @@ export class BucketClosing extends Domain.Decision(CloseBucket, {
       const refusal = releaseRefusal(
         date,
         holding.map(({ state }) => state.opened),
-        now,
+        todayFor(yield* CurrentTimeZone, now),
       );
       if (refusal !== undefined) return yield* refusal;
     }

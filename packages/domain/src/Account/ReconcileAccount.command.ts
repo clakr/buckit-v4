@@ -8,6 +8,7 @@ import { InexactAmount } from "../InexactAmount.rejection.ts";
 import { InvalidDate } from "../InvalidDate.rejection.ts";
 import { NoteTooLong } from "../NoteTooLong.rejection.ts";
 import { Session } from "../Session.middleware.ts";
+import { UserTimeZone } from "../UserTimeZone.middleware.ts";
 import { AccountId } from "./Account.id.ts";
 import { AccountIsClosed } from "./AccountIsClosed.rejection.ts";
 import { AccountNotFound } from "./AccountNotFound.rejection.ts";
@@ -22,7 +23,7 @@ export class AccountReconciled extends Domain.Event("AccountReconciled", {
 export class ReconcileAccount extends Domain.Command(
   "ReconcileAccount",
   {
-    middleware: [Session],
+    middleware: [Session, UserTimeZone],
     input: {
       accountId: AccountId,
       balance: Schema.Finite.annotate({

@@ -4,7 +4,9 @@ import { whole } from "../Amount.ts";
 import { Bucket, isUsedIn, ownBucket } from "../Bucket/Bucket.aggregate.ts";
 import { BucketIsClosed } from "../Bucket/BucketIsClosed.rejection.ts";
 import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
+import { todayFor } from "../CalendarDate.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
+import { CurrentTimeZone } from "../CurrentTimeZone.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { entryOf } from "../Entry.ts";
 import { noteOf, recorded } from "../recorded.ts";
@@ -19,7 +21,8 @@ export class EarmarkMoving extends Domain.Decision(MoveEarmark, {
   decide: Effect.fn(function* ({ account, toBucket }, cmd, { now }) {
     const userId = yield* CurrentUser;
     const agentId = yield* CurrentAgent;
-    const state = accountFor(account.state, cmd, userId, now);
+    const today = todayFor(yield* CurrentTimeZone, now);
+    const state = accountFor(account.state, cmd, userId, today);
     if (state._tag !== "Open") return yield* state;
     const owned = ownBucket(toBucket.state, cmd.toBucketId, userId);
     if (owned._tag !== "Open") return yield* owned;

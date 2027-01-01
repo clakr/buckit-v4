@@ -5,6 +5,7 @@ import { BucketId } from "../Bucket/Bucket.id.ts";
 import { BucketIsClosed } from "../Bucket/BucketIsClosed.rejection.ts";
 import { entryFields } from "../Entry.ts";
 import { Session } from "../Session.middleware.ts";
+import { UserTimeZone } from "../UserTimeZone.middleware.ts";
 import { EarmarkOutcome } from "./earmarks.ts";
 import { recordMoneyInput, recordMoneyRejects } from "./recordMoney.ts";
 
@@ -28,7 +29,7 @@ export class BalanceExceeded extends Domain.Rejection(
 export class RecordMoneyOut extends Domain.Command(
   "RecordMoneyOut",
   {
-    middleware: [Session],
+    middleware: [Session, UserTimeZone],
     input: {
       ...recordMoneyInput,
       bucketId: Schema.optionalKey(BucketId),

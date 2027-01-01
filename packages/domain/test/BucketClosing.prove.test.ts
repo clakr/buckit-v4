@@ -4,6 +4,7 @@ import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { withClosed } from "../src/Account/earmarks.ts";
 import { areSameAccounts, BucketClosing } from "../src/Bucket/BucketClosing.decision.ts";
+import { earliestToday, latestToday } from "../src/CalendarDate.ts";
 
 // A bucket closes in a list of accounts, which the prover tries with up to two.
 it.effect(
@@ -12,7 +13,7 @@ it.effect(
     Effect.gen(function* () {
       const report = yield* Prove.decisionReport(BucketClosing, {
         source: "src/Bucket/BucketClosing.decision.ts",
-        opaque: [areSameAccounts, withClosed],
+        opaque: [earliestToday, latestToday, areSameAccounts, withClosed],
       });
       const verdicts = [report.schema, ...report.rules.map(({ verdict }) => verdict)];
       const kept = verdicts.every(({ _tag }) => _tag === "Proved" || _tag === "Bounded");

@@ -4,7 +4,7 @@ import { Currency } from "./Currency.ts";
 /** The unit that amounts are in. */
 export const unitFields = { currency: Currency, decimals: Schema.Int };
 
-interface Unit {
+export interface Unit {
   readonly currency: Currency;
   readonly decimals: number;
 }

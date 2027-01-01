@@ -11,7 +11,7 @@ A person who signs in to buckit.
 _Avoid_: Account, customer
 
 **Owner**:
-The one user an account, bucket or goal belongs to.
+The one user an account, bucket, goal or settings belong to.
 _Avoid_: Admin, creator
 
 **Member**:
@@ -29,6 +29,14 @@ _Avoid_: Counterparty, person, friend
 **Home Currency**:
 The currency a user sees estimated totals in.
 _Avoid_: Base currency, default currency
+
+**Settings**:
+What a user has chosen for themselves: their home currency and their time zone.
+_Avoid_: Preferences, profile, options
+
+**Time Zone**:
+Where a user's day starts and ends. It decides which date is today for them.
+_Avoid_: Location, region, offset
 
 ### Money you own
 
@@ -92,8 +100,16 @@ The history of every accepted change a user is allowed to see.
 _Avoid_: Audit log, statement, feed
 
 **Overview**:
-Where a user stands now: their open accounts and buckets, and the totals per currency.
+Where a user stands now: their settings, their open accounts and buckets, the totals per currency and the estimated total.
 _Avoid_: Dashboard, summary, net worth
+
+**Estimated Total**:
+What all of a user's money is worth in their home currency at the latest exchange rates. It is never a real amount.
+_Avoid_: Net worth, grand total, converted balance
+
+**Exchange Rate**:
+What one currency is worth in another on a date, as published. It is used only for estimates.
+_Avoid_: Conversion rate, price
 
 ### Setting money aside
 

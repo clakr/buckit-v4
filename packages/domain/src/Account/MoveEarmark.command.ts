@@ -8,6 +8,7 @@ import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
 import { entryFields } from "../Entry.ts";
 import { recordedReply } from "../recorded.ts";
 import { Session } from "../Session.middleware.ts";
+import { UserTimeZone } from "../UserTimeZone.middleware.ts";
 import { earmarkedFields } from "./earmarks.ts";
 import { recordMoneyInput, recordMoneyRejects } from "./recordMoney.ts";
 import { EarmarkExceeded } from "./ReleaseEarmark.command.ts";
@@ -30,7 +31,7 @@ export class SameBucket extends Domain.Rejection(
 export class MoveEarmark extends Domain.Command(
   "MoveEarmark",
   {
-    middleware: [Session],
+    middleware: [Session, UserTimeZone],
     input: { ...recordMoneyInput, fromBucketId: BucketId, toBucketId: BucketId },
     events: [EarmarkMoved, BucketUsedInAccount],
     rejects: [...recordMoneyRejects, BucketNotFound, BucketIsClosed, SameBucket, EarmarkExceeded],

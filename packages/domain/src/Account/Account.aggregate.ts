@@ -1,5 +1,4 @@
 import * as Domain from "@alchemy.run/domain";
-import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Schema from "effect/Schema";
@@ -8,9 +7,10 @@ import { AmountNotPositive } from "../AmountNotPositive.rejection.ts";
 import type { BucketId } from "../Bucket/Bucket.id.ts";
 import { BucketClosedInAccount } from "../Bucket/BucketClosedInAccount.event.ts";
 import { BucketIsClosed } from "../Bucket/BucketIsClosed.rejection.ts";
-import { CalendarDate, earliestDateAt, isAfter } from "../CalendarDate.ts";
+import { CalendarDate, isAfter, type Today, todayFor } from "../CalendarDate.ts";
 import { Currency } from "../Currency.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
+import { CurrentTimeZone } from "../CurrentTimeZone.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { DatePassed } from "../DatePassed.rejection.ts";
 import { entryOf, entryRefusal, noteRefusal } from "../Entry.ts";
@@ -115,9 +115,9 @@ type MovesMoney = RecordMoneyIn | RecordMoneyOut | EarmarkMoney | ReleaseEarmark
 export const accountEntryRefusal = (
   opened: string,
   cmd: MovesMoney | ReconcileAccount | TransferMoney,
-  now: DateTime.Utc,
+  today: Today,
 ) => {
-  const refusal = entryRefusal(cmd, now);
+  const refusal = entryRefusal(cmd, today);
   if (refusal !== undefined) return refusal;
   return isAfter(opened, cmd.date) ? new DateBeforeOpening({ date: cmd.date, opened }) : undefined;
 };
@@ -133,11 +133,11 @@ export const accountFor = (
   state: typeof AccountState.Type,
   cmd: MovesMoney,
   userId: UserId,
-  now: DateTime.Utc,
+  today: Today,
 ) => {
   const account = ownAccount(state, cmd.accountId, userId);
   if (account._tag !== "Open") return account;
-  return amountRefusal(cmd.amount) ?? accountEntryRefusal(account.opened, cmd, now) ?? account;
+  return amountRefusal(cmd.amount) ?? accountEntryRefusal(account.opened, cmd, today) ?? account;
 };
 
 /** Whether a balance and what is earmarked in it can both be exact, with what is left unallocated. */
@@ -288,7 +288,8 @@ export class Account extends Domain.Aggregate("Account", {
     RecordMoneyIn: Effect.fn(function* (state, cmd, { now }) {
       const userId = yield* CurrentUser;
       const agentId = yield* CurrentAgent;
-      const account = accountFor(state, cmd, userId, now);
+      const today = todayFor(yield* CurrentTimeZone, now);
+      const account = accountFor(state, cmd, userId, today);
       if (account._tag !== "Open") return yield* account;
       const balanceAfter = account.balance + whole(cmd.amount);
       if (!areExact(balanceAfter, account.earmarked)) {
@@ -305,7 +306,8 @@ export class Account extends Domain.Aggregate("Account", {
     RecordMoneyOut: Effect.fn(function* (state, cmd, { now }) {
       const userId = yield* CurrentUser;
       const agentId = yield* CurrentAgent;
-      const account = accountFor(state, cmd, userId, now);
+      const today = todayFor(yield* CurrentTimeZone, now);
+      const account = accountFor(state, cmd, userId, today);
       if (account._tag !== "Open") return yield* account;
       if (cmd.amount > account.balance) {
         return yield* new BalanceExceeded({ balance: account.balance, amount: cmd.amount });
@@ -332,12 +334,13 @@ export class Account extends Domain.Aggregate("Account", {
     ReconcileAccount: Effect.fn(function* (state, cmd, { now }) {
       const userId = yield* CurrentUser;
       const agentId = yield* CurrentAgent;
+      const today = todayFor(yield* CurrentTimeZone, now);
       const account = ownAccount(state, cmd.accountId, userId);
       if (account._tag !== "Open") return yield* account;
       if (!isExact(cmd.balance)) return yield* new InexactAmount({ amount: cmd.balance });
-      const refusal = accountEntryRefusal(account.opened, cmd, now);
+      const refusal = accountEntryRefusal(account.opened, cmd, today);
       if (refusal !== undefined) return yield* refusal;
-      const earliest = earliestDateAt(now);
+      const { earliest } = today;
       if (isAfter(earliest, cmd.date)) return yield* new DatePassed({ date: cmd.date, earliest });
       const difference = whole(cmd.balance) - account.balance;
       if (!isExact(difference)) return yield* new InexactAmount({ amount: difference });
@@ -387,7 +390,8 @@ export class Account extends Domain.Aggregate("Account", {
     ReleaseEarmark: Effect.fn(function* (state, cmd, { now }) {
       const userId = yield* CurrentUser;
       const agentId = yield* CurrentAgent;
-      const account = accountFor(state, cmd, userId, now);
+      const today = todayFor(yield* CurrentTimeZone, now);
+      const account = accountFor(state, cmd, userId, today);
       if (account._tag !== "Open") return yield* account;
       if (isClosedIn(account.closedBuckets, cmd.bucketId)) {
         return yield* new BucketIsClosed({ bucketId: cmd.bucketId });

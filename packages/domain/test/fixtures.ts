@@ -1,5 +1,7 @@
 import { CommandIdReused } from "@alchemy.run/domain";
 import { type Step, Story } from "@alchemy.run/domain/Story";
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { Account } from "../src/Account/Account.aggregate.ts";
 import { AccountId } from "../src/Account/Account.id.ts";
@@ -19,11 +21,18 @@ import { BucketCreated } from "../src/Bucket/CreateBucket.command.ts";
 import { BuckitHandlers } from "../src/Buckit.model.ts";
 import { Currency } from "../src/Currency.ts";
 import { CurrentAgent } from "../src/CurrentAgent.context.ts";
+import { CurrentTimeZone } from "../src/CurrentTimeZone.context.ts";
 import { CurrentUser } from "../src/CurrentUser.context.ts";
 import { UserId } from "../src/User.id.ts";
+import { FakeRateSource } from "./FakeRateSource.ts";
 import { MemoryEntryStore } from "./MemoryEntryStore.ts";
+import { MemoryRateStore } from "./MemoryRateStore.ts";
 
-export const handlers = BuckitHandlers.pipe(Layer.provide(MemoryEntryStore));
+export const handlersWith = (source: ReturnType<typeof FakeRateSource>) =>
+  BuckitHandlers.pipe(Layer.provide([MemoryEntryStore, MemoryRateStore, source]));
+
+/** The handlers for a story that never asks for exchange rates. */
+export const handlers = handlersWith(FakeRateSource());
 
 export const ana = UserId.make("user-ana");
 export const ben = UserId.make("user-ben");
@@ -35,6 +44,7 @@ export const trip = Bucket.ref(BucketId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7b
 
 export const as = (user: UserId) => Story.provide(CurrentUser, user);
 export const throughAgent = Story.provide(CurrentAgent, agent);
+export const noTimeZone = Story.provide(CurrentTimeZone, null);
 
 export const opened = {
   ownerId: ana,
@@ -123,3 +133,21 @@ export const givenTithesInSavings = [
 // Story.rejected takes only what a command declares, and the framework adds this one to them all.
 export const refusedAsReused = (commandId: string): Step =>
   Story.rejected(new CommandIdReused({ commandId }));
+
+/** Moves the time for commands and for queries, which a story's own clock leaves behind. */
+export const at = (time: string) => {
+  const millis = Date.parse(time);
+  const nanos = BigInt(millis) * 1_000_000n;
+  return [
+    Story.clock(time),
+    Story.provide(Clock.Clock, {
+      currentTimeMillisUnsafe: () => millis,
+      currentTimeMillis: Effect.succeed(millis),
+      currentTimeNanosUnsafe: () => nanos,
+      currentTimeNanos: Effect.succeed(nanos),
+      monotonicTimeNanosUnsafe: () => nanos,
+      monotonicTimeNanos: Effect.succeed(nanos),
+      sleep: () => Effect.void,
+    }),
+  ] as const;
+};

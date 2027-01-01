@@ -20,6 +20,7 @@ import {
   opened,
   savings,
   throughAgent,
+  noTimeZone,
 } from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
@@ -57,6 +58,7 @@ it.effect("an entry shows its account, user, agent, dates and note", () =>
     Story.clock("2026-01-20T08:30:00Z"),
     as(ana),
     throughAgent,
+    noTimeZone,
     Story.when(
       new RecordMoneyOut({
         accountId: savings.id,

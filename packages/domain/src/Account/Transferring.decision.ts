@@ -4,9 +4,10 @@ import { whole } from "../Amount.ts";
 import { Bucket, isUsedIn, ownBucket } from "../Bucket/Bucket.aggregate.ts";
 import { BucketId } from "../Bucket/Bucket.id.ts";
 import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
-import { isAfter } from "../CalendarDate.ts";
+import { isAfter, todayFor } from "../CalendarDate.ts";
 import type { Currency } from "../Currency.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
+import { CurrentTimeZone } from "../CurrentTimeZone.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { entryOf } from "../Entry.ts";
 import { noteOf, recorded } from "../recorded.ts";
@@ -51,6 +52,7 @@ export class Transferring extends Domain.Decision(TransferMoney, {
   decide: Effect.fn(function* ({ from, to, bucket }, cmd, { now }) {
     const userId = yield* CurrentUser;
     const agentId = yield* CurrentAgent;
+    const today = todayFor(yield* CurrentTimeZone, now);
     if (cmd.fromAccountId === cmd.toAccountId) return yield* new SameAccount();
     const sender = ownAccount(from.state, from.id, userId);
     if (sender._tag !== "Open") return yield* sender;
@@ -70,7 +72,7 @@ export class Transferring extends Domain.Decision(TransferMoney, {
       });
     }
     const bothOpened = isAfter(receiver.opened, sender.opened) ? receiver.opened : sender.opened;
-    const entryRefusal = accountEntryRefusal(bothOpened, cmd, now);
+    const entryRefusal = accountEntryRefusal(bothOpened, cmd, today);
     if (entryRefusal !== undefined) return yield* entryRefusal;
     if (cmd.amount > sender.balance) {
       return yield* new BalanceExceeded({ balance: sender.balance, amount: cmd.amount });

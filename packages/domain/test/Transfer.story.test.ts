@@ -43,6 +43,7 @@ import {
   openedDollars,
   savings,
   throughAgent,
+  noTimeZone,
   tithes,
   trip,
   usedIn,
@@ -72,7 +73,7 @@ const givenCurrencies = [
   ...given(cash, new AccountOpened(openedDollars)),
 ] as const;
 const forBucket = { ...request, bucketId: tithes.id };
-const anaAsks = [as(ana), throughAgent] as const;
+const anaAsks = [as(ana), throughAgent, noTimeZone] as const;
 
 const sent = new TransferSent({
   ...entry,

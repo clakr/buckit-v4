@@ -107,12 +107,15 @@
 - Once a user has set a time zone, "today" and "in the future" follow it, and the overview shows today's date there. Until then, a date is refused only when it is in the future everywhere.
 - Until a user has set a home currency, the overview shows no estimated total and says why.
 - The overview shows real amounts per currency and one estimated total in the home currency.
+- The estimated total shows the balance and how much of it is unallocated, like the real totals. Its date is that of the oldest exchange rate used.
 - A currency's real total is the balance of all open accounts in it, and how much of that is unallocated. An account whose unallocated funds are below zero lowers the unallocated total. Accounts whose currency had another number of decimals when they opened get a total of their own.
 - The overview gives each open bucket's totals per currency only. Each account in it already says which buckets it holds money for.
 
 ### Exchange rates
 
 - Rates are fetched daily and used only for estimates. They never change a recorded amount.
+- They are fetched when an overview needs them and the last fetch is a day old. When that fails or takes longer than five seconds, the last known rates are used, however old, and the next try is an hour later.
+- A currency without a rate is left out of the estimate and named. When nothing can be converted, the overview shows no estimate and says why.
 
 ## Technical choices
 
@@ -128,7 +131,8 @@
 - This repo's `.mcp.json` and `opencode.json` connect Claude Code and OpenCode to the local server.
 - Web: React, client-rendered, with TanStack Router and Query. Every page except sign-in requires a session. Other TanStack libraries are added when a screen needs them.
 - Sign-in: Better Auth with Google, for the web app and as the OAuth server for MCP. Users can revoke an agent. Sign-up is invite-only at first.
-- Exchange rates: Frankfurter API v2, cached.
+- Exchange rates: Frankfurter API v2, blended from its sources. One request gets the rates of all currencies to the euro, so it never shows which ones a user has. The last known rates are kept in Cloudflare KV, for all users together.
+- A command that checks a date gets the user's time zone from a middleware, which reads it from their settings.
 - TanStack Intent is set up in one of the first commits, to load the skills that packages ship.
 - Agents supported on day one: Claude Code and OpenCode, using Client ID Metadata Documents. Dynamic Client Registration is off.
 - Repository: a pnpm workspace with `domain`, `server` and `web` packages, in a public GitHub repo.

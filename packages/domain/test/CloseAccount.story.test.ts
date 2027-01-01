@@ -52,6 +52,7 @@ import {
   nameOf,
   opened,
   savings,
+  noTimeZone,
   throughAgent,
   tithes,
   trip,
@@ -67,7 +68,7 @@ const closed = new AccountClosed({ userId: ana, agentId: agent });
 const freed = new AccountNameFreed({ accountId: savings.id });
 const spent = (amount: number, balanceAfter: number) =>
   new MoneyOutRecorded({ ...entry, amount, balanceAfter });
-const anaAsks = [as(ana), throughAgent] as const;
+const anaAsks = [as(ana), throughAgent, noTimeZone] as const;
 
 const givenSavings = [
   Story.clock("2026-01-20T08:00:00Z"),
@@ -292,6 +293,7 @@ it.effect(
       ...givenClosed,
       as(ben),
       throughAgent,
+      noTimeZone,
       Story.when(new CloseAccount({ ...request, ownerId: ben })),
       Story.rejected(notFound),
       Story.when(new CloseAccount(request)),

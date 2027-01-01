@@ -9,6 +9,7 @@ import { Currency } from "../Currency.ts";
 import { entryFields, entryInput } from "../Entry.ts";
 import { recordedReply } from "../recorded.ts";
 import { Session } from "../Session.middleware.ts";
+import { UserTimeZone } from "../UserTimeZone.middleware.ts";
 import { AccountId } from "./Account.id.ts";
 import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
 import { EarmarkOutcome } from "./earmarks.ts";
@@ -57,7 +58,7 @@ export class ArrivedAmountDiffers extends Domain.Rejection(
 export class TransferMoney extends Domain.Command(
   "TransferMoney",
   {
-    middleware: [Session],
+    middleware: [Session, UserTimeZone],
     input: {
       fromAccountId: AccountId,
       toAccountId: AccountId,

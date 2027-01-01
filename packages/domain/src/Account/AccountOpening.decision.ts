@@ -2,8 +2,10 @@ import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import { isExact } from "../Amount.ts";
 import { BlankName } from "../BlankName.rejection.ts";
+import { todayFor } from "../CalendarDate.ts";
 import { decimalsOf, isCurrency } from "../Currency.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
+import { CurrentTimeZone } from "../CurrentTimeZone.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { entryOf, entryRefusal } from "../Entry.ts";
 import { InexactAmount } from "../InexactAmount.rejection.ts";
@@ -11,6 +13,7 @@ import { isBlank, isTooLong, longestName } from "../Name.ts";
 import { NameTooLong } from "../NameTooLong.rejection.ts";
 import { NotOwner } from "../NotOwner.rejection.ts";
 import { noteOf, recorded } from "../recorded.ts";
+import { UnknownCurrency } from "../UnknownCurrency.rejection.ts";
 import { isUuid } from "../Uuid.ts";
 import { Account } from "./Account.aggregate.ts";
 import { AccountNameClaim } from "./AccountNameClaim.aggregate.ts";
@@ -23,7 +26,6 @@ import {
   InvalidAccountId,
   NegativeOpeningBalance,
   OpenAccount,
-  UnknownCurrency,
 } from "./OpenAccount.command.ts";
 
 export class AccountOpening extends Domain.Decision(OpenAccount, {
@@ -35,6 +37,7 @@ export class AccountOpening extends Domain.Decision(OpenAccount, {
   decide: Effect.fn(function* ({ account, claim }, cmd, { now }) {
     const userId = yield* CurrentUser;
     const agentId = yield* CurrentAgent;
+    const today = todayFor(yield* CurrentTimeZone, now);
     if (cmd.ownerId !== userId) return yield* new NotOwner();
     if (!isUuid(cmd.accountId)) return yield* new InvalidAccountId({ accountId: cmd.accountId });
     if (account.state._tag !== "Unopened") {
@@ -52,7 +55,7 @@ export class AccountOpening extends Domain.Decision(OpenAccount, {
     if (cmd.openingBalance < 0) {
       return yield* new NegativeOpeningBalance({ openingBalance: cmd.openingBalance });
     }
-    const refusal = entryRefusal(cmd, now);
+    const refusal = entryRefusal(cmd, today);
     if (refusal !== undefined) return yield* refusal;
     return [
       account.record(

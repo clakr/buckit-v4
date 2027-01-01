@@ -111,3 +111,15 @@ Found on 2026-12-31 while building *Rename and close accounts and buckets*, on t
 - The proof of a transfer still holds in full, but takes about three times as long now that it reads the bucket. The proof of closing a bucket tries up to two accounts.
 - A retry that names a thing by its name can reach another thing that took the name since, and receipts don't protect that. Closing is final, so the tools tell the agent to retry with the ID.
 - The full test run takes about ten minutes. Proofs run side by side, so each has a time limit well above what it takes alone.
+
+## From showing an estimated total
+
+Found on 2027-01-01 while building *See one estimated total*, on the same version.
+
+- `Story.clock` moves the time for commands, but not for a query, which reads Effect's own clock. The `at` fixture moves both.
+- A story fails when a real external system was called and no step says so. Each story of the estimate therefore states every fetch and how it ended.
+- A story's fake clock lets a wait end at once, so the five-second limit on a fetch is covered, but not its length. Two overviews that fetch rates at the same moment aren't covered either.
+- A story doesn't run middleware. That a command gets the time zone from the user's settings was checked on the local server only.
+- A command whose middleware provides something needs it in every story, and the type check names each story that lacks it.
+- The prover can't follow time zones, and a check for whether one is set doubled the cases of every proof. `earliestToday` and `latestToday` are passed as `opaque`, and their dates are only compared.
+- A query can read an aggregate's latest state, so the settings need no view and are never behind a write.

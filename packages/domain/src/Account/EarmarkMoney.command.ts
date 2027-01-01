@@ -7,6 +7,7 @@ import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
 import { entryFields } from "../Entry.ts";
 import { recordedReply } from "../recorded.ts";
 import { Session } from "../Session.middleware.ts";
+import { UserTimeZone } from "../UserTimeZone.middleware.ts";
 import { earmarkedFields } from "./earmarks.ts";
 import { recordMoneyInput, recordMoneyRejects } from "./recordMoney.ts";
 
@@ -29,7 +30,7 @@ export class UnallocatedFundsExceeded extends Domain.Rejection(
 export class EarmarkMoney extends Domain.Command(
   "EarmarkMoney",
   {
-    middleware: [Session],
+    middleware: [Session, UserTimeZone],
     input: { ...recordMoneyInput, bucketId: BucketId },
     events: [MoneyEarmarked, BucketUsedInAccount],
     rejects: [...recordMoneyRejects, BucketNotFound, BucketIsClosed, UnallocatedFundsExceeded],

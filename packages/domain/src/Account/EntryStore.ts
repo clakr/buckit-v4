@@ -1,9 +1,9 @@
-import type * as Projection from "@alchemy.run/domain/Projection";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
 import { entryFields } from "../Entry.ts";
+import type { Runtime } from "../Runtime.ts";
 import { AccountId } from "./Account.id.ts";
 import { EarmarkChange } from "./earmarks.ts";
 import { EntryId } from "./Entry.id.ts";
@@ -56,8 +56,6 @@ export interface EntryPosition {
 export interface StoredEntry extends EntryPosition {
   readonly entry: typeof AccountEntry.Type;
 }
-
-type Runtime = Effect.Services<ReturnType<Projection.Handler<never>>>;
 
 /** Holds every account's entries so that they can be read by date. */
 export class EntryStore extends Context.Service<

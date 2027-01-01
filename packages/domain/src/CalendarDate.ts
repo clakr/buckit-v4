@@ -11,12 +11,30 @@ export const isCalendarDate = (text: string): boolean =>
     onSome: (date) => DateTime.formatIsoDateUtc(date) === text,
   });
 
-/** The date where the day starts first, at UTC+14. */
-export const latestDateAt = (now: DateTime.Utc): string =>
-  DateTime.formatIsoDateUtc(DateTime.addDuration(now, "14 hours"));
+export const todayIn = (timeZone: string, now: DateTime.Utc): string =>
+  DateTime.formatIsoDate(DateTime.makeZonedUnsafe(now, { timeZone }));
 
-/** The date where the day ends last, at UTC-12. */
-export const earliestDateAt = (now: DateTime.Utc): string =>
-  DateTime.formatIsoDateUtc(DateTime.subtractDuration(now, "12 hours"));
+/** Today's date in the user's time zone. Until they set one, the date where the day ends last, at UTC-12. */
+export const earliestToday = (timeZone: string | null, now: DateTime.Utc): string =>
+  timeZone === null
+    ? DateTime.formatIsoDateUtc(DateTime.subtractDuration(now, "12 hours"))
+    : todayIn(timeZone, now);
+
+/** Today's date in the user's time zone. Until they set one, the date where the day starts first, at UTC+14. */
+export const latestToday = (timeZone: string | null, now: DateTime.Utc): string =>
+  timeZone === null
+    ? DateTime.formatIsoDateUtc(DateTime.addDuration(now, "14 hours"))
+    : todayIn(timeZone, now);
+
+/** The dates that today can be for a user. */
+export interface Today {
+  readonly earliest: string;
+  readonly latest: string;
+}
+
+export const todayFor = (timeZone: string | null, now: DateTime.Utc): Today => ({
+  earliest: earliestToday(timeZone, now),
+  latest: latestToday(timeZone, now),
+});
 
 export const isAfter = (date: string, other: string): boolean => date > other;

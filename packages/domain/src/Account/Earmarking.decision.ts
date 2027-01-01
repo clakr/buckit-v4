@@ -3,7 +3,9 @@ import * as Effect from "effect/Effect";
 import { whole } from "../Amount.ts";
 import { Bucket, isUsedIn, ownBucket } from "../Bucket/Bucket.aggregate.ts";
 import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
+import { todayFor } from "../CalendarDate.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
+import { CurrentTimeZone } from "../CurrentTimeZone.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { entryOf } from "../Entry.ts";
 import { noteOf, recorded } from "../recorded.ts";
@@ -17,7 +19,8 @@ export class Earmarking extends Domain.Decision(EarmarkMoney, {
   decide: Effect.fn(function* ({ account, bucket }, cmd, { now }) {
     const userId = yield* CurrentUser;
     const agentId = yield* CurrentAgent;
-    const state = accountFor(account.state, cmd, userId, now);
+    const today = todayFor(yield* CurrentTimeZone, now);
+    const state = accountFor(account.state, cmd, userId, today);
     if (state._tag !== "Open") return yield* state;
     const owned = ownBucket(bucket.state, cmd.bucketId, userId);
     if (owned._tag !== "Open") return yield* owned;

@@ -6,6 +6,7 @@ import { heldFor, heldWith, withHeld } from "../src/Account/earmarks.ts";
 import { withPastEntry, withReversal } from "../src/Account/pastEntries.ts";
 import { Transferring } from "../src/Account/Transferring.decision.ts";
 import { isUsedIn, withAccount } from "../src/Bucket/Bucket.aggregate.ts";
+import { earliestToday, latestToday } from "../src/CalendarDate.ts";
 
 // What the named bucket holds is only compared or recorded, so the prover needn't look it up. What
 // all buckets hold together is still proved.
@@ -15,7 +16,17 @@ it.effect(
     Effect.gen(function* () {
       const report = yield* Prove.decisionReport(Transferring, {
         source: "src/Account/Transferring.decision.ts",
-        opaque: [withPastEntry, withReversal, withHeld, heldFor, heldWith, isUsedIn, withAccount],
+        opaque: [
+          earliestToday,
+          latestToday,
+          withPastEntry,
+          withReversal,
+          withHeld,
+          heldFor,
+          heldWith,
+          isUsedIn,
+          withAccount,
+        ],
       });
       const verdicts = [report.schema, ...report.rules.map(({ verdict }) => verdict)];
       const kept = verdicts.every(({ _tag }) => _tag === "Proved");
