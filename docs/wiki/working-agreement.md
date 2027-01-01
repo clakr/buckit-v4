@@ -17,3 +17,5 @@
 - On 2027-01-01, the user decided to record their real data on the dev server, and only there, until everything is settled, so that no second copy goes stale. This replaced the plan to start with real data on production. Agents test on the local server only.
 - On 2027-01-01, the user made ID-only closing the default. They also started a **Playbook**, kept outside this repo, for lessons they carry from one app to the next.
 - On 2027-01-01, the user had the dev server wiped before putting real data on it. Nothing recorded there from then on is a test.
+- On 2027-01-01, the user extended that to every write: none accepts a name, so that it is always sure which thing is meant.
+- On 2027-01-01, the user chose a command they run for taking the recorded history out, over a daily automatic backup. The backup can come later.

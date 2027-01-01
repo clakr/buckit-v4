@@ -91,7 +91,7 @@
 
 - One tool per action, plus an overview tool to call first.
 - A write tool answers with the thing as it now stands, so an agent sees what was really recorded.
-- Tools accept a name or an ID, except that closing takes only an ID. Closing is final and frees the name, so a retry by name could close something newer. A rename that is retried should give the ID for the same reason: the old name may find nothing, or something else that has the name now.
+- A tool that writes takes only IDs. A name can be changed or taken over by something newer, so an ID is the only sure way to say which account or bucket is meant. A tool that reads accepts a name or an ID, and every answer shows the ID.
 - Lists leave closed things out unless they are asked for.
 
 ### Activity log

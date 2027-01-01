@@ -70,14 +70,13 @@ const { _tag, ownerId, ...openAccountInput } = OpenAccount.fields;
 const { _tag: _, ...reverseEntryInput } = ReverseEntry.fields;
 const { _tag: __, ownerId: ___, ...createBucketInput } = CreateBucket.fields;
 const { _tag: ____, fromAccountId, toAccountId, bucketId, ...transferInput } = TransferMoney.fields;
-const { account: accountInput } = inputOf(AccountDetails);
-const { bucket: bucketInput } = inputOf(BucketDetails);
 
-const retryById =
-  "To retry, give its ID: its old name may find nothing, or something else that has the name now.";
-
-const onlyById =
-  "Closing is final and a name can be used again, so it takes only an ID. Look it up by name first if needed.";
+const accountIdInput = CloseAccount.fields.accountId.annotate({
+  description: "The account's ID, never its name. read_overview and list_accounts show it.",
+});
+const bucketIdInput = CloseBucket.fields.bucketId.annotate({
+  description: "The bucket's ID, never its name. list_buckets shows it.",
+});
 
 const settingsNow =
   "Ask the user which one they want: never guess it. Answers with the settings as they now stand.";
@@ -132,7 +131,7 @@ const writeTool = <
     .annotate(Tool.Idempotent, true)
     .annotate(Tool.OpenWorld, false);
 
-/** A tool that records an entry on an account given by its name or ID. */
+/** A tool that records an entry on an account. */
 const accountTool = <const Name extends string, Amounts extends Schema.Struct.Fields>(
   name: Name,
   command: typeof RecordMoneyIn | typeof ReconcileAccount,
@@ -142,16 +141,16 @@ const accountTool = <const Name extends string, Amounts extends Schema.Struct.Fi
     name,
     `${command.annotations.description} ${accountNow}`,
     {
-      ...inputOf(AccountDetails),
+      accountId: accountIdInput,
       ...amounts,
       date: command.fields.date,
       note: command.fields.note,
     },
-    [...command.rejects, ...rejectsOf(AccountDetails)],
+    [...command.rejects, AccountNotFound],
     ShownAccount,
   );
 
-/** A tool that changes what a bucket holds in an account, both given by their names or IDs. */
+/** A tool that changes what a bucket holds in an account. */
 const earmarkTool = <const Name extends string>(
   name: Name,
   command: typeof EarmarkMoney | typeof ReleaseEarmark,
@@ -160,13 +159,13 @@ const earmarkTool = <const Name extends string>(
     name,
     `${command.annotations.description} ${accountNow}`,
     {
-      ...inputOf(AccountDetails),
-      ...inputOf(BucketDetails),
+      accountId: accountIdInput,
+      bucketId: bucketIdInput,
       amount: command.fields.amount,
       date: command.fields.date,
       note: command.fields.note,
     },
-    [...command.rejects, ...rejectsOf(AccountDetails), ...rejectsOf(BucketDetails)],
+    [...command.rejects, AccountNotFound, BucketNotFound],
     ShownAccount,
   );
 
@@ -194,25 +193,25 @@ const tools = Toolkit.make(
     "record_money_out",
     `${RecordMoneyOut.annotations.description} ${accountNow}`,
     {
-      ...inputOf(AccountDetails),
+      accountId: accountIdInput,
       amount: RecordMoneyOut.fields.amount,
-      bucket: Schema.optionalKey(bucketInput),
+      bucketId: Schema.optionalKey(bucketIdInput),
       date: RecordMoneyOut.fields.date,
       note: RecordMoneyOut.fields.note,
     },
-    [...RecordMoneyOut.rejects, ...rejectsOf(AccountDetails), ...rejectsOf(BucketDetails)],
+    [...RecordMoneyOut.rejects, AccountNotFound, BucketNotFound],
     Schema.Struct({ ...ShownAccount.fields, ...RecordMoneyOut.reply.fields }),
   ),
   writeTool(
     "transfer_money",
     `${TransferMoney.annotations.description} Answers with both accounts as they now stand. After a ConsistencyTimeout the transfer is already recorded: send the same request again to see them.`,
     {
-      fromAccount: accountInput,
-      toAccount: accountInput,
-      bucket: Schema.optionalKey(bucketInput),
+      fromAccountId: accountIdInput,
+      toAccountId: accountIdInput,
+      bucketId: Schema.optionalKey(bucketIdInput),
       ...transferInput,
     },
-    [...TransferMoney.rejects, ...rejectsOf(AccountDetails), ...rejectsOf(BucketDetails)],
+    [...TransferMoney.rejects, AccountNotFound, BucketNotFound],
     Schema.Struct({ fromAccount: ShownAccount, toAccount: ShownAccount }),
   ),
   accountTool("reconcile_account", ReconcileAccount, { balance: ReconcileAccount.fields.balance }),
@@ -245,30 +244,28 @@ const tools = Toolkit.make(
     "move_earmark",
     `${MoveEarmark.annotations.description} ${accountNow}`,
     {
-      ...inputOf(AccountDetails),
-      fromBucket: bucketInput,
-      toBucket: bucketInput,
+      accountId: accountIdInput,
+      fromBucketId: bucketIdInput,
+      toBucketId: bucketIdInput,
       amount: MoveEarmark.fields.amount,
       date: MoveEarmark.fields.date,
       note: MoveEarmark.fields.note,
     },
-    [...MoveEarmark.rejects, ...rejectsOf(AccountDetails), ...rejectsOf(BucketDetails)],
+    [...MoveEarmark.rejects, AccountNotFound, BucketNotFound],
     ShownAccount,
   ),
   writeTool(
     "rename_bucket",
-    `${RenameBucket.annotations.description} ${bucketNow} ${retryById}`,
-    { bucket: bucketInput, name: RenameBucket.fields.name },
-    [...RenameBucket.rejects, ...rejectsOf(BucketDetails)],
+    `${RenameBucket.annotations.description} ${bucketNow}`,
+    { bucketId: bucketIdInput, name: RenameBucket.fields.name },
+    [...RenameBucket.rejects, BucketNotFound],
     ShownBucket,
   ),
   writeTool(
     "close_bucket",
     `${CloseBucket.annotations.description} ${bucketNow}`,
     {
-      bucketId: CloseBucket.fields.bucketId.annotate({
-        description: `The bucket's ID, never its name. ${onlyById}`,
-      }),
+      bucketId: bucketIdInput,
       date: CloseBucket.fields.date,
     },
     CloseBucket.rejects,
@@ -312,18 +309,16 @@ const tools = Toolkit.make(
   ),
   writeTool(
     "rename_account",
-    `${RenameAccount.annotations.description} ${accountNow} ${retryById}`,
-    { account: accountInput, name: RenameAccount.fields.name },
-    [...RenameAccount.rejects, ...rejectsOf(AccountDetails)],
+    `${RenameAccount.annotations.description} ${accountNow}`,
+    { accountId: accountIdInput, name: RenameAccount.fields.name },
+    [...RenameAccount.rejects, AccountNotFound],
     ShownAccount,
   ),
   writeTool(
     "close_account",
     `${CloseAccount.annotations.description} ${accountNow}`,
     {
-      accountId: CloseAccount.fields.accountId.annotate({
-        description: `The account's ID, never its name. ${onlyById}`,
-      }),
+      accountId: accountIdInput,
     },
     CloseAccount.rejects,
     ShownAccount,
@@ -402,11 +397,18 @@ const bucketAfter = Effect.fn(function* (
   );
 });
 
-/** The ID of the bucket that a request names, when it names one. */
-const namedBucket = Effect.fn(function* (client: BuckitClient, bucket: string | undefined) {
-  if (bucket === undefined) return {};
-  const { bucketId } = yield* client.BucketDetails({ bucket });
-  return { bucketId };
+/** The user's account with this ID. A name finds nothing, because it can move to another account. */
+const ownAccount = Effect.fn(function* (client: BuckitClient, accountId: AccountId) {
+  const accounts = yield* client.AccountList({ includeClosed: true });
+  const account = accounts.find((one) => one.accountId === accountId);
+  return account ?? (yield* new AccountNotFound({ account: accountId, similar: [] }));
+});
+
+/** The user's bucket with this ID, and never one with this name. */
+const ownBucket = Effect.fn(function* (client: BuckitClient, bucketId: BucketId) {
+  const buckets = yield* client.BucketList({ includeClosed: true });
+  const bucket = buckets.find((one) => one.bucketId === bucketId);
+  return bucket ?? (yield* new BucketNotFound({ bucket: bucketId, similar: [] }));
 });
 
 /**
@@ -441,18 +443,14 @@ const ToolsLive = tools.toLayer(
         Effect.provideContext(services),
       ),
     );
-    const onAccount = <Args extends { readonly account: string }, E, R>(
-      record: (
-        client: BuckitClient,
-        accountId: AccountId,
-        args: Args,
-      ) => Effect.Effect<Receipt, E, R>,
+    const onAccount = <Args extends { readonly accountId: AccountId }, E, R>(
+      record: (client: BuckitClient, args: Args) => Effect.Effect<Receipt, E, R>,
     ) =>
       Effect.fn(
         function* (args: Args) {
           const client = yield* buckit;
-          const { accountId } = yield* client.AccountDetails({ account: args.account });
-          return yield* accountAfter(client, accountId, yield* record(client, accountId, args));
+          yield* ownAccount(client, args.accountId);
+          return yield* accountAfter(client, args.accountId, yield* record(client, args));
         },
         inProcess,
         Effect.scoped,
@@ -502,46 +500,37 @@ const ToolsLive = tools.toLayer(
         inProcess,
         Effect.scoped,
       ),
-      record_money_in: onAccount((client, accountId, { requestId, account, ...input }) =>
-        client.RecordMoneyIn({ ...input, accountId }, { commandId: requestId }),
+      record_money_in: onAccount((client, { requestId, ...input }) =>
+        client.RecordMoneyIn(input, { commandId: requestId }),
       ),
       record_money_out: Effect.fn(
-        function* ({ requestId, account, bucket, ...input }) {
+        function* ({ requestId, ...input }) {
           const client = yield* buckit;
-          const { accountId } = yield* client.AccountDetails({ account });
-          const named = yield* namedBucket(client, bucket);
-          const receipt = yield* client.RecordMoneyOut(
-            { ...input, ...named, accountId },
-            { commandId: requestId },
-          );
-          return { ...(yield* accountAfter(client, accountId, receipt)), ...receipt.reply };
+          yield* ownAccount(client, input.accountId);
+          if (input.bucketId !== undefined) yield* ownBucket(client, input.bucketId);
+          const receipt = yield* client.RecordMoneyOut(input, { commandId: requestId });
+          return { ...(yield* accountAfter(client, input.accountId, receipt)), ...receipt.reply };
         },
         inProcess,
         Effect.scoped,
       ),
       transfer_money: Effect.fn(
-        function* ({ requestId, fromAccount, toAccount, bucket, ...input }) {
+        function* ({ requestId, ...asked }) {
           const client = yield* buckit;
-          const from = yield* client.AccountDetails({ account: fromAccount });
-          const to = yield* client.AccountDetails({ account: toAccount });
-          const named = yield* namedBucket(client, bucket);
-          const asked = {
-            ...input,
-            ...named,
-            fromAccountId: from.accountId,
-            toAccountId: to.accountId,
-          };
+          yield* ownAccount(client, asked.fromAccountId);
+          yield* ownAccount(client, asked.toAccountId);
+          if (asked.bucketId !== undefined) yield* ownBucket(client, asked.bucketId);
           const receipt = yield* client.TransferMoney(asked, { commandId: requestId });
           yield* unlessReused(
             requestId,
             "TransferMoney",
-            { ...asked, amountArrived: input.amountArrived ?? input.amount },
+            { ...asked, amountArrived: asked.amountArrived ?? asked.amount },
             receipt,
           );
           const [fromNow, toNow] = yield* accountsAfter(
             client,
-            from.accountId,
-            to.accountId,
+            asked.fromAccountId,
+            asked.toAccountId,
             receipt,
           );
           return { fromAccount: fromNow, toAccount: toNow };
@@ -549,8 +538,8 @@ const ToolsLive = tools.toLayer(
         inProcess,
         Effect.scoped,
       ),
-      reconcile_account: onAccount((client, accountId, { requestId, account, ...input }) =>
-        client.ReconcileAccount({ ...input, accountId }, { commandId: requestId }),
+      reconcile_account: onAccount((client, { requestId, ...input }) =>
+        client.ReconcileAccount(input, { commandId: requestId }),
       ),
       reverse_entry: Effect.fn(
         function* ({ requestId, ...input }) {
@@ -605,10 +594,9 @@ const ToolsLive = tools.toLayer(
         inProcess,
         Effect.scoped,
       ),
-      earmark_money: onAccount((client, accountId, { requestId, account, bucket, ...input }) =>
+      earmark_money: onAccount((client, { requestId, accountId, ...asked }) =>
         Effect.gen(function* () {
-          const { bucketId } = yield* client.BucketDetails({ bucket });
-          const asked = { ...input, bucketId };
+          yield* ownBucket(client, asked.bucketId);
           const receipt = yield* client.EarmarkMoney(
             { ...asked, accountId },
             { commandId: requestId },
@@ -617,34 +605,29 @@ const ToolsLive = tools.toLayer(
           return receipt;
         }),
       ),
-      release_earmark: onAccount((client, accountId, { requestId, account, bucket, ...input }) =>
+      release_earmark: onAccount((client, { requestId, ...input }) =>
         Effect.gen(function* () {
-          const { bucketId } = yield* client.BucketDetails({ bucket });
-          return yield* client.ReleaseEarmark(
-            { ...input, accountId, bucketId },
-            { commandId: requestId },
-          );
+          yield* ownBucket(client, input.bucketId);
+          return yield* client.ReleaseEarmark(input, { commandId: requestId });
         }),
       ),
-      move_earmark: onAccount(
-        (client, accountId, { requestId, account, fromBucket, toBucket, ...input }) =>
-          Effect.gen(function* () {
-            const from = yield* client.BucketDetails({ bucket: fromBucket });
-            const to = yield* client.BucketDetails({ bucket: toBucket });
-            const asked = { ...input, fromBucketId: from.bucketId, toBucketId: to.bucketId };
-            const receipt = yield* client.MoveEarmark(
-              { ...asked, accountId },
-              { commandId: requestId },
-            );
-            yield* unlessReused(requestId, "MoveEarmark", asked, receipt);
-            return receipt;
-          }),
+      move_earmark: onAccount((client, { requestId, accountId, ...asked }) =>
+        Effect.gen(function* () {
+          yield* ownBucket(client, asked.fromBucketId);
+          yield* ownBucket(client, asked.toBucketId);
+          const receipt = yield* client.MoveEarmark(
+            { ...asked, accountId },
+            { commandId: requestId },
+          );
+          yield* unlessReused(requestId, "MoveEarmark", asked, receipt);
+          return receipt;
+        }),
       ),
       rename_bucket: Effect.fn(
-        function* ({ requestId, bucket, name }) {
+        function* ({ requestId, bucketId, name }) {
           const { userId } = yield* SignIn;
           const client = yield* buckit;
-          const { bucketId, name: currentName } = yield* client.BucketDetails({ bucket });
+          const { name: currentName } = yield* ownBucket(client, bucketId);
           const receipt = yield* client.RenameBucket(
             { bucketId, ownerId: userId, currentName, name },
             { commandId: requestId },
@@ -659,12 +642,7 @@ const ToolsLive = tools.toLayer(
         function* ({ requestId, bucketId, ...input }) {
           const { userId } = yield* SignIn;
           const client = yield* buckit;
-          const buckets = yield* client.BucketList({ includeClosed: true });
-          const bucket = buckets.find((one) => one.bucketId === bucketId);
-          if (bucket === undefined) {
-            return yield* new BucketNotFound({ bucket: bucketId, similar: [] });
-          }
-          const currentName = bucket.name;
+          const { name: currentName } = yield* ownBucket(client, bucketId);
           let accountIds: ReadonlyArray<AccountId> = [];
           // Only the bucket knows every account it was used in, and it answers with them.
           while (true) {
@@ -718,10 +696,10 @@ const ToolsLive = tools.toLayer(
         Effect.scoped,
       ),
       rename_account: Effect.fn(
-        function* ({ requestId, account, name }) {
+        function* ({ requestId, accountId, name }) {
           const { userId } = yield* SignIn;
           const client = yield* buckit;
-          const { accountId, name: currentName } = yield* client.AccountDetails({ account });
+          const { name: currentName } = yield* ownAccount(client, accountId);
           const receipt = yield* client.RenameAccount(
             { accountId, ownerId: userId, currentName, name },
             { commandId: requestId },
@@ -736,13 +714,9 @@ const ToolsLive = tools.toLayer(
         function* ({ requestId, accountId }) {
           const { userId } = yield* SignIn;
           const client = yield* buckit;
-          const accounts = yield* client.AccountList({ includeClosed: true });
-          const account = accounts.find((one) => one.accountId === accountId);
-          if (account === undefined) {
-            return yield* new AccountNotFound({ account: accountId, similar: [] });
-          }
+          const { name: currentName } = yield* ownAccount(client, accountId);
           const receipt = yield* client.CloseAccount(
-            { accountId, ownerId: userId, currentName: account.name },
+            { accountId, ownerId: userId, currentName },
             { commandId: requestId },
           );
           yield* unlessReused(requestId, "CloseAccount", {}, receipt);
