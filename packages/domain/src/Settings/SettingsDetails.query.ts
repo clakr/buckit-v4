@@ -16,7 +16,7 @@ export class SettingsDetails extends Domain.Query(
     // Changing a setting is followed by this, so it waits until a backup would hold the change.
     waitsFor: [SettingsHistory],
   },
-  { description: "The user's home currency and time zone, and today's date there." },
+  { description: "The user's home currencies and time zone, and today's date there." },
 ) {}
 
 export const SettingsDetailsLive = SettingsDetails.toLayer(

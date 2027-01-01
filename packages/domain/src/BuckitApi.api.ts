@@ -21,7 +21,7 @@ export class BuckitApi extends Domain.Api(
       "EarmarkMoney",
       "ReleaseEarmark",
       "MoveEarmark",
-      "SetHomeCurrency",
+      "SetHomeCurrencies",
       "SetTimeZone",
     ],
     views: [],

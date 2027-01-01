@@ -19,15 +19,17 @@ const Estimate = Schema.Struct({
 });
 
 const NoEstimate = Schema.Struct({
-  missingBecause: Schema.Literals(["noHomeCurrency", "noRates"]).annotate({
-    description:
-      "noHomeCurrency: the user hasn't set one yet. noRates: there is no exchange rate to convert any of the money with.",
+  currency: Currency,
+  missingBecause: Schema.Literal("noRates").annotate({
+    description: "There is no exchange rate to convert any of the money with.",
   }),
 });
 
-export const EstimatedTotal = Schema.Union([Estimate, NoEstimate]).annotate({
+export const EstimatedTotal = Schema.Union([Estimate, NoEstimate]);
+
+export const EstimatedTotals = Schema.Array(EstimatedTotal).annotate({
   description:
-    "An estimate, not a real amount: every currency's total converted to the home currency at the latest exchange rates, and added up. Always say that it is an estimate and give the date of its rates. When there is none, it says why.",
+    "One for each home currency, in the user's order, and none until they set one. Each is all of the user's money again, so never add them up. It is an estimate, not a real amount: every currency's total converted to the home currency at the latest exchange rates, and added up. Always say that it is an estimate and give the date of its rates. When there is none in a home currency, it says why.",
 });
 
 interface RealTotal extends Unit {
@@ -35,16 +37,18 @@ interface RealTotal extends Unit {
   readonly unallocated: number;
 }
 
-/** Whether any of the totals needs an exchange rate to count towards the estimate. */
-export const needsRates = (totals: ReadonlyArray<RealTotal>, homeCurrency: Unit | null): boolean =>
-  homeCurrency !== null && totals.some(({ currency }) => currency !== homeCurrency.currency);
-
-export const estimatedTotal = (
+/** Whether any of the totals needs an exchange rate to count towards one of the estimates. */
+export const needsRates = (
   totals: ReadonlyArray<RealTotal>,
-  homeCurrency: Unit | null,
+  homeCurrencies: ReadonlyArray<Unit>,
+): boolean =>
+  homeCurrencies.some((home) => totals.some(({ currency }) => currency !== home.currency));
+
+const estimatedTotal = (
+  totals: ReadonlyArray<RealTotal>,
+  homeCurrency: Unit,
   rates: ExchangeRates,
 ): typeof EstimatedTotal.Type => {
-  if (homeCurrency === null) return { missingBecause: "noHomeCurrency" };
   const homeRate = rates[homeCurrency.currency];
   const converted = totals.flatMap((total) => {
     const scale = 10 ** (homeCurrency.decimals - total.decimals);
@@ -54,7 +58,8 @@ export const estimatedTotal = (
     const factor = (scale * homeRate.perEuro) / rate.perEuro;
     return [{ ...total, factor, dates: [rate.date, homeRate.date] }];
   });
-  if (converted.length === 0 && totals.length > 0) return { missingBecause: "noRates" };
+  if (converted.length === 0 && totals.length > 0)
+    return { currency: homeCurrency.currency, missingBecause: "noRates" };
   const counted = new Set(converted.map(({ currency }) => currency));
   const [ratesFrom] = converted.flatMap(({ dates }) => dates).sort();
   return {
@@ -70,3 +75,10 @@ export const estimatedTotal = (
     ),
   };
 };
+
+export const estimatedTotals = (
+  totals: ReadonlyArray<RealTotal>,
+  homeCurrencies: ReadonlyArray<Unit>,
+  rates: ExchangeRates,
+): typeof EstimatedTotals.Type =>
+  homeCurrencies.map((homeCurrency) => estimatedTotal(totals, homeCurrency, rates));

@@ -19,7 +19,8 @@ import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
 import { BucketClosed } from "../Bucket/CloseBucket.command.ts";
 import { BucketCreated } from "../Bucket/CreateBucket.command.ts";
 import { BucketRenamed } from "../Bucket/RenameBucket.command.ts";
-import { HomeCurrencySet } from "../Settings/SetHomeCurrency.command.ts";
+import { HomeCurrencySet } from "../Settings/HomeCurrencySet.event.ts";
+import { HomeCurrenciesSet } from "../Settings/SetHomeCurrencies.command.ts";
 import { TimeZoneSet } from "../Settings/SetTimeZone.command.ts";
 
 /** Every event each kind of thing records. An event missing here would be missing from a backup. */
@@ -42,7 +43,7 @@ export const recordedEvents = {
   AccountNameClaim: [AccountNameClaimed, AccountNameFreed],
   Bucket: [BucketCreated, BucketRenamed, BucketUsedInAccount, BucketClosed],
   BucketNameClaim: [BucketNameClaimed, BucketNameFreed],
-  Settings: [HomeCurrencySet, TimeZoneSet],
+  Settings: [HomeCurrencySet, HomeCurrenciesSet, TimeZoneSet],
 } as const;
 
 const allEvents = [

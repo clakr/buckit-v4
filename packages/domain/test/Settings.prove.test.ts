@@ -15,10 +15,15 @@ it.effect(
         opaque: [decimalsOf, isCurrency, isTimeZone],
       });
       const verdicts = [
-        ...report.commands.map(({ schema }) => schema),
-        ...report.transitions.flatMap(({ commands }) => commands.map(({ verdict }) => verdict)),
+        ...report.commands.map(({ command, schema }) => ({ command, verdict: schema })),
+        ...report.transitions.flatMap(({ commands }) => commands),
       ];
-      const kept = verdicts.every(({ _tag }) => _tag === "Proved");
+      // A list is tried with up to two currencies, which the prover calls bounded.
+      const kept = verdicts.every(
+        ({ command, verdict }) =>
+          verdict._tag === "Proved" ||
+          (command === "SetHomeCurrencies" && verdict._tag === "Bounded"),
+      );
       expect(kept, Prove.render(report)).toBe(true);
       expect(report.commands).toHaveLength(2);
       expect(report.transitions).toHaveLength(3);

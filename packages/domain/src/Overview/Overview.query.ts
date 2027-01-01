@@ -11,9 +11,9 @@ import { CurrentUser } from "../CurrentUser.context.ts";
 import { latestRates } from "../ExchangeRate/latestRates.ts";
 import { perCurrency, sumOf, Total, unitFields } from "../perCurrency.ts";
 import { Session } from "../Session.middleware.ts";
-import { Settings } from "../Settings/Settings.aggregate.ts";
+import { homeCurrenciesOf, Settings } from "../Settings/Settings.aggregate.ts";
 import { ShownSettings, shownSettings } from "../Settings/shownSettings.ts";
-import { EstimatedTotal, estimatedTotal, needsRates } from "./estimatedTotal.ts";
+import { EstimatedTotals, estimatedTotals, needsRates } from "./estimatedTotal.ts";
 
 export class Overview extends Domain.Query(
   "Overview",
@@ -32,7 +32,7 @@ export class Overview extends Domain.Query(
           }),
         }),
       ).annotate({ description: "What all open accounts hold together in each currency." }),
-      estimatedTotal: EstimatedTotal,
+      estimatedTotals: EstimatedTotals,
       accounts: Schema.Array(ShownAccount),
       buckets: Schema.Array(
         Schema.Struct({ ...NamedBucket.fields, totals: ShownBucket.fields.totals }),
@@ -41,7 +41,7 @@ export class Overview extends Domain.Query(
   },
   {
     description:
-      "Where the user stands: their settings with today's date, the real totals per currency, one estimated total in their home currency, every open account with its balance, its earmarks and its unallocated funds, and every open bucket with what it holds per currency. Closed accounts and buckets are left out.",
+      "Where the user stands: their settings with today's date, the real totals per currency, one estimated total in each of their home currencies, every open account with its balance, its earmarks and its unallocated funds, and every open bucket with what it holds per currency. Closed accounts and buckets are left out.",
   },
 ) {}
 
@@ -57,6 +57,7 @@ export const OverviewLive = Overview.toLayer(
       const buckets = sortedBuckets(yield* ownedBuckets.get(userId).pipe(Effect.orDie));
       const openAccounts = accounts.filter(({ closed }) => !closed);
       const own = yield* settings.get(userId);
+      const homeCurrencies = homeCurrenciesOf(own);
       const totals = perCurrency(openAccounts).map(({ currency, decimals, things }) => ({
         currency,
         decimals,
@@ -66,10 +67,10 @@ export const OverviewLive = Overview.toLayer(
       return {
         settings: shownSettings(own, yield* DateTime.now),
         totals,
-        estimatedTotal: estimatedTotal(
+        estimatedTotals: estimatedTotals(
           totals,
-          own.homeCurrency,
-          needsRates(totals, own.homeCurrency) ? yield* rates : {},
+          homeCurrencies,
+          needsRates(totals, homeCurrencies) ? yield* rates : {},
         ),
         accounts: openAccounts.map((account) => shownAccount(account, buckets)),
         buckets: buckets

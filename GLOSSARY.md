@@ -47,11 +47,11 @@ Someone a user owes or is owed by, known only by name. A contact is not a user.
 _Avoid_: Counterparty, person, friend
 
 **Home Currency**:
-The currency a user sees estimated totals in.
+A currency a user sees an estimated total in. A user can have several, and none of them is the main one.
 _Avoid_: Base currency, default currency
 
 **Settings**:
-What a user has chosen for themselves: their home currency and their time zone.
+What a user has chosen for themselves: their home currencies and their time zone.
 _Avoid_: Preferences, profile, options
 
 **Time Zone**:
@@ -120,11 +120,11 @@ The history of every accepted change a user is allowed to see.
 _Avoid_: Audit log, statement, feed
 
 **Overview**:
-Where a user stands now: their settings, their open accounts and buckets, the totals per currency and the estimated total.
+Where a user stands now: their settings, their open accounts and buckets, the totals per currency and the estimated totals.
 _Avoid_: Dashboard, summary, net worth
 
 **Estimated Total**:
-What all of a user's money is worth in their home currency at the latest exchange rates. It is never a real amount.
+What all of a user's money is worth in one of their home currencies at the latest exchange rates. It is never a real amount.
 _Avoid_: Net worth, grand total, converted balance
 
 **Exchange Rate**:

@@ -179,3 +179,11 @@ Found on 2027-01-01 on a throwaway server with made-up users, since removed. It 
 - beta.88 was the newest release. buckit doesn't run on beta.87, which lacks features it uses. Preview builds install from `https://pkg.alchemy.run/<package>/branch:main`.
 - The next release needs two changes in buckit. Several instances under one name in `reads` must be declared as `Schema.Array(Account)`, in `BucketClosing`. And `transitions` can no longer read the current user, so the rules about who did something must read it from the events. The test left those rules out.
 - Not covered: a real amount of history, a deployment while something is being recorded, and going back to an older version.
+
+## From changing a setting that was already recorded
+
+Found on 2027-01-01 while building *Have several home currencies*, on 2.0.0-beta.88.
+
+- An event that no command records anymore stays readable when the aggregate names it in `events`. Its `evolve` was left as it was, so a story that starts from it gets the same state as one stored before the change.
+- The new field in the state is optional. On the local server, settings stored by the old code were read and changed by the new code without being set again.
+- `Prove.report` calls a command that takes a list `Bounded`, as it tries up to two items.

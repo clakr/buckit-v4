@@ -13,7 +13,7 @@ import {
 } from "../src/ExchangeRate/ExchangeRateSource.external.ts";
 import type { EstimatedTotal } from "../src/Overview/estimatedTotal.ts";
 import { Overview } from "../src/Overview/Overview.query.ts";
-import { HomeCurrencySet } from "../src/Settings/SetHomeCurrency.command.ts";
+import { HomeCurrenciesSet } from "../src/Settings/SetHomeCurrencies.command.ts";
 import { TimeZoneSet } from "../src/Settings/SetTimeZone.command.ts";
 import { Settings } from "../src/Settings/Settings.aggregate.ts";
 import { FakeRateSource } from "./FakeRateSource.ts";
@@ -59,8 +59,11 @@ const nextRates = {
 const storyWith = (...answers: Parameters<typeof FakeRateSource>) =>
   Story.make(Buckit, { layer: handlersWith(FakeRateSource(...answers)) });
 
+const givenHomeCurrencies = (
+  ...homeCurrencies: (typeof HomeCurrenciesSet.Type)["homeCurrencies"]
+) => Story.given(Settings.ref(ana), new HomeCurrenciesSet({ homeCurrencies, ...by }));
 const givenHomeCurrency = (currency: Currency, decimals = 2) =>
-  Story.given(Settings.ref(ana), new HomeCurrencySet({ currency, decimals, ...by }));
+  givenHomeCurrencies({ currency, decimals });
 
 const openedYen = {
   ...opened,
@@ -70,8 +73,8 @@ const openedYen = {
   openingBalance: 1_000,
 };
 
-const estimate = (estimatedTotal: typeof EstimatedTotal.Type) =>
-  Story.query(Overview, {}, { estimatedTotal });
+const estimate = (...estimatedTotals: ReadonlyArray<typeof EstimatedTotal.Type>) =>
+  Story.query(Overview, {}, { estimatedTotals });
 
 const asked = Story.call(ExchangeRateSource.latest, undefined);
 const fetched = (latest: ExchangeRates) =>
@@ -81,7 +84,7 @@ const notFetched = [
   Story.failed(ExchangeRateSource.latest, new RatesUnavailable()),
 ] as const;
 
-it.effect("without a home currency the overview shows no estimate and says why", () =>
+it.effect("without a home currency the overview shows no estimate", () =>
   storyWith()(
     ...given(savings, new AccountOpened(opened)),
     as(ana),
@@ -89,8 +92,8 @@ it.effect("without a home currency the overview shows no estimate and says why",
       Overview,
       {},
       {
-        settings: { homeCurrency: null, timeZone: null, today: null },
-        estimatedTotal: { missingBecause: "noHomeCurrency" },
+        settings: { homeCurrencies: [], timeZone: null, today: null },
+        estimatedTotals: [],
       },
     ),
   ),
@@ -105,7 +108,7 @@ it.effect("the overview shows the user's settings and today's date in their time
     Story.query(
       Overview,
       {},
-      { settings: { homeCurrency: PHP, timeZone: "Asia/Manila", today: "2026-01-21" } },
+      { settings: { homeCurrencies: [PHP], timeZone: "Asia/Manila", today: "2026-01-21" } },
     ),
   ),
 );
@@ -126,14 +129,16 @@ it.effect(
         {},
         {
           // PHP 1,500.50 + USD 100.00 at 50 + JPY 1,000 at 0.40, of which PHP 1,400.00 is for tithes.
-          estimatedTotal: {
-            currency: PHP,
-            decimals: 2,
-            balance: 690_050,
-            unallocated: 550_050,
-            ratesFrom: "2026-01-17",
-            leftOut: [],
-          },
+          estimatedTotals: [
+            {
+              currency: PHP,
+              decimals: 2,
+              balance: 690_050,
+              unallocated: 550_050,
+              ratesFrom: "2026-01-17",
+              leftOut: [],
+            },
+          ],
           totals: [
             { currency: JPY, decimals: 0, balance: 1_000, unallocated: 1_000 },
             { currency: PHP, decimals: 2, balance: 150_050, unallocated: 10_050 },
@@ -262,7 +267,51 @@ it.effect("when no total can be converted, the overview shows no estimate and sa
     givenHomeCurrency(PHP),
     ...at("2026-01-20T18:00:00Z"),
     as(ana),
-    estimate({ missingBecause: "noRates" }),
+    estimate({ currency: PHP, missingBecause: "noRates" }),
+    ...notFetched,
+  ),
+);
+
+it.effect("each home currency gets its own estimate of all the money, from one fetch", () =>
+  storyWith(rates)(
+    ...given(savings, new AccountOpened(opened)),
+    ...given(cash, new AccountOpened(openedDollars)),
+    givenHomeCurrencies({ currency: USD, decimals: 2 }, { currency: PHP, decimals: 2 }),
+    ...at("2026-01-20T18:00:00Z"),
+    as(ana),
+    // PHP 1,500.50 and USD 100.00, at 50.
+    estimate(
+      {
+        currency: USD,
+        decimals: 2,
+        balance: 13_001,
+        unallocated: 13_001,
+        ratesFrom: "2026-01-19",
+        leftOut: [],
+      },
+      {
+        currency: PHP,
+        decimals: 2,
+        balance: 650_050,
+        unallocated: 650_050,
+        ratesFrom: "2026-01-19",
+        leftOut: [],
+      },
+    ),
+    ...fetched(rates),
+  ),
+);
+
+it.effect("one home currency can have an estimate while another has none", () =>
+  storyWith("fails")(
+    ...given(savings, new AccountOpened(opened)),
+    givenHomeCurrencies({ currency: USD, decimals: 2 }, { currency: PHP, decimals: 2 }),
+    ...at("2026-01-20T18:00:00Z"),
+    as(ana),
+    estimate(
+      { currency: USD, missingBecause: "noRates" },
+      { currency: PHP, decimals: 2, balance: 150_050, unallocated: 150_050, leftOut: [] },
+    ),
     ...notFetched,
   ),
 );
@@ -280,10 +329,10 @@ it.effect("when the very first fetch fails, the next try is an hour later too", 
     ...givenDollars,
     as(ana),
     ...at("2026-01-20T08:00:00Z"),
-    estimate({ missingBecause: "noRates" }),
+    estimate({ currency: PHP, missingBecause: "noRates" }),
     ...notFetched,
     ...at("2026-01-20T08:59:59Z"),
-    estimate({ missingBecause: "noRates" }),
+    estimate({ currency: PHP, missingBecause: "noRates" }),
     ...at("2026-01-20T09:00:00Z"),
     inPesos(500_000, "2026-01-19"),
     ...fetched(rates),

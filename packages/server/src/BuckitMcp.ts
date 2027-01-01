@@ -30,7 +30,7 @@ import { ShownBucket } from "@buckit/domain/Bucket/shownBucket";
 import { BuckitApi } from "@buckit/domain/BuckitApi.api";
 import { Overview } from "@buckit/domain/Overview/Overview.query";
 import { Session } from "@buckit/domain/Session.middleware";
-import { SetHomeCurrency } from "@buckit/domain/Settings/SetHomeCurrency.command";
+import { SetHomeCurrencies } from "@buckit/domain/Settings/SetHomeCurrencies.command";
 import { SetTimeZone } from "@buckit/domain/Settings/SetTimeZone.command";
 import { ShownSettings } from "@buckit/domain/Settings/shownSettings";
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
@@ -175,10 +175,10 @@ const tools = Toolkit.make(
     success: Overview.definition.success,
   }),
   writeTool(
-    "set_home_currency",
-    `${SetHomeCurrency.annotations.description} ${settingsNow}`,
-    { homeCurrency: SetHomeCurrency.fields.homeCurrency },
-    SetHomeCurrency.rejects,
+    "set_home_currencies",
+    `${SetHomeCurrencies.annotations.description} ${settingsNow}`,
+    { homeCurrencies: SetHomeCurrencies.fields.homeCurrencies },
+    SetHomeCurrencies.rejects,
     ShownSettings,
   ),
   writeTool(
@@ -473,12 +473,12 @@ const ToolsLive = tools.toLayer(
         inProcess,
         Effect.scoped,
       ),
-      set_home_currency: Effect.fn(
-        function* ({ requestId, homeCurrency }) {
+      set_home_currencies: Effect.fn(
+        function* ({ requestId, homeCurrencies }) {
           const { userId } = yield* SignIn;
           const client = yield* buckit;
-          const receipt = yield* client.SetHomeCurrency(
-            { ownerId: userId, homeCurrency },
+          const receipt = yield* client.SetHomeCurrencies(
+            { ownerId: userId, homeCurrencies },
             { commandId: requestId },
           );
           return yield* client.SettingsDetails({}, { atLeast: reached(receipt) });

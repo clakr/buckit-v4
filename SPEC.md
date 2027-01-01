@@ -103,11 +103,11 @@
 
 ### Totals and dates
 
-- Each user has a home currency and a time zone.
+- Each user has any number of home currencies and a time zone. Setting home currencies replaces the whole list and keeps its order.
 - Once a user has set a time zone, "today" and "in the future" follow it, and the overview shows today's date there. Until then, a date is refused only when it is in the future everywhere.
-- Until a user has set a home currency, the overview shows no estimated total and says why.
-- The overview shows real amounts per currency and one estimated total in the home currency.
-- The estimated total shows the balance and how much of it is unallocated, like the real totals. Its date is that of the oldest exchange rate used.
+- Until a user has set a home currency, the overview shows no estimated total.
+- The overview shows real amounts per currency and one estimated total in each home currency. Each of those is all of the user's money, so they are never added up.
+- An estimated total shows the balance and how much of it is unallocated, like the real totals. Its date is that of the oldest exchange rate used.
 - A currency's real total is the balance of all open accounts in it, and how much of that is unallocated. An account whose unallocated funds are below zero lowers the unallocated total. Accounts whose currency had another number of decimals when they opened get a total of their own.
 - The overview gives each open bucket's totals per currency only. Each account in it already says which buckets it holds money for.
 
@@ -115,7 +115,7 @@
 
 - Rates are fetched daily and used only for estimates. They never change a recorded amount.
 - They are fetched when an overview needs them and the last fetch is a day old. When that fails or takes longer than five seconds, the last known rates are used, however old, and the next try is an hour later.
-- A currency without a rate is left out of the estimate and named. When nothing can be converted, the overview shows no estimate and says why.
+- A currency without a rate is left out of the estimate and named. When nothing can be converted to a home currency, the overview shows no estimate in it and says why.
 
 ## Technical choices
 

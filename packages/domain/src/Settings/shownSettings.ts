@@ -2,12 +2,12 @@ import type * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { CalendarDate, todayIn } from "../CalendarDate.ts";
 import { Currency } from "../Currency.ts";
-import type { SettingsState } from "./Settings.aggregate.ts";
+import { homeCurrenciesOf, type SettingsState } from "./Settings.aggregate.ts";
 
 /** A user's settings as they read them, with the date it is for them now. */
 export const ShownSettings = Schema.Struct({
-  homeCurrency: Schema.NullOr(Currency).annotate({
-    description: "The currency of the estimated total. Null until the user sets it.",
+  homeCurrencies: Schema.Array(Currency).annotate({
+    description: "The currencies of the estimated totals. Empty until the user sets them.",
   }),
   timeZone: Schema.NullOr(Schema.String).annotate({
     description: "An IANA name. Null until the user sets it.",
@@ -19,10 +19,10 @@ export const ShownSettings = Schema.Struct({
 });
 
 export const shownSettings = (
-  { homeCurrency, timeZone }: typeof SettingsState.Type,
+  settings: typeof SettingsState.Type,
   now: DateTime.Utc,
 ): typeof ShownSettings.Type => ({
-  homeCurrency: homeCurrency === null ? null : homeCurrency.currency,
-  timeZone,
-  today: timeZone === null ? null : todayIn(timeZone, now),
+  homeCurrencies: homeCurrenciesOf(settings).map(({ currency }) => currency),
+  timeZone: settings.timeZone,
+  today: settings.timeZone === null ? null : todayIn(settings.timeZone, now),
 });
