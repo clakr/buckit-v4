@@ -3,12 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "backup:dev": "node packages/server/scripts/backup.ts dev",
     "build": "pnpm --filter @buckit/web build",
     "check": "tsc -b && pnpm lint && oxfmt --check",
     "deploy:dev": "pnpm build && alchemy deploy --stage dev",
     "dev": "pnpm build && alchemy dev",
     "format": "oxfmt",
     "lint": "oxlint",
+    "restore:dev": "pnpm build && node packages/server/scripts/restore.ts dev",
     "test": "pnpm -r test"
   },
   "devDependencies": {
@@ -22,7 +24,8 @@
     "effect": "catalog:",
     "oxfmt": "^0.85.0",
     "oxlint": "^1.100.0",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "wrangler": "^4.177.0"
   },
   "engines": {
     "node": ">=24"

@@ -150,6 +150,19 @@ Found on 2027-01-01 while building *Connect and revoke agents*, with Better Auth
 - Better Auth keeps the email address from the first sign-in. `overrideUserInfoOnSignIn` updates it at each one, which the invite list check relies on.
 - Better Auth answers `/oauth2/authorize` with JSON unless the request is a page navigation, which matters when testing it with a script.
 
+## From backing up and restoring
+
+Found on 2027-01-01 on a throwaway server with made-up users, since removed.
+
+- Five projections, one for each kind of thing, copy every event into D1 as it is recorded. Added to a server that already had history, they received all of it at deployment. A type check fails when a thing records an event that its projection leaves out.
+- An aggregate's `import` records past events again with their own times. Entry IDs are made from an event's place, so they stay the same. It refuses a thing that already has other events.
+- A server was backed up, destroyed, deployed empty and restored. Every overview, account, bucket and entry read back identical for two users, apart from the order of two accounts with the same name. Old entries could be reversed, and a backup of the restored server was the same as the one it came from. 94 events took about a minute.
+- A secret read through `Config` inside the Worker stays on it when a later deployment no longer has it. The restore key is therefore set in `Hosting.ts`, from where it does go away.
+- A projection runs a moment after a write, and retries while D1 is down. A backup could miss what it hadn't copied yet, without noticing. The lists that follow every write therefore name these projections in `waitsFor`. That made a write about half a second slower.
+- On a deployed server, recording money in took about 2.4 seconds, an earmark 3.3 and a transfer 4.6. Reading a list took 0.5.
+- An import with a command ID it has seen answers with its first receipt, whatever the events. Restoring a longer backup over a shorter one would have skipped events that way, so the ID names how many events the batch holds.
+- Cloudflare's own point-in-time recovery of a Durable Object doesn't suit this: a restored aggregate reuses places that its views have already seen.
+
 ## Already reported to Alchemy
 
 Checked on 2027-01-01.

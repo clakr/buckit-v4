@@ -23,12 +23,16 @@ import { BucketList, BucketListLive } from "./Bucket/BucketList.query.ts";
 import { BucketNameClaim } from "./Bucket/BucketNameClaim.aggregate.ts";
 import { BucketRenaming } from "./Bucket/BucketRenaming.decision.ts";
 import { OwnedBuckets } from "./Bucket/OwnedBuckets.view.ts";
+import { histories, HistoryLive } from "./History/History.projection.ts";
 import { Overview, OverviewLive } from "./Overview/Overview.query.ts";
 import { Settings } from "./Settings/Settings.aggregate.ts";
 import { SettingsDetails, SettingsDetailsLive } from "./Settings/SettingsDetails.query.ts";
 
+/** Every kind of thing that records events. */
+export const recording = [Account, AccountNameClaim, Bucket, BucketNameClaim, Settings] as const;
+
 export class Buckit extends Domain.Model("Buckit", {
-  aggregates: [Account, AccountNameClaim, Bucket, BucketNameClaim, Settings],
+  aggregates: recording,
   decisions: [
     AccountOpening,
     AccountRenaming,
@@ -42,7 +46,7 @@ export class Buckit extends Domain.Model("Buckit", {
     TransferReversal,
   ],
   views: [AccountSummary, OwnedAccounts, OwnedBuckets],
-  projections: [EntryIndex],
+  projections: [EntryIndex, ...histories],
   queries: [
     AccountDetails,
     AccountList,
@@ -61,6 +65,7 @@ export const BuckitHandlers = Layer.mergeAll(
   EntryListLive,
   BucketDetailsLive,
   BucketListLive,
+  HistoryLive,
   OverviewLive,
   SettingsDetailsLive,
 );

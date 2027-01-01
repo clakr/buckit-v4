@@ -1,0 +1,76 @@
+import * as Domain from "@alchemy.run/domain";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import { Account } from "../Account/Account.aggregate.ts";
+import { AccountNameClaim } from "../Account/AccountNameClaim.aggregate.ts";
+import { Bucket } from "../Bucket/Bucket.aggregate.ts";
+import { BucketNameClaim } from "../Bucket/BucketNameClaim.aggregate.ts";
+import { Settings } from "../Settings/Settings.aggregate.ts";
+import { HistoryStore } from "./HistoryStore.ts";
+import { type PastEvent, recordedEvents } from "./recordedEvents.ts";
+
+export class AccountHistory extends Domain.Projection("AccountHistory", {
+  from: [Account],
+  key: Account,
+  on: recordedEvents.Account,
+}) {}
+
+export class AccountNameClaimHistory extends Domain.Projection("AccountNameClaimHistory", {
+  from: [AccountNameClaim],
+  key: AccountNameClaim,
+  on: recordedEvents.AccountNameClaim,
+}) {}
+
+export class BucketHistory extends Domain.Projection("BucketHistory", {
+  from: [Bucket],
+  key: Bucket,
+  on: recordedEvents.Bucket,
+}) {}
+
+export class BucketNameClaimHistory extends Domain.Projection("BucketNameClaimHistory", {
+  from: [BucketNameClaim],
+  key: BucketNameClaim,
+  on: recordedEvents.BucketNameClaim,
+}) {}
+
+export class SettingsHistory extends Domain.Projection("SettingsHistory", {
+  from: [Settings],
+  key: Settings,
+  on: recordedEvents.Settings,
+}) {}
+
+/** Together, these copy everything that is recorded. */
+export const histories = [
+  AccountHistory,
+  AccountNameClaimHistory,
+  BucketHistory,
+  BucketNameClaimHistory,
+  SettingsHistory,
+] as const;
+
+interface Recorded {
+  readonly event: PastEvent["event"];
+  readonly envelope: { readonly stream: string; readonly seq: number; readonly at: DateTime.Utc };
+}
+
+const toStore = Effect.gen(function* () {
+  const { store } = yield* HistoryStore;
+  return (batch: ReadonlyArray<Recorded>) =>
+    store(
+      batch.map(({ event, envelope }) => ({
+        stream: envelope.stream,
+        place: envelope.seq,
+        recordedAt: DateTime.formatIso(envelope.at),
+        event,
+      })),
+    );
+});
+
+export const HistoryLive = Layer.mergeAll(
+  AccountHistory.toLayer(toStore),
+  AccountNameClaimHistory.toLayer(toStore),
+  BucketHistory.toLayer(toStore),
+  BucketNameClaimHistory.toLayer(toStore),
+  SettingsHistory.toLayer(toStore),
+);

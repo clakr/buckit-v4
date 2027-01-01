@@ -16,7 +16,7 @@ Before editing files for a substantial task:
 - Read `SPEC.md` before changing behaviour. It holds scope, rules and technical choices.
 - Stories in `packages/domain/test` define behaviour. Write or change the story first.
 - Don't write ADRs. A new term goes in `GLOSSARY.md`, a rule in a story, anything else in `SPEC.md`.
-- The dev server holds the user's real data. Test on the local server only, and ask before anything that could lose or change what is recorded on dev.
+- The dev server holds the user's real data. Test on the local server, or on a throwaway one when it has to be deployed, and ask before anything that could lose or change what is recorded on dev.
 - Run `pnpm format` before you finish. It also sorts imports.
 - Check a change with `pnpm check` and `pnpm test`. `pnpm check` covers types, lint and formatting.
 - Type assertions (`as`, `!`) are refused by the linter; `as const` is fine. Narrow the type instead of disabling the rule.

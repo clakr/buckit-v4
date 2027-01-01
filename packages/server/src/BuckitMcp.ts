@@ -352,6 +352,18 @@ interface Receipt {
   readonly version: number;
 }
 
+/** What a write committed, when it reached several things at once. */
+interface Commits {
+  readonly commits: ReadonlyArray<Receipt>;
+}
+
+/** How far each thing that a write reached has to be before the write shows everywhere. */
+const reached = (receipt: Receipt | Commits) =>
+  ("commits" in receipt ? receipt.commits : [receipt]).map(({ stream, version }) => ({
+    stream,
+    version,
+  }));
+
 const accountIn = (accounts: ReadonlyArray<typeof ShownAccount.Type>, accountId: AccountId) =>
   Effect.fromNullishOr(accounts.find((account) => account.accountId === accountId)).pipe(
     Effect.orDie,
@@ -360,11 +372,11 @@ const accountIn = (accounts: ReadonlyArray<typeof ShownAccount.Type>, accountId:
 const accountAfter = Effect.fn(function* (
   client: BuckitClient,
   accountId: AccountId,
-  { stream, version }: Receipt,
+  receipt: Receipt | Commits,
 ) {
   const accounts = yield* client.AccountList(
     { includeClosed: true },
-    { atLeast: { stream, version } },
+    { atLeast: reached(receipt) },
   );
   return yield* accountIn(accounts, accountId);
 });
@@ -374,11 +386,11 @@ const accountsAfter = Effect.fn(function* (
   client: BuckitClient,
   one: AccountId,
   other: AccountId,
-  { commits }: { readonly commits: ReadonlyArray<Receipt> },
+  receipt: Commits,
 ) {
   const accounts = yield* client.AccountList(
     { includeClosed: true },
-    { atLeast: commits.map(({ stream, version }) => ({ stream, version })) },
+    { atLeast: reached(receipt) },
   );
   return [yield* accountIn(accounts, one), yield* accountIn(accounts, other)] as const;
 });
@@ -386,12 +398,9 @@ const accountsAfter = Effect.fn(function* (
 const bucketAfter = Effect.fn(function* (
   client: BuckitClient,
   bucketId: BucketId,
-  { commits }: { readonly commits: ReadonlyArray<Receipt> },
+  receipt: Commits,
 ) {
-  const buckets = yield* client.BucketList(
-    { includeClosed: true },
-    { atLeast: commits.map(({ stream, version }) => ({ stream, version })) },
-  );
+  const buckets = yield* client.BucketList({ includeClosed: true }, { atLeast: reached(receipt) });
   return yield* Effect.fromNullishOr(buckets.find((bucket) => bucket.bucketId === bucketId)).pipe(
     Effect.orDie,
   );
@@ -444,7 +453,7 @@ const ToolsLive = tools.toLayer(
       ),
     );
     const onAccount = <Args extends { readonly accountId: AccountId }, E, R>(
-      record: (client: BuckitClient, args: Args) => Effect.Effect<Receipt, E, R>,
+      record: (client: BuckitClient, args: Args) => Effect.Effect<Receipt | Commits, E, R>,
     ) =>
       Effect.fn(
         function* (args: Args) {
@@ -468,11 +477,11 @@ const ToolsLive = tools.toLayer(
         function* ({ requestId, homeCurrency }) {
           const { userId } = yield* SignIn;
           const client = yield* buckit;
-          yield* client.SetHomeCurrency(
+          const receipt = yield* client.SetHomeCurrency(
             { ownerId: userId, homeCurrency },
             { commandId: requestId },
           );
-          return yield* client.SettingsDetails({});
+          return yield* client.SettingsDetails({}, { atLeast: reached(receipt) });
         },
         inProcess,
         Effect.scoped,
@@ -481,8 +490,11 @@ const ToolsLive = tools.toLayer(
         function* ({ requestId, timeZone }) {
           const { userId } = yield* SignIn;
           const client = yield* buckit;
-          yield* client.SetTimeZone({ ownerId: userId, timeZone }, { commandId: requestId });
-          return yield* client.SettingsDetails({});
+          const receipt = yield* client.SetTimeZone(
+            { ownerId: userId, timeZone },
+            { commandId: requestId },
+          );
+          return yield* client.SettingsDetails({}, { atLeast: reached(receipt) });
         },
         inProcess,
         Effect.scoped,

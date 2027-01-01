@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { OwnedBuckets, sortedBuckets } from "../Bucket/OwnedBuckets.view.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
+import { histories } from "../History/History.projection.ts";
 import { Session } from "../Session.middleware.ts";
 import { EntryIndex } from "./EntryIndex.projection.ts";
 import { OwnedAccounts, sortedAccounts } from "./OwnedAccounts.view.ts";
@@ -18,8 +19,9 @@ export class AccountList extends Domain.Query(
       }),
     },
     success: Schema.Array(ShownAccount),
-    // Every write is followed by this list, so it also waits until the new entry can be listed.
-    waitsFor: [OwnedAccounts, EntryIndex],
+    // Every write is followed by this list, so it also waits until the new entry can be listed
+    // and a backup would hold it.
+    waitsFor: [OwnedAccounts, EntryIndex, ...histories],
   },
   {
     description:

@@ -10,16 +10,24 @@ import * as Layer from "effect/Layer";
 import { Auth } from "./Auth.ts";
 import { BuckitMcp } from "./BuckitMcp.ts";
 import { D1EntryStore } from "./D1EntryStore.ts";
+import { D1HistoryStore } from "./D1HistoryStore.ts";
 import { FrankfurterRateSource } from "./FrankfurterRateSource.ts";
 import { hosting } from "./Hosting.ts";
 import { KvRateStore } from "./KvRateStore.ts";
+import { Restore } from "./Restore.ts";
 
 const Rates = FrankfurterRateSource.pipe(Layer.provide(FetchHttpClient.layer));
 
 const BuckitLive = UserTimeZoneLive.pipe(
   Layer.provideMerge(Buckit.layer(BuckitHandlers)),
   Layer.provide(
-    Layer.mergeAll(DomainCloudflare.layerDurableObjects(), D1EntryStore, KvRateStore, Rates),
+    Layer.mergeAll(
+      DomainCloudflare.layerDurableObjects(),
+      D1EntryStore,
+      D1HistoryStore,
+      KvRateStore,
+      Rates,
+    ),
   ),
   Layer.merge(Auth.layer),
 );
@@ -36,6 +44,7 @@ const AuthRoutes = Layer.unwrap(
 const Routes = Layer.mergeAll(
   BuckitMcp,
   AuthRoutes,
+  Restore,
   HttpRouter.add("GET", "/api/health", HttpServerResponse.text("ok")),
 );
 

@@ -30,6 +30,14 @@ _Avoid_: Bot, assistant, client
 An agent a user has approved, which can act for them until they revoke it.
 _Avoid_: Authorized app, integration, consent
 
+**Backup**:
+A file with everything that was ever recorded on one server, and whose it is.
+_Avoid_: Export, dump, snapshot
+
+**Restore**:
+To fill an empty server from a backup.
+_Avoid_: Import, recover
+
 **Revoke**:
 To end a connected agent's access. What it recorded stays.
 _Avoid_: Disconnect, remove, delete

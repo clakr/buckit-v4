@@ -136,6 +136,11 @@
 - A user approves an agent once, on a page that shows who is asking and where the browser goes next. A connected agent can do everything its user can. It stays connected until it is revoked, or needs to reconnect after 30 days without use. Signing out of the web app doesn't end it: the agent renews its access by itself.
 - An agent is the software, not the computer it runs on: revoking Claude Code revokes it on every computer. Its ID is the address of its Client ID Metadata Document, and every entry it makes shows that ID.
 - Access tokens are random and looked up at every request, instead of readable on their own. That costs a database read and makes revoking work from the next request on.
+- `pnpm backup:dev` saves a backup of the dev server in `backups`, which git ignores because it holds real financial data. Make one before every deployment that changes the model or upgrades Alchemy. A backup holds every recorded event with its own time and place, who the users are and which Google account each signs in with. It leaves out sessions, sign-in tokens and connected agents.
+- Every event is also copied into D1, in a table that only backups read. A write answers once its events are copied, so a backup holds every write that an agent was told succeeded.
+- `pnpm restore:dev <file>` deploys the code as it is checked out and fills an empty dev server from a backup. IDs, dates and history stay the same. Users sign in again and reconnect their agents, and have to be on the invite list still. It first checks that this code can read the whole backup, and refuses a server that holds anything else. The server takes a restore only with a key made up for it, and the command takes that key away at the end, also after Ctrl-C. If the command is killed outright, the next deployment does.
+- Tests that need a deployed server run on a throwaway one with made-up users, never on dev.
+- After a restore, request IDs from before it are forgotten, so a write from back then must not be retried.
 - Secrets and the invite list come from `.env`, which is never committed. `.env.example` names them. A deployment stores them as secrets on the server, so changing the invite list takes a new deployment.
 - Exchange rates: Frankfurter API v2, blended from its sources. One request gets the rates of all currencies to the euro, so it never shows which ones a user has. The last known rates are kept in Cloudflare KV, for all users together.
 - A command that checks a date gets the user's time zone from a middleware, which reads it from their settings.
@@ -158,10 +163,6 @@ Overview, accounts, buckets, goals, debts, distributions, activity, settings and
 3. Sign-in and deployment, then real money. History carries forward from here.
 4. Goals, debts, distributions, sharing and the activity log.
 5. The web app.
-
-## Verify early
-
-- That the recorded history can be taken out of a deployed server, in case an upgrade goes wrong.
 
 ## Later
 

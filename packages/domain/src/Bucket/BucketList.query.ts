@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import { EntryIndex } from "../Account/EntryIndex.projection.ts";
 import { OwnedAccounts, sortedAccounts } from "../Account/OwnedAccounts.view.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
+import { histories } from "../History/History.projection.ts";
 import { Session } from "../Session.middleware.ts";
 import { OwnedBuckets, sortedBuckets } from "./OwnedBuckets.view.ts";
 import { ShownBucket, shownBucket } from "./shownBucket.ts";
@@ -18,8 +19,9 @@ export class BucketList extends Domain.Query(
       }),
     },
     success: Schema.Array(ShownBucket),
-    // Closing a bucket is followed by this list, so it also waits until its releases can be listed.
-    waitsFor: [OwnedBuckets, OwnedAccounts, EntryIndex],
+    // Writes about buckets are followed by this list, so it also waits until the releases of a
+    // closing can be listed and a backup would hold what was written.
+    waitsFor: [OwnedBuckets, OwnedAccounts, EntryIndex, ...histories],
   },
   {
     description:

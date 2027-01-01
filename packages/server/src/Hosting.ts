@@ -1,8 +1,10 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { AlchemyContext } from "alchemy/AlchemyContext";
 import { Stack } from "alchemy/Stack";
+import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import { restoreEnv } from "./Restore.ts";
 import { standInEnv } from "./StandIn.ts";
 
 /** Holds the address people reach the server at. */
@@ -20,8 +22,9 @@ export const hosting = Effect.gen(function* () {
   if (context.value.dev) return { env: { ...env, ...standInEnv } };
 
   const { stage } = yield* Stack;
+  const restoreKey = yield* Config.option(Config.Redacted("RESTORE_KEY")).pipe(Effect.orDie);
   const domain = domains[stage];
   return domain === undefined
     ? yield* Effect.die(`Buckit has no address for the stage "${stage}"`)
-    : { env, domain, workersDev: false };
+    : { env: { ...env, ...restoreEnv(restoreKey) }, domain, workersDev: false };
 });

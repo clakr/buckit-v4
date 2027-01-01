@@ -7,3 +7,5 @@ dist
 *.tsbuildinfo
 .DS_Store
 .tsbuild
+# Holds real financial data.
+backups
