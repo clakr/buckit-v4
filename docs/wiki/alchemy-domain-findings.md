@@ -109,7 +109,7 @@ Found on 2026-12-31 while building *Rename and close accounts and buckets*, on t
 - A view keyed by something other than its source needs that key in every event it reads. That is why a renamed or closed bucket's event names its owner.
 - On the local server, a transfer, an earmark and a closing of the same bucket were sent at once, eight times. Nothing stayed behind.
 - The proof of a transfer still holds in full, but takes about three times as long now that it reads the bucket. The proof of closing a bucket tries up to two accounts.
-- A retry that names a thing by its name can reach another thing that took the name since, and receipts don't protect that. Closing is final, so the tools tell the agent to retry with the ID.
+- A retry that names a thing by its name can reach another thing that took the name since, and receipts don't protect that. Closing is final, so the tools told the agent to retry with the ID. Since 2027-01-01 they take nothing else.
 - The full test run takes about ten minutes. Proofs run side by side, so each has a time limit well above what it takes alone.
 
 ## From showing an estimated total
@@ -149,3 +149,10 @@ Found on 2027-01-01 while building *Connect and revoke agents*, with Better Auth
 - An agent that was given a code just before it was revoked can still trade it for tokens within ten minutes. They don't work, but would if the user approves that same agent again.
 - Better Auth keeps the email address from the first sign-in. `overrideUserInfoOnSignIn` updates it at each one, which the invite list check relies on.
 - Better Auth answers `/oauth2/authorize` with JSON unless the request is a page navigation, which matters when testing it with a script.
+
+## Already reported to Alchemy
+
+Checked on 2027-01-01.
+
+- [#3987](https://github.com/alchemy-run/alchemy/issues/3987), open: a decision answers a reused command ID with its first receipt, whatever the input. Once it is fixed, `unlessReused` in `BuckitMcp.ts` may no longer be needed.
+- [#3937](https://github.com/alchemy-run/alchemy/issues/3937), open: `Prove.report` can't find the second of two decisions.

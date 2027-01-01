@@ -14,3 +14,5 @@
 - On 2027-01-01, the user chose the domain and agreed to a dev deployment on their Cloudflare account, as part of *Sign in on a deployed dev server*. That ends the wait for a domain. Production hasn't been agreed to.
 - On 2027-01-01, the user said the dev server's address may appear in this repo. They also had the agent add the redirect address in Google's console and test the sign-in in their own browser.
 - On 2027-01-01, the user let the agent connect Claude Code and OpenCode on their computer to the dev server and approve them in their own browser, with both connections removed afterwards.
+- On 2027-01-01, the user decided to record their real data on the dev server, and only there, until everything is settled, so that no second copy goes stale. This replaced the plan to start with real data on production. Agents test on the local server only.
+- On 2027-01-01, the user made ID-only closing the default. They also started a **Playbook**, kept outside this repo, for lessons they carry from one app to the next.

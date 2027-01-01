@@ -2,6 +2,7 @@ import * as Domain from "@alchemy.run/domain";
 import type { AccountId } from "@buckit/domain/Account/Account.id";
 import { AccountDetails } from "@buckit/domain/Account/AccountDetails.query";
 import { AccountList } from "@buckit/domain/Account/AccountList.query";
+import { AccountNotFound } from "@buckit/domain/Account/AccountNotFound.rejection";
 import { CloseAccount } from "@buckit/domain/Account/CloseAccount.command";
 import { EarmarkMoney } from "@buckit/domain/Account/EarmarkMoney.command";
 import { accountIdOf, type EntryId } from "@buckit/domain/Account/Entry.id";
@@ -21,6 +22,7 @@ import { TransferMoney } from "@buckit/domain/Account/TransferMoney.command";
 import type { BucketId } from "@buckit/domain/Bucket/Bucket.id";
 import { BucketDetails } from "@buckit/domain/Bucket/BucketDetails.query";
 import { BucketList } from "@buckit/domain/Bucket/BucketList.query";
+import { BucketNotFound } from "@buckit/domain/Bucket/BucketNotFound.rejection";
 import { CloseBucket } from "@buckit/domain/Bucket/CloseBucket.command";
 import { CreateBucket } from "@buckit/domain/Bucket/CreateBucket.command";
 import { RenameBucket } from "@buckit/domain/Bucket/RenameBucket.command";
@@ -73,6 +75,9 @@ const { bucket: bucketInput } = inputOf(BucketDetails);
 
 const retryById =
   "To retry, give its ID: its old name may find nothing, or something else that has the name now.";
+
+const onlyById =
+  "Closing is final and a name can be used again, so it takes only an ID. Look it up by name first if needed.";
 
 const settingsNow =
   "Ask the user which one they want: never guess it. Answers with the settings as they now stand.";
@@ -259,9 +264,14 @@ const tools = Toolkit.make(
   ),
   writeTool(
     "close_bucket",
-    `${CloseBucket.annotations.description} ${bucketNow} ${retryById}`,
-    { bucket: bucketInput, date: CloseBucket.fields.date },
-    [...CloseBucket.rejects, ...rejectsOf(BucketDetails)],
+    `${CloseBucket.annotations.description} ${bucketNow}`,
+    {
+      bucketId: CloseBucket.fields.bucketId.annotate({
+        description: `The bucket's ID, never its name. ${onlyById}`,
+      }),
+      date: CloseBucket.fields.date,
+    },
+    CloseBucket.rejects,
     ShownBucket,
   ).annotate(Tool.Destructive, true),
   readTool("list_buckets", {
@@ -309,9 +319,13 @@ const tools = Toolkit.make(
   ),
   writeTool(
     "close_account",
-    `${CloseAccount.annotations.description} ${accountNow} ${retryById}`,
-    { account: accountInput },
-    [...CloseAccount.rejects, ...rejectsOf(AccountDetails)],
+    `${CloseAccount.annotations.description} ${accountNow}`,
+    {
+      accountId: CloseAccount.fields.accountId.annotate({
+        description: `The account's ID, never its name. ${onlyById}`,
+      }),
+    },
+    CloseAccount.rejects,
     ShownAccount,
   ).annotate(Tool.Destructive, true),
   readTool("list_accounts", {
@@ -642,10 +656,15 @@ const ToolsLive = tools.toLayer(
         Effect.scoped,
       ),
       close_bucket: Effect.fn(
-        function* ({ requestId, bucket, ...input }) {
+        function* ({ requestId, bucketId, ...input }) {
           const { userId } = yield* SignIn;
           const client = yield* buckit;
-          const { bucketId, name: currentName } = yield* client.BucketDetails({ bucket });
+          const buckets = yield* client.BucketList({ includeClosed: true });
+          const bucket = buckets.find((one) => one.bucketId === bucketId);
+          if (bucket === undefined) {
+            return yield* new BucketNotFound({ bucket: bucketId, similar: [] });
+          }
+          const currentName = bucket.name;
           let accountIds: ReadonlyArray<AccountId> = [];
           // Only the bucket knows every account it was used in, and it answers with them.
           while (true) {
@@ -714,12 +733,16 @@ const ToolsLive = tools.toLayer(
         Effect.scoped,
       ),
       close_account: Effect.fn(
-        function* ({ requestId, account }) {
+        function* ({ requestId, accountId }) {
           const { userId } = yield* SignIn;
           const client = yield* buckit;
-          const { accountId, name: currentName } = yield* client.AccountDetails({ account });
+          const accounts = yield* client.AccountList({ includeClosed: true });
+          const account = accounts.find((one) => one.accountId === accountId);
+          if (account === undefined) {
+            return yield* new AccountNotFound({ account: accountId, similar: [] });
+          }
           const receipt = yield* client.CloseAccount(
-            { accountId, ownerId: userId, currentName },
+            { accountId, ownerId: userId, currentName: account.name },
             { commandId: requestId },
           );
           yield* unlessReused(requestId, "CloseAccount", {}, receipt);

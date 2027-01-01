@@ -91,7 +91,7 @@
 
 - One tool per action, plus an overview tool to call first.
 - A write tool answers with the thing as it now stands, so an agent sees what was really recorded.
-- Tools accept a name or an ID. A rename or closing that is retried should give the ID, because the old name may find nothing, or something else that has the name now.
+- Tools accept a name or an ID, except that closing takes only an ID. Closing is final and frees the name, so a retry by name could close something newer. A rename that is retried should give the ID for the same reason: the old name may find nothing, or something else that has the name now.
 - Lists leave closed things out unless they are asked for.
 
 ### Activity log
@@ -143,7 +143,7 @@
 - Agents supported on day one: Claude Code and OpenCode, using Client ID Metadata Documents. Only these two may ask for access; any other is refused before its document is fetched. Dynamic Client Registration is off.
 - An agent's metadata document is fetched with the normal `fetch` of Workers. Cloudflare refuses to connect a deployed Worker to a private address, whatever the name resolves to, and redirects are not followed. When the document can't be fetched because of an outage, the last one is used for up to a day.
 - Repository: a pnpm workspace with `domain`, `server` and `web` packages, in a public GitHub repo.
-- Deployments: separate dev and production, on the user's own domain. Each is a Workers Custom Domain, which comes with its own certificate at any subdomain depth. Dev is at `dev.buckit.clakr.dev` and is deployed with `pnpm deploy:dev`. A stage without an address of its own can't be deployed.
+- Deployments: separate dev and production, on the user's own domain. Each is a Workers Custom Domain, which comes with its own certificate at any subdomain depth. Dev is at `dev.buckit.clakr.dev` and is deployed with `pnpm deploy:dev`. A stage without an address of its own can't be deployed. Real data is recorded on dev, and only there, until everything is settled. Production comes after that.
 - One server answers at each address: the web app's files, sign-in and connecting agents under `/api/auth`, what agents read to find that under `/.well-known`, and MCP at `/mcp`.
 - Interface: Tailwind and shadcn/ui on UI SDK, set up from the user's preset, `buFzX60`. The preset code doesn't include the component library, so `--base ui-sdk` is passed with it. UI SDK is pinned to an exact version while it is in beta. Pages use shadcn/ui components, each added when a page first needs it. Pages are built unstyled first: working content, with no visual design added beyond the preset. The user adds the design step by step from there.
 
