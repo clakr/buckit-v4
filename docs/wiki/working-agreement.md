@@ -12,3 +12,4 @@
 - On 2026-12-30, the user said they want buckit deployed only after they have finished shopping for a domain. This replaced the plan to start on `workers.dev`. Work that runs locally carries on meanwhile.
 - On 2026-12-31, the user gave their shadcn preset, `buFzX60`, and approved the setup plan. The preset's own global styling (font, colours and Tailwind's reset) is kept, nothing is added beyond it, no component is installed before a page needs it, and UI SDK is pinned to an exact version while it is in beta.
 - On 2027-01-01, the user chose the domain and agreed to a dev deployment on their Cloudflare account, as part of *Sign in on a deployed dev server*. That ends the wait for a domain. Production hasn't been agreed to.
+- On 2027-01-01, the user said the dev server's address may appear in this repo. They also had the agent add the redirect address in Google's console and test the sign-in in their own browser.
