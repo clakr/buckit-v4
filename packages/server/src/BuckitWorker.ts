@@ -25,7 +25,12 @@ const BuckitLive = UserTimeZoneLive.pipe(
 );
 
 const AuthRoutes = Layer.unwrap(
-  Effect.map(Auth, (auth) => HttpRouter.add("*", "/api/auth/*", auth.fetch)),
+  Effect.map(Auth, ({ fetch }) =>
+    Layer.mergeAll(
+      HttpRouter.add("*", "/api/auth/*", fetch),
+      HttpRouter.add("*", "/.well-known/*", fetch),
+    ),
+  ),
 );
 
 const Routes = Layer.mergeAll(
@@ -42,7 +47,7 @@ export default class BuckitWorker extends Cloudflare.Worker<BuckitWorker>()(
     assets: {
       directory: "./packages/web/dist",
       notFoundHandling: "single-page-application" as const,
-      runWorkerFirst: ["/api/*", "/mcp"],
+      runWorkerFirst: ["/api/*", "/mcp", "/.well-known/*"],
     },
     ...hosted,
   })),

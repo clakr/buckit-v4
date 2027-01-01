@@ -14,7 +14,7 @@ All checked on 2026-12-30 against `@alchemy.run/domain` 2.0.0-beta.88, in `clakr
 ## Open risks
 
 - Some dependencies expected older versions of TypeScript, Effect and unenv than the ones installed. On 2026-12-31 the server ran locally without trouble from any of them. The Effect mismatch (4.1.7 expected, 4.2.3 installed) is in Cloudflare's API client, which only a deployment uses, so check it at the first deployment. On 2027-01-01 the first deployment worked with it.
-- Better Auth's bundled fetcher for client metadata documents was for Node.js, so Workers need their own.
+- Better Auth's bundled fetcher for client metadata documents is for Node.js. Workers can use their own `fetch`, see *From connecting agents*.
 - The package is in beta. An upgrade that keeps recorded history has to be proven before real money is recorded.
 
 ## From building the first ticket
@@ -135,4 +135,17 @@ Found on 2027-01-01 while building *Sign in on a deployed dev server*, on the sa
 - The Worker's settings are also evaluated inside the running server, where there is no stage to check. A check that belongs to a deployment first looks for `AlchemyContext`.
 - The address answered over HTTPS a few minutes after the deployment, once its certificate existed.
 - `alchemy plan` shows what a deployment would change. All of an account's stacks share one state store, so a plan that deletes or changes something unknown means that the name is taken.
-- MCP refuses every request with an `Origin` header, so no web page can use someone's session there.
+- MCP refuses every request with an `Origin` header, so no web page can call it.
+
+## From connecting agents
+
+Found on 2027-01-01 while building *Connect and revoke agents*, with Better Auth 1.7.32.
+
+- Better Auth wants the program to bring its own safe way of fetching an agent's metadata document on Workers. Cloudflare already provides it. Tested on a deployed Worker with the list of agents open for a minute: names that resolve to `127.0.0.1`, `10.0.0.1`, `192.168.1.1` and `169.254.169.254` all got HTTP 530, and a redirect was handed back as a 302 and refused. The local server has no such protection, only the list of agents.
+- With the JWT plugin, a revoked agent's access token keeps working until it expires. `disableJwtPlugin` stores tokens in the database instead. Better Auth's own MCP guard accepts only JWTs, so `connectedAgentOf` does the check.
+- Deleting a consent through Better Auth leaves its tokens. Its two consent endpoints that change something are switched off, and `/api/auth/agents/revoke` deletes the consent and the tokens together.
+- Any signed-in user may register clients and resources by default. `clientPrivileges` and `resourcePrivileges` turn that off.
+- Requests are signed in the address of the sign-in and approval pages. TanStack Router reads numbers and lists out of an address and writes them back differently, which breaks the signature. `packages/web/src/lib/search.ts` keeps them as plain text.
+- An agent that was given a code just before it was revoked can still trade it for tokens within ten minutes. They don't work, but would if the user approves that same agent again.
+- Better Auth keeps the email address from the first sign-in. `overrideUserInfoOnSignIn` updates it at each one, which the invite list check relies on.
+- Better Auth answers `/oauth2/authorize` with JSON unless the request is a page navigation, which matters when testing it with a script.

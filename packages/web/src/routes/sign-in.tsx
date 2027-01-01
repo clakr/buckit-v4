@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { authClient } from "@/lib/auth";
+import { signInWithGoogle } from "@/lib/auth";
 
 export const Route = createFileRoute("/sign-in")({
   validateSearch: ({ error }): { error?: string } => (typeof error === "string" ? { error } : {}),
@@ -10,16 +10,7 @@ export const Route = createFileRoute("/sign-in")({
 
 function SignIn() {
   const { error } = Route.useSearch();
-  const signIn = useMutation({
-    mutationFn: async () => {
-      const result = await authClient.signIn.social({
-        provider: "google",
-        callbackURL: "/",
-        errorCallbackURL: "/sign-in",
-      });
-      if (result.error) throw new Error("Could not reach Google", { cause: result.error });
-    },
-  });
+  const signIn = useMutation({ mutationFn: signInWithGoogle });
   const failed = signIn.isError || (error !== undefined && error !== "not_invited");
 
   return (

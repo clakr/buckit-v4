@@ -26,6 +26,14 @@ _Avoid_: Collaborator, guest, participant
 Software that acts in buckit on behalf of a user.
 _Avoid_: Bot, assistant, client
 
+**Connected Agent**:
+An agent a user has approved, which can act for them until they revoke it.
+_Avoid_: Authorized app, integration, consent
+
+**Revoke**:
+To end a connected agent's access. What it recorded stays.
+_Avoid_: Disconnect, remove, delete
+
 **Contact**:
 Someone a user owes or is owed by, known only by name. A contact is not a user.
 _Avoid_: Counterparty, person, friend

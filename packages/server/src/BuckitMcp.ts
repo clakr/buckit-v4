@@ -37,7 +37,7 @@ import * as Layer from "effect/Layer";
 import { RpcClientError } from "effect/rpc/RpcClientError";
 import * as Schema from "effect/Schema";
 import type { Scope } from "effect/Scope";
-import { sessionOf, SignIn, SignInRequired } from "./SignIn.ts";
+import { sessionOf, SignIn, AgentRequired } from "./SignIn.ts";
 
 /** The input of a query. The framework types it as optional, even for a query that declares it. */
 const inputOf = <Input extends Schema.Struct.Fields>({
@@ -754,4 +754,4 @@ export const BuckitMcp = McpServer.layerHttpRequestScoped({
   path: "/mcp",
   protocols: [McpProtocol.v2026_07_28],
   registrations: McpServer.toolkit(tools).pipe(Layer.provide(ToolsLive)),
-}).pipe(Layer.provide(SignInRequired));
+}).pipe(Layer.provide(AgentRequired));

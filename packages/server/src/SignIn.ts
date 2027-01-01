@@ -1,12 +1,13 @@
-import { AgentId } from "@buckit/domain/Agent.id";
+import type { AgentId } from "@buckit/domain/Agent.id";
 import { CurrentAgent } from "@buckit/domain/CurrentAgent.context";
 import { CurrentUser } from "@buckit/domain/CurrentUser.context";
 import type { Session } from "@buckit/domain/Session.middleware";
-import { UserId } from "@buckit/domain/User.id";
+import type { UserId } from "@buckit/domain/User.id";
 import { RuntimeContext } from "alchemy";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { Auth } from "./Auth.ts";
 import { standIn } from "./StandIn.ts";
@@ -26,26 +27,34 @@ export const sessionOf =
       Effect.provideService(CurrentAgent, agentId),
     );
 
-/** A session belongs to a browser, so the web app is what acts for the user. */
-const webApp = AgentId.make("web-app");
-
-/** Lets a request reach the routes it is provided to only from someone signed in, or from the stand-in. */
-export const SignInRequired = HttpRouter.middleware<{ provides: SignIn }>()(
+/** Lets a request reach the routes it is provided to only from a connected agent, or the stand-in. */
+export const AgentRequired = HttpRouter.middleware<{ provides: SignIn }>()(
   Effect.gen(function* () {
     const auth = yield* Auth;
     const allowedStandIn = yield* standIn;
+    const refusal = (reason: string) =>
+      HttpServerResponse.text("Connect to buckit first.", {
+        status: 401,
+        headers: {
+          "www-authenticate": `Bearer ${reason}resource_metadata="${auth.accessInstructions}"`,
+        },
+      });
     return (route) =>
       Effect.gen(function* () {
-        const session = yield* auth
-          .getSession()
-          .pipe(Effect.provide(RuntimeContext.phantom), Effect.orDie);
-        const signIn =
-          session === null
-            ? allowedStandIn
-            : { userId: UserId.make(session.user.id), agentId: webApp };
-        return signIn === undefined
-          ? HttpServerResponse.text("Sign in first.", { status: 401 })
-          : yield* Effect.provideService(route, SignIn, signIn);
+        const { headers } = yield* HttpServerRequest.HttpServerRequest;
+        if (headers.authorization === undefined) {
+          return allowedStandIn === undefined
+            ? refusal("")
+            : yield* Effect.provideService(route, SignIn, allowedStandIn);
+        }
+        const token = /^Bearer +(\S+)$/i.exec(headers.authorization)?.[1];
+        const agent =
+          token === undefined
+            ? undefined
+            : yield* auth.connectedAgentOf(token).pipe(Effect.provide(RuntimeContext.phantom));
+        return agent === undefined
+          ? refusal('error="invalid_token", ')
+          : yield* Effect.provideService(route, SignIn, agent);
       });
   }),
 ).layer;

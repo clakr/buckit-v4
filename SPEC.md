@@ -5,7 +5,7 @@
 ## Product
 
 - Agent-first. Agents do the writing, through MCP.
-- The web app is read-only for money at first. Signing in, accepting a share and revoking an agent are allowed there.
+- The web app is read-only for money at first. Signing in, accepting a share, and approving or revoking an agent are allowed there.
 - Many users. Accounts, buckets and goals can be shared. Debts, distributions and distribution plans can't.
 
 ## Rules
@@ -127,24 +127,29 @@
 - A bucket remembers every account it was ever used in. Closing it names exactly those accounts, or is refused with the right ones, so no earmark can stay behind. Each of them then remembers that the bucket is closed, so that a reversal there gives nothing back to it.
 - Currencies come from ISO 4217 List One, published by SIX, without funds and codes that have no minor unit. An account records its currency's number of decimals when it opens, so a later change to the list never changes past amounts.
 - MCP is the first interface built. The server speaks protocol version 2026-07-28 only, which both supported agents use.
-- `pnpm dev` runs everything on the developer's machine, without a Cloudflare account. It needs the values named in `.env.example`; made-up ones will do, as long as nobody signs in with Google. There, one stand-in user and agent make every request that comes without a session. A deployed server never has them and refuses such a request before it reaches a tool.
+- `pnpm dev` runs everything on the developer's machine, without a Cloudflare account. It needs the values named in `.env.example`; made-up ones will do, as long as nobody signs in with Google. There, one stand-in user and agent make every MCP request that comes without an access token. A deployed server never has them and refuses such a request before it reaches a tool.
 - This repo's `.mcp.json` and `opencode.json` connect Claude Code and OpenCode to the local server.
+- No other site may show a page of buckit inside its own, so that nobody can be tricked into pressing Approve.
 - Web: React, client-rendered, with TanStack Router and Query. Every page except sign-in requires a session. Other TanStack libraries are added when a screen needs them.
-- Sign-in: Better Auth with Google, for the web app and as the OAuth server for MCP. Users can revoke an agent. Sign-up is invite-only at first. The invite list is checked at every sign-in. Taking someone off it doesn't end a session they already have. A session ends after seven days without use, and can go on for as long as it is used.
-- A session belongs to the web app, which counts as the agent of anything done with one.
+- Sign-in: Better Auth with Google, for the web app and as the OAuth server for MCP. Sign-up is invite-only at first. The invite list is checked at every sign-in and every later request, so taking someone off it ends their access at once, for them and for their agents. Only their session ends. Their records and connected agents are kept, so after being invited again they sign in and everything is there, and their agents carry on. A session ends after seven days without use, and can go on for as long as it is used.
+- A session belongs to the web app, which counts as the agent of anything done with one. MCP doesn't accept a session, only an agent's access token.
+- A user approves an agent once, on a page that shows who is asking and where the browser goes next. A connected agent can do everything its user can. It stays connected until it is revoked, or needs to reconnect after 30 days without use. Signing out of the web app doesn't end it: the agent renews its access by itself.
+- An agent is the software, not the computer it runs on: revoking Claude Code revokes it on every computer. Its ID is the address of its Client ID Metadata Document, and every entry it makes shows that ID.
+- Access tokens are random and looked up at every request, instead of readable on their own. That costs a database read and makes revoking work from the next request on.
 - Secrets and the invite list come from `.env`, which is never committed. `.env.example` names them. A deployment stores them as secrets on the server, so changing the invite list takes a new deployment.
 - Exchange rates: Frankfurter API v2, blended from its sources. One request gets the rates of all currencies to the euro, so it never shows which ones a user has. The last known rates are kept in Cloudflare KV, for all users together.
 - A command that checks a date gets the user's time zone from a middleware, which reads it from their settings.
 - TanStack Intent is set up in one of the first commits, to load the skills that packages ship.
-- Agents supported on day one: Claude Code and OpenCode, using Client ID Metadata Documents. Dynamic Client Registration is off.
+- Agents supported on day one: Claude Code and OpenCode, using Client ID Metadata Documents. Only these two may ask for access; any other is refused before its document is fetched. Dynamic Client Registration is off.
+- An agent's metadata document is fetched with the normal `fetch` of Workers. Cloudflare refuses to connect a deployed Worker to a private address, whatever the name resolves to, and redirects are not followed. When the document can't be fetched because of an outage, the last one is used for up to a day.
 - Repository: a pnpm workspace with `domain`, `server` and `web` packages, in a public GitHub repo.
 - Deployments: separate dev and production, on the user's own domain. Each is a Workers Custom Domain, which comes with its own certificate at any subdomain depth. Dev is at `dev.buckit.clakr.dev` and is deployed with `pnpm deploy:dev`. A stage without an address of its own can't be deployed.
-- One server answers at each address: the web app's files, sign-in under `/api/auth`, and MCP at `/mcp`.
+- One server answers at each address: the web app's files, sign-in and connecting agents under `/api/auth`, what agents read to find that under `/.well-known`, and MCP at `/mcp`.
 - Interface: Tailwind and shadcn/ui on UI SDK, set up from the user's preset, `buFzX60`. The preset code doesn't include the component library, so `--base ui-sdk` is passed with it. UI SDK is pinned to an exact version while it is in beta. Pages use shadcn/ui components, each added when a page first needs it. Pages are built unstyled first: working content, with no visual design added beyond the preset. The user adds the design step by step from there.
 
 ## Web pages
 
-Overview, accounts, buckets, goals, debts, distributions, activity and settings.
+Overview, accounts, buckets, goals, debts, distributions, activity, settings and connected agents.
 
 ## Build order
 
@@ -156,7 +161,6 @@ Overview, accounts, buckets, goals, debts, distributions, activity and settings.
 
 ## Verify early
 
-- That Better Auth can fetch client metadata documents safely on Workers. Its bundled fetcher is for Node.js.
 - That a deployed Alchemy Domain beta can be upgraded without losing recorded history, before real money is recorded.
 
 ## Later
