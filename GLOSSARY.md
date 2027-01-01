@@ -10,6 +10,10 @@ Buckit tracks the money people own, what that money is set aside for, and what t
 A person who signs in to buckit.
 _Avoid_: Account, customer
 
+**Invite List**:
+The email addresses of the people who may sign in to buckit.
+_Avoid_: Allowlist, whitelist, waitlist
+
 **Owner**:
 The one user an account, bucket, goal or settings belong to.
 _Avoid_: Admin, creator

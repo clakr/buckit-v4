@@ -13,7 +13,7 @@ All checked on 2026-12-30 against `@alchemy.run/domain` 2.0.0-beta.88, in `clakr
 
 ## Open risks
 
-- Some dependencies expected older versions of TypeScript, Effect and unenv than the ones installed. On 2026-12-31 the server ran locally without trouble from any of them. The Effect mismatch (4.1.7 expected, 4.2.3 installed) is in Cloudflare's API client, which only a deployment uses, so check it at the first deployment.
+- Some dependencies expected older versions of TypeScript, Effect and unenv than the ones installed. On 2026-12-31 the server ran locally without trouble from any of them. The Effect mismatch (4.1.7 expected, 4.2.3 installed) is in Cloudflare's API client, which only a deployment uses, so check it at the first deployment. On 2027-01-01 the first deployment worked with it.
 - Better Auth's bundled fetcher for client metadata documents was for Node.js, so Workers need their own.
 - The package is in beta. An upgrade that keeps recorded history has to be proven before real money is recorded.
 
@@ -123,3 +123,16 @@ Found on 2027-01-01 while building *See one estimated total*, on the same versio
 - A command whose middleware provides something needs it in every story, and the type check names each story that lacks it.
 - The prover can't follow time zones, and a check for whether one is set doubled the cases of every proof. `earliestToday` and `latestToday` are passed as `opaque`, and their dates are only compared.
 - A query can read an aggregate's latest state, so the settings need no view and are never behind a write.
+
+## From signing in on a deployed server
+
+Found on 2027-01-01 while building *Sign in on a deployed dev server*, on the same version, with Better Auth 1.7.32.
+
+- `@alchemy.run/better-auth` ships with Alchemy. It makes the database tables and the signing secret at deployment, and reads the session of a request.
+- It wants one exact version of `@cloudflare/workers-types`. With another one installed as well, pnpm gave the stack and the server a copy each of `@alchemy.run/cloudflare`. The type check noticed. `pnpm-workspace.yaml` now pins it.
+- Better Auth's `validateUserInfo` runs at the first and at every later Google sign-in. Most examples use a hook that runs only when a user is created, which would let someone back in after they were taken off the invite list.
+- A tool can need something from its request. It lists that in `dependencies`, the toolkit goes into the transport's `registrations`, and a router middleware provides it. Otherwise the types don't fit.
+- The Worker's settings are also evaluated inside the running server, where there is no stage to check. A check that belongs to a deployment first looks for `AlchemyContext`.
+- The address answered over HTTPS a few minutes after the deployment, once its certificate existed.
+- `alchemy plan` shows what a deployment would change. All of an account's stacks share one state store, so a plan that deletes or changes something unknown means that the name is taken.
+- MCP refuses every request with an `Origin` header, so no web page can use someone's session there.

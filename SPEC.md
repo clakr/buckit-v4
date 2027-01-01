@@ -127,16 +127,19 @@
 - A bucket remembers every account it was ever used in. Closing it names exactly those accounts, or is refused with the right ones, so no earmark can stay behind. Each of them then remembers that the bucket is closed, so that a reversal there gives nothing back to it.
 - Currencies come from ISO 4217 List One, published by SIX, without funds and codes that have no minor unit. An account records its currency's number of decimals when it opens, so a later change to the list never changes past amounts.
 - MCP is the first interface built. The server speaks protocol version 2026-07-28 only, which both supported agents use.
-- `pnpm dev` runs everything on the developer's machine, without a Cloudflare account. Until sign-in exists, one stand-in user and agent make every request there. A deployed server never has them and refuses every request.
+- `pnpm dev` runs everything on the developer's machine, without a Cloudflare account. It needs the values named in `.env.example`; made-up ones will do, as long as nobody signs in with Google. There, one stand-in user and agent make every request that comes without a session. A deployed server never has them and refuses such a request before it reaches a tool.
 - This repo's `.mcp.json` and `opencode.json` connect Claude Code and OpenCode to the local server.
 - Web: React, client-rendered, with TanStack Router and Query. Every page except sign-in requires a session. Other TanStack libraries are added when a screen needs them.
-- Sign-in: Better Auth with Google, for the web app and as the OAuth server for MCP. Users can revoke an agent. Sign-up is invite-only at first.
+- Sign-in: Better Auth with Google, for the web app and as the OAuth server for MCP. Users can revoke an agent. Sign-up is invite-only at first. The invite list is checked at every sign-in. Taking someone off it doesn't end a session they already have. A session ends after seven days without use, and can go on for as long as it is used.
+- A session belongs to the web app, which counts as the agent of anything done with one.
+- Secrets and the invite list come from `.env`, which is never committed. `.env.example` names them. A deployment stores them as secrets on the server, so changing the invite list takes a new deployment.
 - Exchange rates: Frankfurter API v2, blended from its sources. One request gets the rates of all currencies to the euro, so it never shows which ones a user has. The last known rates are kept in Cloudflare KV, for all users together.
 - A command that checks a date gets the user's time zone from a middleware, which reads it from their settings.
 - TanStack Intent is set up in one of the first commits, to load the skills that packages ship.
 - Agents supported on day one: Claude Code and OpenCode, using Client ID Metadata Documents. Dynamic Client Registration is off.
 - Repository: a pnpm workspace with `domain`, `server` and `web` packages, in a public GitHub repo.
-- Deployments: separate dev and production, on the user's own domain. Each is a Workers Custom Domain, which comes with its own certificate at any subdomain depth.
+- Deployments: separate dev and production, on the user's own domain. Each is a Workers Custom Domain, which comes with its own certificate at any subdomain depth. Dev is at `dev.buckit.clakr.dev` and is deployed with `pnpm deploy:dev`. A stage without an address of its own can't be deployed.
+- One server answers at each address: the web app's files, sign-in under `/api/auth`, and MCP at `/mcp`.
 - Interface: Tailwind and shadcn/ui on UI SDK, set up from the user's preset, `buFzX60`. The preset code doesn't include the component library, so `--base ui-sdk` is passed with it. UI SDK is pinned to an exact version while it is in beta. Pages use shadcn/ui components, each added when a page first needs it. Pages are built unstyled first: working content, with no visual design added beyond the preset. The user adds the design step by step from there.
 
 ## Web pages

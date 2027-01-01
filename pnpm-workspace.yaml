@@ -2,14 +2,21 @@ packages:
   - packages/*
 
 catalog:
+  "@alchemy.run/better-auth": 2.0.0-beta.88
   "@alchemy.run/cloudflare": 2.0.0-beta.88
   "@alchemy.run/domain": 2.0.0-beta.88
   "@effect/platform-node": ~4.2.3
   "@effect/vitest": ~4.2.3
   alchemy: 2.0.0-beta.88
+  better-auth: ^1.7.32
   effect: ~4.2.3
   typescript: ~7.1.2
   vitest: ^5.1.2
+
+# @alchemy.run/better-auth wants this exact version. With two, the stack and the server would each
+# load their own copy of @alchemy.run/cloudflare.
+overrides:
+  "@cloudflare/workers-types": 5.20261117.1
 
 onlyBuiltDependencies:
   - esbuild

@@ -5,7 +5,8 @@
   "scripts": {
     "build": "pnpm --filter @buckit/web build",
     "check": "tsc -b && pnpm lint && oxfmt --check",
-    "dev": "alchemy dev",
+    "deploy:dev": "pnpm build && alchemy deploy --stage dev",
+    "dev": "pnpm build && alchemy dev",
     "format": "oxfmt",
     "lint": "oxlint",
     "test": "pnpm -r test"

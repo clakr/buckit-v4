@@ -27,7 +27,7 @@ import { RenameBucket } from "@buckit/domain/Bucket/RenameBucket.command";
 import { ShownBucket } from "@buckit/domain/Bucket/shownBucket";
 import { BuckitApi } from "@buckit/domain/BuckitApi.api";
 import { Overview } from "@buckit/domain/Overview/Overview.query";
-import { NotSignedIn } from "@buckit/domain/Session.middleware";
+import { Session } from "@buckit/domain/Session.middleware";
 import { SetHomeCurrency } from "@buckit/domain/Settings/SetHomeCurrency.command";
 import { SetTimeZone } from "@buckit/domain/Settings/SetTimeZone.command";
 import { ShownSettings } from "@buckit/domain/Settings/shownSettings";
@@ -36,7 +36,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { RpcClientError } from "effect/rpc/RpcClientError";
 import * as Schema from "effect/Schema";
-import { SignIn } from "./SignIn.ts";
+import type { Scope } from "effect/Scope";
+import { sessionOf, SignIn, SignInRequired } from "./SignIn.ts";
 
 /** The input of a query. The framework types it as optional, even for a query that declares it. */
 const inputOf = <Input extends Schema.Struct.Fields>({
@@ -82,6 +83,25 @@ const accountNow =
 const bucketNow =
   "Answers with the bucket as it now stands. After a ConsistencyTimeout it is already recorded: send the same request again to see it.";
 
+/** A tool that only reads. */
+const readTool = <
+  const Name extends string,
+  Success extends Schema.Top,
+  Parameters extends Schema.Top = typeof Tool.EmptyParams,
+  Failure extends Schema.Top = typeof Schema.Never,
+>(
+  name: Name,
+  options: {
+    readonly description: string | undefined;
+    readonly parameters?: Parameters;
+    readonly success: Success | undefined;
+    readonly failure?: Failure;
+  },
+) =>
+  Tool.make(name, { ...options, failureMode: "return", dependencies: [SignIn] })
+    .annotate(Tool.Readonly, true)
+    .annotate(Tool.OpenWorld, false);
+
 /** A tool that records something and answers with the thing as it now stands. */
 const writeTool = <
   const Name extends string,
@@ -99,13 +119,9 @@ const writeTool = <
     description,
     parameters: Schema.Struct({ requestId, ...input }),
     success,
-    failure: Schema.Union([
-      ...rejects,
-      Domain.CommandIdReused,
-      Domain.ConsistencyTimeout,
-      NotSignedIn,
-    ]),
+    failure: Schema.Union([...rejects, Domain.CommandIdReused, Domain.ConsistencyTimeout]),
     failureMode: "return",
+    dependencies: [SignIn],
   })
     .annotate(Tool.Destructive, false)
     .annotate(Tool.Idempotent, true)
@@ -150,14 +166,10 @@ const earmarkTool = <const Name extends string>(
   );
 
 const tools = Toolkit.make(
-  Tool.make("read_overview", {
+  readTool("read_overview", {
     description: `Call this first, before answering or recording anything. ${Overview.annotations.description}`,
     success: Overview.definition.success,
-    failure: NotSignedIn,
-    failureMode: "return",
-  })
-    .annotate(Tool.Readonly, true)
-    .annotate(Tool.OpenWorld, false),
+  }),
   writeTool(
     "set_home_currency",
     `${SetHomeCurrency.annotations.description} ${settingsNow}`,
@@ -252,25 +264,19 @@ const tools = Toolkit.make(
     [...CloseBucket.rejects, ...rejectsOf(BucketDetails)],
     ShownBucket,
   ).annotate(Tool.Destructive, true),
-  Tool.make("list_buckets", {
+  readTool("list_buckets", {
     description: BucketList.annotations.description,
     parameters: Schema.Struct(inputOf(BucketList)),
     success: Schema.Struct({ buckets: Schema.Array(ShownBucket) }),
-    failure: Schema.Union([Domain.ConsistencyTimeout, NotSignedIn]),
-    failureMode: "return",
-  })
-    .annotate(Tool.Readonly, true)
-    .annotate(Tool.OpenWorld, false),
-  Tool.make("read_bucket", {
+    failure: Domain.ConsistencyTimeout,
+  }),
+  readTool("read_bucket", {
     description: BucketDetails.annotations.description,
     parameters: Schema.Struct(inputOf(BucketDetails)),
     success: ShownBucket,
-    failure: Schema.Union([...rejectsOf(BucketDetails), NotSignedIn]),
-    failureMode: "return",
-  })
-    .annotate(Tool.Readonly, true)
-    .annotate(Tool.OpenWorld, false),
-  Tool.make("list_entries", {
+    failure: Schema.Union([...rejectsOf(BucketDetails)]),
+  }),
+  readTool("list_entries", {
     description: EntryList.annotations.description,
     parameters: Schema.Struct({
       ...inputOf(EntryList),
@@ -285,11 +291,8 @@ const tools = Toolkit.make(
       entries: Schema.Array(AccountEntry),
       cursor: Schema.NullOr(Schema.String),
     }),
-    failure: Schema.Union([...rejectsOf(EntryList), Domain.ConsistencyTimeout, NotSignedIn]),
-    failureMode: "return",
-  })
-    .annotate(Tool.Readonly, true)
-    .annotate(Tool.OpenWorld, false),
+    failure: Schema.Union([...rejectsOf(EntryList), Domain.ConsistencyTimeout]),
+  }),
   writeTool(
     "open_account",
     `${OpenAccount.annotations.description} Answers with the account as it now stands. After a ConsistencyTimeout the account is already open: send the same request again to see it.`,
@@ -311,24 +314,18 @@ const tools = Toolkit.make(
     [...CloseAccount.rejects, ...rejectsOf(AccountDetails)],
     ShownAccount,
   ).annotate(Tool.Destructive, true),
-  Tool.make("list_accounts", {
+  readTool("list_accounts", {
     description: AccountList.annotations.description,
     parameters: Schema.Struct(inputOf(AccountList)),
     success: Schema.Struct({ accounts: Schema.Array(ShownAccount) }),
-    failure: Schema.Union([Domain.ConsistencyTimeout, NotSignedIn]),
-    failureMode: "return",
-  })
-    .annotate(Tool.Readonly, true)
-    .annotate(Tool.OpenWorld, false),
-  Tool.make("read_account", {
+    failure: Domain.ConsistencyTimeout,
+  }),
+  readTool("read_account", {
     description: AccountDetails.annotations.description,
     parameters: Schema.Struct(inputOf(AccountDetails)),
     success: ShownAccount,
-    failure: Schema.Union([...rejectsOf(AccountDetails), NotSignedIn]),
-    failureMode: "return",
-  })
-    .annotate(Tool.Readonly, true)
-    .annotate(Tool.OpenWorld, false),
+    failure: Schema.Union([...rejectsOf(AccountDetails)]),
+  }),
 );
 
 /** In process there is no connection to lose. */
@@ -420,9 +417,16 @@ const unlessReused = (
 
 const ToolsLive = tools.toLayer(
   Effect.gen(function* () {
-    const { current } = yield* SignIn;
-    const services = yield* Effect.context<Effect.Services<typeof BuckitApi.clientInProcess>>();
-    const buckit = BuckitApi.clientInProcess.pipe(Effect.provideContext(services));
+    const services =
+      yield* Effect.context<
+        Exclude<Effect.Services<typeof BuckitApi.clientInProcess>, Session | Scope>
+      >();
+    const buckit = Effect.flatMap(SignIn, (signIn) =>
+      BuckitApi.clientInProcess.pipe(
+        Effect.provideService(Session, sessionOf(signIn)),
+        Effect.provideContext(services),
+      ),
+    );
     const onAccount = <Args extends { readonly account: string }, E, R>(
       record: (
         client: BuckitClient,
@@ -450,7 +454,7 @@ const ToolsLive = tools.toLayer(
       ),
       set_home_currency: Effect.fn(
         function* ({ requestId, homeCurrency }) {
-          const { userId } = yield* current;
+          const { userId } = yield* SignIn;
           const client = yield* buckit;
           yield* client.SetHomeCurrency(
             { ownerId: userId, homeCurrency },
@@ -463,7 +467,7 @@ const ToolsLive = tools.toLayer(
       ),
       set_time_zone: Effect.fn(
         function* ({ requestId, timeZone }) {
-          const { userId } = yield* current;
+          const { userId } = yield* SignIn;
           const client = yield* buckit;
           yield* client.SetTimeZone({ ownerId: userId, timeZone }, { commandId: requestId });
           return yield* client.SettingsDetails({});
@@ -473,7 +477,7 @@ const ToolsLive = tools.toLayer(
       ),
       open_account: Effect.fn(
         function* ({ requestId, ...input }) {
-          const { userId } = yield* current;
+          const { userId } = yield* SignIn;
           const client = yield* buckit;
           const receipt = yield* client.OpenAccount(
             { ...input, ownerId: userId },
@@ -570,7 +574,7 @@ const ToolsLive = tools.toLayer(
       ),
       create_bucket: Effect.fn(
         function* ({ requestId, ...input }) {
-          const { userId } = yield* current;
+          const { userId } = yield* SignIn;
           const client = yield* buckit;
           const receipt = yield* client.CreateBucket(
             { ...input, ownerId: userId },
@@ -624,7 +628,7 @@ const ToolsLive = tools.toLayer(
       ),
       rename_bucket: Effect.fn(
         function* ({ requestId, bucket, name }) {
-          const { userId } = yield* current;
+          const { userId } = yield* SignIn;
           const client = yield* buckit;
           const { bucketId, name: currentName } = yield* client.BucketDetails({ bucket });
           const receipt = yield* client.RenameBucket(
@@ -639,7 +643,7 @@ const ToolsLive = tools.toLayer(
       ),
       close_bucket: Effect.fn(
         function* ({ requestId, bucket, ...input }) {
-          const { userId } = yield* current;
+          const { userId } = yield* SignIn;
           const client = yield* buckit;
           const { bucketId, name: currentName } = yield* client.BucketDetails({ bucket });
           let accountIds: ReadonlyArray<AccountId> = [];
@@ -696,7 +700,7 @@ const ToolsLive = tools.toLayer(
       ),
       rename_account: Effect.fn(
         function* ({ requestId, account, name }) {
-          const { userId } = yield* current;
+          const { userId } = yield* SignIn;
           const client = yield* buckit;
           const { accountId, name: currentName } = yield* client.AccountDetails({ account });
           const receipt = yield* client.RenameAccount(
@@ -711,7 +715,7 @@ const ToolsLive = tools.toLayer(
       ),
       close_account: Effect.fn(
         function* ({ requestId, account }) {
-          const { userId } = yield* current;
+          const { userId } = yield* SignIn;
           const client = yield* buckit;
           const { accountId, name: currentName } = yield* client.AccountDetails({ account });
           const receipt = yield* client.CloseAccount(
@@ -744,14 +748,10 @@ const ToolsLive = tools.toLayer(
   }),
 );
 
-export const BuckitMcp = McpServer.toolkit(tools).pipe(
-  Layer.provide(ToolsLive),
-  Layer.provide(
-    McpServer.layerHttpRequestScoped({
-      name: "buckit",
-      version: "0.0.0",
-      path: "/mcp",
-      protocols: [McpProtocol.v2026_07_28],
-    }),
-  ),
-);
+export const BuckitMcp = McpServer.layerHttpRequestScoped({
+  name: "buckit",
+  version: "0.0.0",
+  path: "/mcp",
+  protocols: [McpProtocol.v2026_07_28],
+  registrations: McpServer.toolkit(tools).pipe(Layer.provide(ToolsLive)),
+}).pipe(Layer.provide(SignInRequired));
