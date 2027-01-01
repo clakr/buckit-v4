@@ -42,7 +42,6 @@ import { RenameGoal } from "@buckit/domain/Goal/RenameGoal.command";
 import { ShownGoal } from "@buckit/domain/Goal/shownGoal";
 import { Overview } from "@buckit/domain/Overview/Overview.query";
 import { type Purpose, purposeOf } from "@buckit/domain/Purpose";
-import { Session } from "@buckit/domain/Session.middleware";
 import { SetHomeCurrencies } from "@buckit/domain/Settings/SetHomeCurrencies.command";
 import { SetTimeZone } from "@buckit/domain/Settings/SetTimeZone.command";
 import { ShownSettings } from "@buckit/domain/Settings/shownSettings";
@@ -51,8 +50,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { RpcClientError } from "effect/rpc/RpcClientError";
 import * as Schema from "effect/Schema";
-import type { Scope } from "effect/Scope";
-import { sessionOf, SignIn, AgentRequired } from "./SignIn.ts";
+import { signedInBuckit } from "./SignedInBuckit.ts";
+import { SignIn, AgentRequired } from "./SignIn.ts";
 
 /** The input of a query. The framework types it as optional, even for a query that declares it. */
 const inputOf = <Input extends Schema.Struct.Fields>({
@@ -573,16 +572,7 @@ const unlessReused = (
 
 const ToolsLive = tools.toLayer(
   Effect.gen(function* () {
-    const services =
-      yield* Effect.context<
-        Exclude<Effect.Services<typeof BuckitApi.clientInProcess>, Session | Scope>
-      >();
-    const buckit = Effect.flatMap(SignIn, (signIn) =>
-      BuckitApi.clientInProcess.pipe(
-        Effect.provideService(Session, sessionOf(signIn)),
-        Effect.provideContext(services),
-      ),
-    );
+    const buckit = yield* signedInBuckit;
     const onAccount = <Args extends { readonly accountId: AccountId }, E, R>(
       record: (client: BuckitClient, args: Args) => Effect.Effect<Receipt | Commits, E, R>,
     ) =>

@@ -21,6 +21,9 @@ function Home() {
       <h1>Buckit</h1>
       <p>Signed in as {user.email}</p>
       <p>
+        <Link to="/activity">Activity log</Link>
+      </p>
+      <p>
         <Link to="/agents">Connected agents</Link>
       </p>
       <Button disabled={signingOut.isPending} onClick={() => signingOut.mutate()}>

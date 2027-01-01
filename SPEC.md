@@ -110,6 +110,7 @@
 - Accounts, buckets and goals show the name they have now.
 - Users see their own activity and everyone's activity on things shared with them. Private names stay hidden.
 - It is readable through MCP and the web app.
+- The web app shows the newest 50 entries, and 50 older ones each time the user asks for more. Times are in the user's time zone, or the browser's until they set one. An agent is shown by its name, also after it was revoked, or by its ID when it has none.
 
 ### Totals and dates
 
@@ -145,6 +146,7 @@
 - `pnpm local start [name]` runs `pnpm dev` in the background until `pnpm local stop`, with data of its own for each name, in `.local`. `pnpm mcp <tool> '<JSON>'` calls one of its tools. It can't reach any other server.
 - This repo's `.mcp.json` and `opencode.json` connect Claude Code and OpenCode to the local server.
 - No other site may show a page of buckit inside its own, so that nobody can be tricked into pressing Approve.
+- The web app reads the same queries as agents do, through routes that take only a session. It uses the domain package for types only, so none of the domain model is sent to the browser.
 - Web: React, client-rendered, with TanStack Router and Query. Every page except sign-in requires a session. Other TanStack libraries are added when a screen needs them.
 - Sign-in: Better Auth with Google, for the web app and as the OAuth server for MCP. Sign-up is invite-only at first. The invite list is checked at every sign-in and every later request, so taking someone off it ends their access at once, for them and for their agents. Only their session ends. Their records and connected agents are kept, so after being invited again they sign in and everything is there, and their agents carry on. A session ends after seven days without use, and can go on for as long as it is used.
 - A session belongs to the web app, which counts as the agent of anything done with one. MCP doesn't accept a session, only an agent's access token.
@@ -164,7 +166,7 @@
 - An agent's metadata document is fetched with the normal `fetch` of Workers. Cloudflare refuses to connect a deployed Worker to a private address, whatever the name resolves to, and redirects are not followed. When the document can't be fetched because of an outage, the last one is used for up to a day.
 - Repository: a pnpm workspace with `domain`, `server` and `web` packages, in a public GitHub repo.
 - Deployments: separate dev and production, on the user's own domain. Each is a Workers Custom Domain, which comes with its own certificate at any subdomain depth. Dev is at `dev.buckit.clakr.dev` and is deployed with `pnpm deploy:dev`. A stage without an address of its own can't be deployed. Real data is recorded on dev, and only there, until everything is settled. Production comes after that.
-- One server answers at each address: the web app's files, sign-in and connecting agents under `/api/auth`, what agents read to find that under `/.well-known`, and MCP at `/mcp`.
+- One server answers at each address: the web app's files, what its pages read under `/api`, sign-in and connecting agents under `/api/auth`, what agents read to find that under `/.well-known`, and MCP at `/mcp`.
 - Interface: Tailwind and shadcn/ui on UI SDK, set up from the user's preset, `buFzX60`. The preset code doesn't include the component library, so `--base ui-sdk` is passed with it. UI SDK is pinned to an exact version while it is in beta. Pages use shadcn/ui components, each added when a page first needs it. Pages are built unstyled first: working content, with no visual design added beyond the preset. The user adds the design step by step from there.
 
 ## Web pages

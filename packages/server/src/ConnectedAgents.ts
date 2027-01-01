@@ -25,7 +25,7 @@ export const hashToken = async (token: string) =>
     new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))),
   );
 
-type Adapter = Pick<DBAdapter, "findOne">;
+type Adapter = Pick<DBAdapter, "findOne" | "findMany">;
 
 /** Whose agent an access token belongs to. None when it expired, was revoked or is for elsewhere. */
 export const connectedAgentOf = async (adapter: Adapter, token: string, resource: string) => {
@@ -68,6 +68,21 @@ export const connectedAgentOf = async (adapter: Adapter, token: string, resource
     : { userId: UserId.make(userId), agentId: AgentId.make(clientId), email: user.email };
 };
 
+/** The names that agents publish for themselves. They stay known after the agent is revoked. */
+export const agentNamesOf = async (
+  adapter: Adapter,
+  agentIds: ReadonlyArray<string>,
+): Promise<Readonly<Record<string, string>>> => {
+  if (agentIds.length === 0) return {};
+  const clients = await adapter.findMany<{ clientId: string; name: string | null }>({
+    model: "oauthClient",
+    where: [{ field: "clientId", operator: "in", value: [...agentIds] }],
+  });
+  return Object.fromEntries(
+    clients.flatMap(({ clientId, name }) => (name === null ? [] : [[clientId, name]])),
+  );
+};
+
 /** Lets a user see the agents they approved and revoke one. */
 export const connectedAgents = {
   id: "connected-agents",
@@ -81,16 +96,17 @@ export const connectedAgents = {
           where: [{ field: "userId", value: session.user.id }],
           sortBy: { field: "createdAt", direction: "asc" },
         });
-        const agents = await Promise.all(
-          consents.map(async ({ clientId, createdAt }) => {
-            const client = await adapter.findOne<{ name: string | null }>({
-              model: "oauthClient",
-              where: [{ field: "clientId", value: clientId }],
-            });
-            return { agentId: clientId, name: client?.name ?? clientId, connectedAt: createdAt };
-          }),
+        const names = await agentNamesOf(
+          adapter,
+          consents.map(({ clientId }) => clientId),
         );
-        return json(agents);
+        return json(
+          consents.map(({ clientId, createdAt }) => ({
+            agentId: clientId,
+            name: names[clientId] ?? clientId,
+            connectedAt: createdAt,
+          })),
+        );
       },
     ),
     revokeAgent: createAuthEndpoint(

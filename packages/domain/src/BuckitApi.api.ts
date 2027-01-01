@@ -44,5 +44,5 @@ export class BuckitApi extends Domain.Api(
       "SettingsDetails",
     ],
   },
-  { description: "What a user reaches in buckit, through an agent." },
+  { description: "What a user reaches in buckit, through an agent or the web app." },
 ) {}

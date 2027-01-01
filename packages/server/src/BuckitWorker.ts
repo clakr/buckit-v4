@@ -15,6 +15,7 @@ import { FrankfurterRateSource } from "./FrankfurterRateSource.ts";
 import { hosting } from "./Hosting.ts";
 import { KvRateStore } from "./KvRateStore.ts";
 import { Restore } from "./Restore.ts";
+import { WebReads } from "./WebReads.ts";
 
 const Rates = FrankfurterRateSource.pipe(Layer.provide(FetchHttpClient.layer));
 
@@ -45,6 +46,7 @@ const Routes = Layer.mergeAll(
   BuckitMcp,
   AuthRoutes,
   Restore,
+  WebReads,
   HttpRouter.add("GET", "/api/health", HttpServerResponse.text("ok")),
 );
 

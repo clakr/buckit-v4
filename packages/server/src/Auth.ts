@@ -3,6 +3,8 @@ import { CloudflareD1 } from "@alchemy.run/better-auth/CloudflareD1";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { cimd } from "@better-auth/cimd";
 import { mcp } from "@better-auth/mcp";
+import type { AgentId } from "@buckit/domain/Agent.id";
+import { UserId } from "@buckit/domain/User.id";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -10,6 +12,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import {
+  agentNamesOf,
   connectedAgents,
   connectedAgentOf,
   fetchAgentDocument,
@@ -95,6 +98,10 @@ const makeAuth = Effect.gen(function* () {
     },
   });
 
+  const database = Effect.flatMap(auth.auth, ({ $context }) =>
+    Effect.promise(async () => (await $context).adapter),
+  );
+
   return {
     /** Answers everything about signing in and connecting an agent. */
     fetch: auth.fetch,
@@ -103,12 +110,26 @@ const makeAuth = Effect.gen(function* () {
     /** The user and agent an access token stands for, as long as the user is invited. */
     connectedAgentOf: (token: string) =>
       Effect.gen(function* () {
-        const { adapter } = yield* Effect.flatMap(auth.auth, ({ $context }) =>
-          Effect.promise(() => $context),
-        );
+        const adapter = yield* database;
         const agent = yield* Effect.promise(() => connectedAgentOf(adapter, token, resource));
         return agent !== undefined && isInvited(agent.email) ? agent : undefined;
       }),
+    /** The user whose session a request comes with, as long as they are invited. */
+    signedInUserOf: (headers: Headers) =>
+      // Only an answer of Better Auth's own can renew the cookie along with the session.
+      auth.api.getSession({ headers, query: { disableRefresh: true } }).pipe(
+        Effect.map((session) =>
+          session !== null && isInvited(session.user.email)
+            ? UserId.make(session.user.id)
+            : undefined,
+        ),
+        Effect.catch((error) =>
+          error.statusCode === 401 ? Effect.succeed(undefined) : Effect.die(error),
+        ),
+      ),
+    /** The names of agents by their IDs, revoked ones included. One without a name is left out. */
+    agentNamesOf: (agentIds: ReadonlyArray<AgentId>) =>
+      Effect.flatMap(database, (adapter) => Effect.promise(() => agentNamesOf(adapter, agentIds))),
   };
 });
 
