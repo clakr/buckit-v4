@@ -15,7 +15,7 @@ All checked on 2026-12-30 against `@alchemy.run/domain` 2.0.0-beta.88, in `clakr
 
 - Some dependencies expected older versions of TypeScript, Effect and unenv than the ones installed. On 2026-12-31 the server ran locally without trouble from any of them. The Effect mismatch (4.1.7 expected, 4.2.3 installed) is in Cloudflare's API client, which only a deployment uses, so check it at the first deployment. On 2027-01-01 the first deployment worked with it.
 - Better Auth's bundled fetcher for client metadata documents is for Node.js. Workers can use their own `fetch`, see *From connecting agents*.
-- The package is in beta. An upgrade that keeps recorded history has to be proven before real money is recorded.
+- The package is in beta. One upgrade was shown to keep recorded history, see *From upgrading a deployed server*. Each later one needs the same check before it reaches dev.
 
 ## From building the first ticket
 
@@ -156,3 +156,13 @@ Checked on 2027-01-01.
 
 - [#3987](https://github.com/alchemy-run/alchemy/issues/3987), open: a decision answers a reused command ID with its first receipt, whatever the input. Once it is fixed, `unlessReused` in `BuckitMcp.ts` may no longer be needed.
 - [#3937](https://github.com/alchemy-run/alchemy/issues/3937), open: `Prove.report` can't find the second of two decisions.
+
+## From upgrading a deployed server
+
+Found on 2027-01-01 on a throwaway server with made-up users, since removed. It held 58 writes of every kind, by two users and two agents.
+
+- It went from 2.0.0-beta.88 to the preview build of Alchemy's `main` of that day, 533 commits later. Every overview, account, bucket and entry read back identical. Old entries and transfers could be reversed, an old bucket spent from and closed, a taken name was still refused, and a retry recorded nothing new.
+- Then the model changed: a new required field in two views, with their `version` raised, and a new optional field in an account's state. The deployment worked the views out again from the whole history in 20 seconds. The new field was right for every account and nothing else changed.
+- beta.88 was the newest release. buckit doesn't run on beta.87, which lacks features it uses. Preview builds install from `https://pkg.alchemy.run/<package>/branch:main`.
+- The next release needs two changes in buckit. Several instances under one name in `reads` must be declared as `Schema.Array(Account)`, in `BucketClosing`. And `transitions` can no longer read the current user, so the rules about who did something must read it from the events. The test left those rules out.
+- Not covered: a real amount of history, a deployment while something is being recorded, and going back to an older version.

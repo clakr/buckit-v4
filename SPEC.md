@@ -161,7 +161,7 @@ Overview, accounts, buckets, goals, debts, distributions, activity, settings and
 
 ## Verify early
 
-- That a deployed Alchemy Domain beta can be upgraded without losing recorded history, before real money is recorded.
+- That the recorded history can be taken out of a deployed server, in case an upgrade goes wrong.
 
 ## Later
 
