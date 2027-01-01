@@ -26,6 +26,7 @@ import { CreateBucket } from "@buckit/domain/Bucket/CreateBucket.command";
 import { RenameBucket } from "@buckit/domain/Bucket/RenameBucket.command";
 import { ShownBucket } from "@buckit/domain/Bucket/shownBucket";
 import { BuckitApi } from "@buckit/domain/BuckitApi.api";
+import { Overview } from "@buckit/domain/Overview/Overview.query";
 import { NotSignedIn } from "@buckit/domain/Session.middleware";
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
 import * as Effect from "effect/Effect";
@@ -143,6 +144,14 @@ const earmarkTool = <const Name extends string>(
   );
 
 const tools = Toolkit.make(
+  Tool.make("read_overview", {
+    description: `Call this first, before answering or recording anything. ${Overview.annotations.description}`,
+    success: Overview.definition.success,
+    failure: NotSignedIn,
+    failureMode: "return",
+  })
+    .annotate(Tool.Readonly, true)
+    .annotate(Tool.OpenWorld, false),
   accountTool("record_money_in", RecordMoneyIn, { amount: RecordMoneyIn.fields.amount }),
   writeTool(
     "record_money_out",
@@ -411,6 +420,14 @@ const ToolsLive = tools.toLayer(
         Effect.scoped,
       );
     return tools.of({
+      read_overview: Effect.fn(
+        function* () {
+          const client = yield* buckit;
+          return yield* client.Overview({});
+        },
+        inProcess,
+        Effect.scoped,
+      ),
       open_account: Effect.fn(
         function* ({ requestId, ...input }) {
           const { userId } = yield* current;

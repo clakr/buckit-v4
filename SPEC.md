@@ -107,6 +107,8 @@
 - Once a user has set a time zone, "today" and "in the future" follow it, and the overview shows today's date there. Until then, a date is refused only when it is in the future everywhere.
 - Until a user has set a home currency, the overview shows no estimated total and says why.
 - The overview shows real amounts per currency and one estimated total in the home currency.
+- A currency's real total is the balance of all open accounts in it, and how much of that is unallocated. An account whose unallocated funds are below zero lowers the unallocated total. Accounts whose currency had another number of decimals when they opened get a total of their own.
+- The overview gives each open bucket's totals per currency only. Each account in it already says which buckets it holds money for.
 
 ### Exchange rates
 

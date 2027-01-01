@@ -24,7 +24,14 @@ export class BuckitApi extends Domain.Api(
     ],
     views: [],
     streams: [],
-    queries: ["AccountDetails", "AccountList", "EntryList", "BucketDetails", "BucketList"],
+    queries: [
+      "AccountDetails",
+      "AccountList",
+      "EntryList",
+      "BucketDetails",
+      "BucketList",
+      "Overview",
+    ],
   },
   { description: "What a user reaches in buckit, through an agent." },
 ) {}

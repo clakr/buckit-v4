@@ -1,0 +1,67 @@
+import * as Domain from "@alchemy.run/domain";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import { OwnedAccounts, sortedAccounts } from "../Account/OwnedAccounts.view.ts";
+import { ShownAccount, shownAccount } from "../Account/shownAccount.ts";
+import { NamedBucket } from "../Bucket/NamedBucket.ts";
+import { OwnedBuckets, sortedBuckets } from "../Bucket/OwnedBuckets.view.ts";
+import { ShownBucket, shownBucket } from "../Bucket/shownBucket.ts";
+import { CurrentUser } from "../CurrentUser.context.ts";
+import { perCurrency, sumOf, Total, unitFields } from "../perCurrency.ts";
+import { Session } from "../Session.middleware.ts";
+
+export class Overview extends Domain.Query(
+  "Overview",
+  {
+    middleware: [Session],
+    input: {},
+    success: Schema.Struct({
+      totals: Schema.Array(
+        Schema.Struct({
+          ...unitFields,
+          balance: Total,
+          unallocated: Total.annotate({
+            description:
+              "The accounts' unallocated funds added up. An account whose unallocated funds are below zero lowers it.",
+          }),
+        }),
+      ).annotate({ description: "What all open accounts hold together in each currency." }),
+      accounts: Schema.Array(ShownAccount),
+      buckets: Schema.Array(
+        Schema.Struct({ ...NamedBucket.fields, totals: ShownBucket.fields.totals }),
+      ),
+    }),
+  },
+  {
+    description:
+      "Where the user stands: the real totals per currency, every open account with its balance, its earmarks and its unallocated funds, and every open bucket with what it holds per currency. Closed accounts and buckets are left out.",
+  },
+) {}
+
+export const OverviewLive = Overview.toLayer(
+  Effect.gen(function* () {
+    const ownedAccounts = yield* OwnedAccounts;
+    const ownedBuckets = yield* OwnedBuckets;
+    return Effect.fn(function* () {
+      const userId = yield* CurrentUser;
+      const accounts = sortedAccounts(yield* ownedAccounts.get(userId).pipe(Effect.orDie));
+      const buckets = sortedBuckets(yield* ownedBuckets.get(userId).pipe(Effect.orDie));
+      const openAccounts = accounts.filter(({ closed }) => !closed);
+      return {
+        totals: perCurrency(openAccounts).map(({ currency, decimals, things }) => ({
+          currency,
+          decimals,
+          balance: sumOf(things.map(({ balance }) => balance)),
+          unallocated: sumOf(things.map(({ unallocated }) => unallocated)),
+        })),
+        accounts: openAccounts.map((account) => shownAccount(account, buckets)),
+        buckets: buckets
+          .filter(({ closed }) => !closed)
+          .map((bucket) => {
+            const { bucketId, name, totals } = shownBucket(bucket, openAccounts);
+            return { bucketId, name, totals };
+          }),
+      };
+    });
+  }),
+);

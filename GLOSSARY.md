@@ -91,6 +91,10 @@ _Avoid_: Delete, undo, edit
 The history of every accepted change a user is allowed to see.
 _Avoid_: Audit log, statement, feed
 
+**Overview**:
+Where a user stands now: their open accounts and buckets, and the totals per currency.
+_Avoid_: Dashboard, summary, net worth
+
 ### Setting money aside
 
 **Earmark**:
