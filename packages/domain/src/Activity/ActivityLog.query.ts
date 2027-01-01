@@ -1,0 +1,82 @@
+import * as Domain from "@alchemy.run/domain";
+import { streamOf } from "@alchemy.run/domain/Aggregate";
+import * as Effect from "effect/Effect";
+import { Account } from "../Account/Account.aggregate.ts";
+import { OwnedAccounts, sortedAccounts } from "../Account/OwnedAccounts.view.ts";
+import { Bucket } from "../Bucket/Bucket.aggregate.ts";
+import { OwnedBuckets, sortedBuckets } from "../Bucket/OwnedBuckets.view.ts";
+import { CurrentUser } from "../CurrentUser.context.ts";
+import { AccountHistory, BucketHistory, SettingsHistory } from "../History/History.projection.ts";
+import { type HistoryPosition, HistoryStore } from "../History/HistoryStore.ts";
+import { InvalidCursor } from "../InvalidCursor.rejection.ts";
+import { Session } from "../Session.middleware.ts";
+import { Settings } from "../Settings/Settings.aggregate.ts";
+import { ActivityLogEntry } from "./ActivityLogEntry.ts";
+import { internalKinds, replacedBy, shownLogEntry } from "./shownLogEntry.ts";
+
+export class ActivityLog extends Domain.Query(
+  "ActivityLog",
+  {
+    middleware: [Session],
+    input: {},
+    success: ActivityLogEntry,
+    paged: true,
+    waitsFor: [OwnedAccounts, OwnedBuckets, AccountHistory, BucketHistory, SettingsHistory],
+    rejects: [InvalidCursor],
+  },
+  {
+    description:
+      "Every accepted change to the user's accounts, buckets and settings, the one recorded last first: what changed, the user and the agent that made it, the date it happened and when it was recorded. Closed accounts and buckets are included. A transfer shows as two entries, one for each account. Refused attempts, and connecting or revoking agents, aren't in it.",
+  },
+) {}
+
+export const activityPageSize = { default: 50, max: 200 };
+
+const cursorAt = ({ recordedAt, place, stream }: HistoryPosition) =>
+  `${recordedAt}|${place}|${stream}`;
+
+const positionAt = (cursor: string): HistoryPosition | undefined => {
+  const [, recordedAt, place, stream] =
+    /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)\|(\d{1,15})\|(.+)$/.exec(cursor) ?? [];
+  return recordedAt === undefined || place === undefined || stream === undefined
+    ? undefined
+    : { recordedAt, place: Number(place), stream };
+};
+
+export const ActivityLogLive = ActivityLog.toLayer(
+  Effect.gen(function* () {
+    const ownedAccounts = yield* OwnedAccounts;
+    const ownedBuckets = yield* OwnedBuckets;
+    const { newestFirst, ofKinds } = yield* HistoryStore;
+    return Effect.fn(function* (_, { after, take }) {
+      const userId = yield* CurrentUser;
+      const position = after === undefined ? undefined : positionAt(after);
+      if (after !== undefined && position === undefined) {
+        return yield* new InvalidCursor({ cursor: after });
+      }
+      const accounts = sortedAccounts(yield* ownedAccounts.get(userId).pipe(Effect.orDie));
+      const buckets = sortedBuckets(yield* ownedBuckets.get(userId).pipe(Effect.orDie));
+      const visible = [
+        ...accounts.map(({ accountId }) => streamOf(Account.ref(accountId))),
+        ...buckets.map(({ bucketId }) => streamOf(Bucket.ref(bucketId))),
+        streamOf(Settings.ref(userId)),
+      ];
+      const stored = yield* newestFirst(visible, internalKinds, position, take + 1);
+      const page = stored.slice(0, take);
+      const replacing = page.filter((past) => replacedBy(past).length > 0);
+      const earlier =
+        replacing.length === 0
+          ? []
+          : yield* ofKinds(
+              [...new Set(replacing.map(({ stream }) => stream))],
+              [...new Set(replacing.flatMap(replacedBy))],
+            );
+      const last = page.at(-1);
+      return {
+        entries: page.flatMap((past) => shownLogEntry(past, { accounts, buckets, earlier }) ?? []),
+        cursor: stored.length > take && last !== undefined ? cursorAt(last) : null,
+      };
+    });
+  }),
+  { take: activityPageSize },
+);

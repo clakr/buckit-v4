@@ -26,11 +26,13 @@ import { CurrentUser } from "../src/CurrentUser.context.ts";
 import { UserId } from "../src/User.id.ts";
 import { FakeRateSource } from "./FakeRateSource.ts";
 import { MemoryEntryStore } from "./MemoryEntryStore.ts";
+import { MemoryHistoryStore } from "./MemoryHistoryStore.ts";
 import { MemoryRateStore } from "./MemoryRateStore.ts";
-import { NoHistoryStore } from "./NoHistoryStore.ts";
 
 export const handlersWith = (source: ReturnType<typeof FakeRateSource>) =>
-  BuckitHandlers.pipe(Layer.provide([MemoryEntryStore, NoHistoryStore, MemoryRateStore, source]));
+  BuckitHandlers.pipe(
+    Layer.provide([MemoryEntryStore, MemoryHistoryStore, MemoryRateStore, source]),
+  );
 
 /** The handlers for a story that never asks for exchange rates. */
 export const handlers = handlersWith(FakeRateSource());

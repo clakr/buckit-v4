@@ -9,21 +9,23 @@ import { EarmarkChange } from "./earmarks.ts";
 import { EntryId } from "./Entry.id.ts";
 import { OtherSide } from "./otherSide.ts";
 
+export const entryKinds = [
+  "openingBalance",
+  "moneyIn",
+  "moneyOut",
+  "transferOut",
+  "transferIn",
+  "reversal",
+  "reconciliation",
+  "earmark",
+  "release",
+  "earmarkMove",
+] as const;
+
 export const AccountEntry = Schema.Struct({
   entryId: EntryId,
   accountId: AccountId,
-  kind: Schema.Literals([
-    "openingBalance",
-    "moneyIn",
-    "moneyOut",
-    "transferOut",
-    "transferIn",
-    "reversal",
-    "reconciliation",
-    "earmark",
-    "release",
-    "earmarkMove",
-  ]),
+  kind: Schema.Literals(entryKinds),
   amount: Amount.annotate({
     description:
       "In the currency's smallest unit. For a reversal or a reconciliation, it is above zero when it raised the balance and below when it lowered it. An earmark, a release or an earmark move leaves the balance alone.",

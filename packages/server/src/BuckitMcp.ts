@@ -19,6 +19,8 @@ import { ReverseEntry } from "@buckit/domain/Account/ReverseEntry.command";
 import { ReverseTransfer } from "@buckit/domain/Account/ReverseTransfer.command";
 import { ShownAccount } from "@buckit/domain/Account/shownAccount";
 import { TransferMoney } from "@buckit/domain/Account/TransferMoney.command";
+import { ActivityLog, activityPageSize } from "@buckit/domain/Activity/ActivityLog.query";
+import { ActivityLogEntry } from "@buckit/domain/Activity/ActivityLogEntry";
 import type { BucketId } from "@buckit/domain/Bucket/Bucket.id";
 import { BucketDetails } from "@buckit/domain/Bucket/BucketDetails.query";
 import { BucketList } from "@buckit/domain/Bucket/BucketList.query";
@@ -86,6 +88,26 @@ const accountNow =
 
 const bucketNow =
   "Answers with the bucket as it now stands. After a ConsistencyTimeout it is already recorded: send the same request again to see it.";
+
+const pageInput = ({
+  default: usual,
+  max,
+}: {
+  readonly default: number;
+  readonly max: number;
+}) => ({
+  take: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))).annotate({
+    description: `How many entries to return: ${usual} when left out, ${max} at most.`,
+  }),
+  cursor: Schema.optionalKey(Schema.String).annotate({
+    description: "The cursor of the previous page, to read the entries after it.",
+  }),
+});
+
+const pageOf = ({ take, cursor }: { readonly take?: number; readonly cursor?: string }) => ({
+  ...(take === undefined ? {} : { take }),
+  ...(cursor === undefined ? {} : { after: cursor }),
+});
 
 /** A tool that only reads. */
 const readTool = <
@@ -287,18 +309,22 @@ const tools = Toolkit.make(
     description: EntryList.annotations.description,
     parameters: Schema.Struct({
       ...inputOf(EntryList),
-      take: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))).annotate({
-        description: `How many entries to return: ${entryPageSize.default} when left out, ${entryPageSize.max} at most.`,
-      }),
-      cursor: Schema.optionalKey(Schema.String).annotate({
-        description: "The cursor of the previous page, to read the entries after it.",
-      }),
+      ...pageInput(entryPageSize),
     }),
     success: Schema.Struct({
       entries: Schema.Array(AccountEntry),
       cursor: Schema.NullOr(Schema.String),
     }),
     failure: Schema.Union([...rejectsOf(EntryList), Domain.ConsistencyTimeout]),
+  }),
+  readTool("read_activity_log", {
+    description: ActivityLog.annotations.description,
+    parameters: Schema.Struct(pageInput(activityPageSize)),
+    success: Schema.Struct({
+      entries: Schema.Array(ActivityLogEntry),
+      cursor: Schema.NullOr(Schema.String),
+    }),
+    failure: Schema.Union([...rejectsOf(ActivityLog), Domain.ConsistencyTimeout]),
   }),
   writeTool(
     "open_account",
@@ -694,15 +720,17 @@ const ToolsLive = tools.toLayer(
         Effect.scoped,
       ),
       list_entries: Effect.fn(
-        function* ({ account, take, cursor }) {
+        function* ({ account, ...page }) {
           const client = yield* buckit;
-          return yield* client.EntryList(
-            { account },
-            {
-              ...(take === undefined ? {} : { take }),
-              ...(cursor === undefined ? {} : { after: cursor }),
-            },
-          );
+          return yield* client.EntryList({ account }, pageOf(page));
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      read_activity_log: Effect.fn(
+        function* (page) {
+          const client = yield* buckit;
+          return yield* client.ActivityLog({}, pageOf(page));
         },
         inProcess,
         Effect.scoped,

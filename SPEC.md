@@ -97,7 +97,11 @@
 ### Activity log
 
 - It holds every accepted change: money movements, earmarks, debts, distributions, reversals, sharing, renames and closures. Refused attempts are left out.
-- Each entry shows what changed, the user, the agent, when it happened and when it was recorded.
+- Connecting and revoking agents aren't in it.
+- Each entry shows what changed, the user, the agent, when it happened and when it was recorded. A rename or a change of settings also shows what was there before.
+- It is read newest first, by when things were recorded. Renames, closures, new buckets and settings have no other date.
+- A change that records several entries shows each of them. A transfer is two, one for each account.
+- Accounts and buckets show the name they have now.
 - Users see their own activity and everyone's activity on things shared with them. Private names stay hidden.
 - It is readable through MCP and the web app.
 
@@ -123,6 +127,7 @@
 - Automated tests are domain stories, plus proofs of the rules a decision must always keep. Rules therefore live in the domain model. Sign-in, the MCP layer and hosting stay thin and are checked by hand.
 - Record IDs are UUIDs made by the sender, so that a retry can send the same one. An entry is the exception: buckit makes its ID from the account's ID and the entry's place in that account, and the request ID covers retries.
 - Entries are copied from the recorded history into a D1 database, which can sort them by the date they happened. The history stays the source: the copy can be rebuilt from it. A write tool answers once the copy has the new entry.
+- The activity log is read from the copy of the recorded history that backups use, so it also holds what was recorded before the log existed. What buckit records for itself, such as name claims, is left out. A change that reaches the copy late, while someone reads the log page by page, can be missing from their later pages. Reading from the start shows it.
 - An account's state keeps the change and date of each of its entries, and what the entry did to a bucket, so that a correction never depends on the copy. Cloudflare stores that state as one value of at most 2 MB, which limits an account to roughly 15,000 entries if they all involve a bucket, and 33,000 to 45,000 if none do. An entry of a transfer also keeps the ID of its other side, and an earmark move keeps a second bucket. Each takes about as much as the first bucket does.
 - A bucket remembers every account it was ever used in. Closing it names exactly those accounts, or is refused with the right ones, so no earmark can stay behind. Each of them then remembers that the bucket is closed, so that a reversal there gives nothing back to it.
 - Currencies come from ISO 4217 List One, published by SIX, without funds and codes that have no minor unit. An account records its currency's number of decimals when it opens, so a later change to the list never changes past amounts.
@@ -137,7 +142,7 @@
 - An agent is the software, not the computer it runs on: revoking Claude Code revokes it on every computer. Its ID is the address of its Client ID Metadata Document, and every entry it makes shows that ID.
 - Access tokens are random and looked up at every request, instead of readable on their own. That costs a database read and makes revoking work from the next request on.
 - `pnpm backup:dev` saves a backup of the dev server in `backups`, which git ignores because it holds real financial data. Make one before every deployment that changes the model or upgrades Alchemy. A backup holds every recorded event with its own time and place, who the users are and which Google account each signs in with. It leaves out sessions, sign-in tokens and connected agents.
-- Every event is also copied into D1, in a table that only backups read. A write answers once its events are copied, so a backup holds every write that an agent was told succeeded.
+- Every event is also copied into D1, in a table that backups and the activity log read. A write answers once its events are copied, so a backup holds every write that an agent was told succeeded.
 - `pnpm restore:dev <file>` deploys the code as it is checked out and fills an empty dev server from a backup. IDs, dates and history stay the same. Users sign in again and reconnect their agents, and have to be on the invite list still. It first checks that this code can read the whole backup, and refuses a server that holds anything else. The server takes a restore only with a key made up for it, and the command takes that key away at the end, also after Ctrl-C. If the command is killed outright, the next deployment does.
 - Tests that need a deployed server run on a throwaway one with made-up users, never on dev.
 - After a restore, request IDs from before it are forgotten, so a write from back then must not be retried.

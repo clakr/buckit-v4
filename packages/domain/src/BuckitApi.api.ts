@@ -30,6 +30,7 @@ export class BuckitApi extends Domain.Api(
       "AccountDetails",
       "AccountList",
       "EntryList",
+      "ActivityLog",
       "BucketDetails",
       "BucketList",
       "Overview",
