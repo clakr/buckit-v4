@@ -30,7 +30,18 @@ import { CreateBucket } from "@buckit/domain/Bucket/CreateBucket.command";
 import { RenameBucket } from "@buckit/domain/Bucket/RenameBucket.command";
 import { ShownBucket } from "@buckit/domain/Bucket/shownBucket";
 import { BuckitApi } from "@buckit/domain/BuckitApi.api";
+import { AbandonGoal } from "@buckit/domain/Goal/AbandonGoal.command";
+import { AchieveGoal } from "@buckit/domain/Goal/AchieveGoal.command";
+import { ChangeGoal } from "@buckit/domain/Goal/ChangeGoal.command";
+import { CreateGoal } from "@buckit/domain/Goal/CreateGoal.command";
+import type { GoalId } from "@buckit/domain/Goal/Goal.id";
+import { GoalDetails } from "@buckit/domain/Goal/GoalDetails.query";
+import { GoalList } from "@buckit/domain/Goal/GoalList.query";
+import { GoalNotFound } from "@buckit/domain/Goal/GoalNotFound.rejection";
+import { RenameGoal } from "@buckit/domain/Goal/RenameGoal.command";
+import { ShownGoal } from "@buckit/domain/Goal/shownGoal";
 import { Overview } from "@buckit/domain/Overview/Overview.query";
+import { type Purpose, purposeOf } from "@buckit/domain/Purpose";
 import { Session } from "@buckit/domain/Session.middleware";
 import { SetHomeCurrencies } from "@buckit/domain/Settings/SetHomeCurrencies.command";
 import { SetTimeZone } from "@buckit/domain/Settings/SetTimeZone.command";
@@ -71,7 +82,8 @@ const requestId = Schema.NonEmptyString.annotate({
 const { _tag, ownerId, ...openAccountInput } = OpenAccount.fields;
 const { _tag: _, ...reverseEntryInput } = ReverseEntry.fields;
 const { _tag: __, ownerId: ___, ...createBucketInput } = CreateBucket.fields;
-const { _tag: ____, fromAccountId, toAccountId, bucketId, ...transferInput } = TransferMoney.fields;
+const { _tag: ____, ownerId: _____, ...createGoalInput } = CreateGoal.fields;
+const { amount, amountArrived, date, note } = TransferMoney.fields;
 
 const accountIdInput = CloseAccount.fields.accountId.annotate({
   description: "The account's ID, never its name. read_overview and list_accounts show it.",
@@ -79,6 +91,16 @@ const accountIdInput = CloseAccount.fields.accountId.annotate({
 const bucketIdInput = CloseBucket.fields.bucketId.annotate({
   description: "The bucket's ID, never its name. list_buckets shows it.",
 });
+
+const goalIdInput = AbandonGoal.fields.goalId.annotate({
+  description: "The goal's ID, never its name. read_overview and list_goals show it.",
+});
+
+/** What an earmark is for. The tool is refused when it gets both. */
+const purposeInput = {
+  bucketId: Schema.optionalKey(bucketIdInput),
+  goalId: Schema.optionalKey(goalIdInput),
+};
 
 const settingsNow =
   "Ask the user which one they want: never guess it. Answers with the settings as they now stand.";
@@ -88,6 +110,9 @@ const accountNow =
 
 const bucketNow =
   "Answers with the bucket as it now stands. After a ConsistencyTimeout it is already recorded: send the same request again to see it.";
+
+const goalNow =
+  "Answers with the goal as it now stands. After a ConsistencyTimeout it is already recorded: send the same request again to see it.";
 
 const pageInput = ({
   default: usual,
@@ -172,7 +197,7 @@ const accountTool = <const Name extends string, Amounts extends Schema.Struct.Fi
     ShownAccount,
   );
 
-/** A tool that changes what a bucket holds in an account. */
+/** A tool that changes what a bucket or goal holds in an account. */
 const earmarkTool = <const Name extends string>(
   name: Name,
   command: typeof EarmarkMoney | typeof ReleaseEarmark,
@@ -182,12 +207,12 @@ const earmarkTool = <const Name extends string>(
     `${command.annotations.description} ${accountNow}`,
     {
       accountId: accountIdInput,
-      bucketId: bucketIdInput,
+      ...purposeInput,
       amount: command.fields.amount,
       date: command.fields.date,
       note: command.fields.note,
     },
-    [...command.rejects, AccountNotFound, BucketNotFound],
+    [...command.rejects, AccountNotFound, BucketNotFound, GoalNotFound],
     ShownAccount,
   );
 
@@ -217,11 +242,11 @@ const tools = Toolkit.make(
     {
       accountId: accountIdInput,
       amount: RecordMoneyOut.fields.amount,
-      bucketId: Schema.optionalKey(bucketIdInput),
+      ...purposeInput,
       date: RecordMoneyOut.fields.date,
       note: RecordMoneyOut.fields.note,
     },
-    [...RecordMoneyOut.rejects, AccountNotFound, BucketNotFound],
+    [...RecordMoneyOut.rejects, AccountNotFound, BucketNotFound, GoalNotFound],
     Schema.Struct({ ...ShownAccount.fields, ...RecordMoneyOut.reply.fields }),
   ),
   writeTool(
@@ -230,10 +255,13 @@ const tools = Toolkit.make(
     {
       fromAccountId: accountIdInput,
       toAccountId: accountIdInput,
-      bucketId: Schema.optionalKey(bucketIdInput),
-      ...transferInput,
+      ...purposeInput,
+      amount,
+      amountArrived,
+      date,
+      note,
     },
-    [...TransferMoney.rejects, AccountNotFound, BucketNotFound],
+    [...TransferMoney.rejects, AccountNotFound],
     Schema.Struct({ fromAccount: ShownAccount, toAccount: ShownAccount }),
   ),
   accountTool("reconcile_account", ReconcileAccount, { balance: ReconcileAccount.fields.balance }),
@@ -249,7 +277,7 @@ const tools = Toolkit.make(
         Schema.Struct({ ...ShownAccount.fields, ...ReverseEntry.reply.fields }),
       ).annotate({
         description:
-          "For a transfer, which is reversed on both accounts, the other one, with what its bucket no longer held.",
+          "For a transfer, which is reversed on both accounts, the other one, with what its bucket or goal no longer held.",
       }),
     }),
   ),
@@ -267,13 +295,15 @@ const tools = Toolkit.make(
     `${MoveEarmark.annotations.description} ${accountNow}`,
     {
       accountId: accountIdInput,
-      fromBucketId: bucketIdInput,
-      toBucketId: bucketIdInput,
+      fromBucketId: Schema.optionalKey(bucketIdInput),
+      fromGoalId: Schema.optionalKey(goalIdInput),
+      toBucketId: Schema.optionalKey(bucketIdInput),
+      toGoalId: Schema.optionalKey(goalIdInput),
       amount: MoveEarmark.fields.amount,
       date: MoveEarmark.fields.date,
       note: MoveEarmark.fields.note,
     },
-    [...MoveEarmark.rejects, AccountNotFound, BucketNotFound],
+    [...MoveEarmark.rejects, AccountNotFound],
     ShownAccount,
   ),
   writeTool(
@@ -304,6 +334,57 @@ const tools = Toolkit.make(
     parameters: Schema.Struct(inputOf(BucketDetails)),
     success: ShownBucket,
     failure: Schema.Union([...rejectsOf(BucketDetails)]),
+  }),
+  writeTool(
+    "create_goal",
+    `${CreateGoal.annotations.description} Ask the user for the target and the deadline: never guess them. ${goalNow}`,
+    createGoalInput,
+    CreateGoal.rejects,
+    ShownGoal,
+  ),
+  writeTool(
+    "rename_goal",
+    `${RenameGoal.annotations.description} ${goalNow}`,
+    { goalId: goalIdInput, name: RenameGoal.fields.name },
+    RenameGoal.rejects,
+    ShownGoal,
+  ),
+  writeTool(
+    "change_goal",
+    `${ChangeGoal.annotations.description} ${goalNow}`,
+    {
+      goalId: goalIdInput,
+      target: ChangeGoal.fields.target,
+      deadline: ChangeGoal.fields.deadline,
+    },
+    ChangeGoal.rejects,
+    ShownGoal,
+  ),
+  writeTool(
+    "achieve_goal",
+    `${AchieveGoal.annotations.description} ${goalNow}`,
+    { goalId: goalIdInput },
+    AchieveGoal.rejects,
+    ShownGoal,
+  ).annotate(Tool.Destructive, true),
+  writeTool(
+    "abandon_goal",
+    `${AbandonGoal.annotations.description} ${goalNow}`,
+    { goalId: goalIdInput, date: AbandonGoal.fields.date },
+    AbandonGoal.rejects,
+    ShownGoal,
+  ).annotate(Tool.Destructive, true),
+  readTool("list_goals", {
+    description: GoalList.annotations.description,
+    parameters: Schema.Struct(inputOf(GoalList)),
+    success: Schema.Struct({ goals: Schema.Array(ShownGoal) }),
+    failure: Domain.ConsistencyTimeout,
+  }),
+  readTool("read_goal", {
+    description: GoalDetails.annotations.description,
+    parameters: Schema.Struct(inputOf(GoalDetails)),
+    success: ShownGoal,
+    failure: Schema.Union([...rejectsOf(GoalDetails)]),
   }),
   readTool("list_entries", {
     description: EntryList.annotations.description,
@@ -446,6 +527,30 @@ const ownBucket = Effect.fn(function* (client: BuckitClient, bucketId: BucketId)
   return bucket ?? (yield* new BucketNotFound({ bucket: bucketId, similar: [] }));
 });
 
+const goalAfter = Effect.fn(function* (
+  client: BuckitClient,
+  goalId: GoalId,
+  receipt: Receipt | Commits,
+) {
+  const goals = yield* client.GoalList({ includeEnded: true }, { atLeast: reached(receipt) });
+  return yield* Effect.fromNullishOr(goals.find((goal) => goal.goalId === goalId)).pipe(
+    Effect.orDie,
+  );
+});
+
+/** The user's goal with this ID, and never one with this name. */
+const ownGoal = Effect.fn(function* (client: BuckitClient, goalId: GoalId) {
+  const goals = yield* client.GoalList({ includeEnded: true });
+  const goal = goals.find((one) => one.goalId === goalId);
+  return goal ?? (yield* new GoalNotFound({ goal: goalId, similar: [] }));
+});
+
+/** Refuses a bucket or a goal that the user doesn't have. */
+const checkPurpose = Effect.fn(function* (client: BuckitClient, { bucketId, goalId }: Purpose) {
+  if (bucketId !== undefined) yield* ownBucket(client, bucketId);
+  if (goalId !== undefined) yield* ownGoal(client, goalId);
+});
+
 /**
  * Refuses a request ID that was used before for something else. The framework does so only for a
  * command that one aggregate decides. For one that reads several, it answers as it first did, so
@@ -545,7 +650,7 @@ const ToolsLive = tools.toLayer(
         function* ({ requestId, ...input }) {
           const client = yield* buckit;
           yield* ownAccount(client, input.accountId);
-          if (input.bucketId !== undefined) yield* ownBucket(client, input.bucketId);
+          yield* checkPurpose(client, input);
           const receipt = yield* client.RecordMoneyOut(input, { commandId: requestId });
           return { ...(yield* accountAfter(client, input.accountId, receipt)), ...receipt.reply };
         },
@@ -557,7 +662,7 @@ const ToolsLive = tools.toLayer(
           const client = yield* buckit;
           yield* ownAccount(client, asked.fromAccountId);
           yield* ownAccount(client, asked.toAccountId);
-          if (asked.bucketId !== undefined) yield* ownBucket(client, asked.bucketId);
+          yield* checkPurpose(client, asked);
           const receipt = yield* client.TransferMoney(asked, { commandId: requestId });
           yield* unlessReused(
             requestId,
@@ -634,7 +739,7 @@ const ToolsLive = tools.toLayer(
       ),
       earmark_money: onAccount((client, { requestId, accountId, ...asked }) =>
         Effect.gen(function* () {
-          yield* ownBucket(client, asked.bucketId);
+          yield* checkPurpose(client, asked);
           const receipt = yield* client.EarmarkMoney(
             { ...asked, accountId },
             { commandId: requestId },
@@ -645,14 +750,15 @@ const ToolsLive = tools.toLayer(
       ),
       release_earmark: onAccount((client, { requestId, ...input }) =>
         Effect.gen(function* () {
-          yield* ownBucket(client, input.bucketId);
+          yield* checkPurpose(client, input);
           return yield* client.ReleaseEarmark(input, { commandId: requestId });
         }),
       ),
       move_earmark: onAccount((client, { requestId, accountId, ...asked }) =>
         Effect.gen(function* () {
-          yield* ownBucket(client, asked.fromBucketId);
-          yield* ownBucket(client, asked.toBucketId);
+          const { fromBucketId, fromGoalId, toBucketId, toGoalId } = asked;
+          yield* checkPurpose(client, purposeOf({ bucketId: fromBucketId, goalId: fromGoalId }));
+          yield* checkPurpose(client, purposeOf({ bucketId: toBucketId, goalId: toGoalId }));
           const receipt = yield* client.MoveEarmark(
             { ...asked, accountId },
             { commandId: requestId },
@@ -715,6 +821,108 @@ const ToolsLive = tools.toLayer(
         function* (input) {
           const client = yield* buckit;
           return yield* client.BucketDetails(input);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      create_goal: Effect.fn(
+        function* ({ requestId, ...input }) {
+          const { userId } = yield* SignIn;
+          const client = yield* buckit;
+          const receipt = yield* client.CreateGoal(
+            { ...input, ownerId: userId },
+            { commandId: requestId },
+          );
+          const { name, target, deadline } = input;
+          yield* unlessReused(
+            requestId,
+            "CreateGoal",
+            { ownerId: userId, name, amount: target.amount, currency: target.currency, deadline },
+            receipt,
+          );
+          return yield* goalAfter(client, input.goalId, receipt);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      rename_goal: Effect.fn(
+        function* ({ requestId, goalId, name }) {
+          const { userId } = yield* SignIn;
+          const client = yield* buckit;
+          const { name: currentName } = yield* ownGoal(client, goalId);
+          const receipt = yield* client.RenameGoal(
+            { goalId, ownerId: userId, currentName, name },
+            { commandId: requestId },
+          );
+          yield* unlessReused(requestId, "RenameGoal", { name }, receipt);
+          return yield* goalAfter(client, goalId, receipt);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      change_goal: Effect.fn(
+        function* ({ requestId, ...input }) {
+          const client = yield* buckit;
+          const receipt = yield* client.ChangeGoal(input, { commandId: requestId });
+          return yield* goalAfter(client, input.goalId, receipt);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      achieve_goal: Effect.fn(
+        function* ({ requestId, goalId }) {
+          const { userId } = yield* SignIn;
+          const client = yield* buckit;
+          const { name: currentName } = yield* ownGoal(client, goalId);
+          const receipt = yield* client.AchieveGoal(
+            { goalId, ownerId: userId, currentName },
+            { commandId: requestId },
+          );
+          yield* unlessReused(requestId, "AchieveGoal", {}, receipt);
+          return yield* goalAfter(client, goalId, receipt);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      abandon_goal: Effect.fn(
+        function* ({ requestId, goalId, ...input }) {
+          const { userId } = yield* SignIn;
+          const client = yield* buckit;
+          const { name: currentName } = yield* ownGoal(client, goalId);
+          let accountIds: ReadonlyArray<AccountId> = [];
+          // Only the goal knows every account it was used in, and it answers with them.
+          while (true) {
+            const answer = yield* client
+              .AbandonGoal(
+                { ...input, goalId, ownerId: userId, currentName, accountIds },
+                { commandId: requestId },
+              )
+              .pipe(Effect.catchTag("GoalAccountsDiffer", (used) => Effect.succeed(used)));
+            if ("accountIds" in answer) {
+              accountIds = answer.accountIds;
+              continue;
+            }
+            // A date that wasn't needed isn't recorded, so there is nothing to hold it against.
+            const asked = "date" in answer.reply.input ? input : {};
+            yield* unlessReused(requestId, "AbandonGoal", { goalId, ...asked }, answer);
+            return yield* goalAfter(client, goalId, answer);
+          }
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      list_goals: Effect.fn(
+        function* (input) {
+          const client = yield* buckit;
+          return { goals: yield* client.GoalList(input) };
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      read_goal: Effect.fn(
+        function* (input) {
+          const client = yield* buckit;
+          return yield* client.GoalDetails(input);
         },
         inProcess,
         Effect.scoped,

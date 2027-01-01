@@ -40,6 +40,6 @@ export class ReverseTransfer extends Domain.Command(
   },
   {
     description:
-      "Cancel a wrong transfer, or the reversal of one, on both accounts at once. Takes both of its entries, in either order. An earmark that moved with the money moves back, as far as the bucket still holds it. If the bucket is closed, the money stays unallocated.",
+      "Cancel a wrong transfer, or the reversal of one, on both accounts at once. Takes both of its entries, in either order. An earmark that moved with the money moves back, as far as the bucket or goal still holds it. If that is closed or abandoned, the money stays unallocated.",
   },
 ) {}

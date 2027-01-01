@@ -110,7 +110,7 @@ Found on 2026-12-31 while building *Rename and close accounts and buckets*, on t
 - On the local server, a transfer, an earmark and a closing of the same bucket were sent at once, eight times. Nothing stayed behind.
 - The proof of a transfer still holds in full, but takes about three times as long now that it reads the bucket. The proof of closing a bucket tries up to two accounts.
 - A retry that names a thing by its name can reach another thing that took the name since, and receipts don't protect that. Closing is final, so the tools told the agent to retry with the ID. Since 2027-01-01 they take nothing else.
-- The full test run takes about ten minutes. Proofs run side by side, so each has a time limit well above what it takes alone.
+- The full test run takes about ten minutes, and about 20 since goals. Proofs run side by side, so each has a time limit well above what it takes alone.
 
 ## From showing an estimated total
 
@@ -177,7 +177,7 @@ Found on 2027-01-01 on a throwaway server with made-up users, since removed. It 
 - It went from 2.0.0-beta.88 to the preview build of Alchemy's `main` of that day, 533 commits later. Every overview, account, bucket and entry read back identical. Old entries and transfers could be reversed, an old bucket spent from and closed, a taken name was still refused, and a retry recorded nothing new.
 - Then the model changed: a new required field in two views, with their `version` raised, and a new optional field in an account's state. The deployment worked the views out again from the whole history in 20 seconds. The new field was right for every account and nothing else changed.
 - beta.88 was the newest release. buckit doesn't run on beta.87, which lacks features it uses. Preview builds install from `https://pkg.alchemy.run/<package>/branch:main`.
-- The next release needs two changes in buckit. Several instances under one name in `reads` must be declared as `Schema.Array(Account)`, in `BucketClosing`. And `transitions` can no longer read the current user, so the rules about who did something must read it from the events. The test left those rules out.
+- The next release needs two changes in buckit. Several instances under one name in `reads` must be declared as `Schema.Array(Account)`, in `BucketClosing`, and since goals also in `GoalAbandoning`, `Earmarking`, `EarmarkMoving` and `Transferring`. And `transitions` can no longer read the current user, so the rules about who did something must read it from the events. The test left those rules out.
 - Not covered: a real amount of history, a deployment while something is being recorded, and going back to an older version.
 
 ## From changing a setting that was already recorded
@@ -187,3 +187,13 @@ Found on 2027-01-01 while building *Have several home currencies*, on 2.0.0-beta
 - An event that no command records anymore stays readable when the aggregate names it in `events`. Its `evolve` was left as it was, so a story that starts from it gets the same state as one stored before the change.
 - The new field in the state is optional. On the local server, settings stored by the old code were read and changed by the new code without being set again.
 - `Prove.report` calls a command that takes a list `Bounded`, as it tries up to two items.
+
+## From letting an earmark be for a bucket or a goal
+
+Found on 2027-01-01 while building *Save towards goals*, on 2.0.0-beta.88.
+
+- The prover stops at 4,096 cases for one command. It tries every state of everything in `reads`, before any refusal. A decision that always read both a bucket and a goal had each refusal tried for each state of both, and a transfer passed the limit.
+- `keyOf` can give a list with one ID or none. Then only what a command names is read, which leaves far fewer cases, needs no made-up ID for the other one, and saves a read on every earmark.
+- Comparing the largest of several numbers with a limit, through `Math.max` and `Math.abs`, is one case. Checking them one by one is many.
+- A proof that keeps running doesn't say which one it is or how far it got. Run each slow proof by itself with a time limit, and on a copy of the repository, as it reads the source files while it runs.
+- Two optional fields of which exactly one is set are four cases. A union of two shapes is two. An entry that the account remembers is stored the same either way, so only its type changed.

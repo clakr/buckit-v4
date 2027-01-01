@@ -1,3 +1,4 @@
+import { purposeOf } from "../Purpose.ts";
 import type { AccountId } from "./Account.id.ts";
 import { MoneyEarmarked } from "./EarmarkMoney.command.ts";
 import { EarmarkReleased } from "./EarmarkReleased.event.ts";
@@ -28,9 +29,12 @@ export const entryEvents = [
 
 type EntryEvent = InstanceType<(typeof entryEvents)[number]>;
 
-const changeOf = ({ bucketId, change }: typeof EarmarkChange.Type) => ({ bucketId, change });
+const changeOf = (changed: typeof EarmarkChange.Type) => ({
+  ...purposeOf(changed),
+  change: changed.change,
+});
 
-const bucketChanges = ({ earmark, otherEarmark }: Omit<EntryOutcome, "balanceAfter">) => ({
+const earmarkChanges = ({ earmark, otherEarmark }: Omit<EntryOutcome, "balanceAfter">) => ({
   ...(earmark === undefined ? {} : { earmark: changeOf(earmark) }),
   ...(otherEarmark === undefined ? {} : { otherEarmark: changeOf(otherEarmark) }),
 });
@@ -42,20 +46,20 @@ const whatItRecords = (event: EntryEvent) => {
     case "MoneyInRecorded":
       return { kind: "moneyIn", amount: event.amount } as const;
     case "MoneyOutRecorded":
-      return { kind: "moneyOut", amount: event.amount, ...bucketChanges(event) } as const;
+      return { kind: "moneyOut", amount: event.amount, ...earmarkChanges(event) } as const;
     case "TransferSent":
       return {
         kind: "transferOut",
         amount: event.amount,
         otherSide: event.otherSide,
-        ...bucketChanges(event),
+        ...earmarkChanges(event),
       } as const;
     case "TransferReceived":
       return {
         kind: "transferIn",
         amount: event.amount,
         otherSide: event.otherSide,
-        ...bucketChanges(event),
+        ...earmarkChanges(event),
       } as const;
     case "EntryReversed":
       return {
@@ -63,7 +67,7 @@ const whatItRecords = (event: EntryEvent) => {
         amount: event.change,
         reverses: event.reverses,
         ...(event.otherSide === undefined ? {} : { otherSide: event.otherSide }),
-        ...bucketChanges(event),
+        ...earmarkChanges(event),
       } as const;
     case "AccountReconciled":
       return { kind: "reconciliation", amount: event.difference } as const;
@@ -71,20 +75,20 @@ const whatItRecords = (event: EntryEvent) => {
       return {
         kind: "earmark",
         amount: event.amount,
-        earmark: { bucketId: event.bucketId, change: event.amount },
+        earmark: { ...purposeOf(event), change: event.amount },
       } as const;
     case "EarmarkReleased":
       return {
         kind: "release",
         amount: event.amount,
-        earmark: { bucketId: event.bucketId, change: 0 - event.amount },
+        earmark: { ...purposeOf(event), change: 0 - event.amount },
       } as const;
     case "EarmarkMoved":
       return {
         kind: "earmarkMove",
         amount: event.amount,
-        earmark: { bucketId: event.to.bucketId, change: event.amount },
-        otherEarmark: { bucketId: event.from.bucketId, change: 0 - event.amount },
+        earmark: { ...purposeOf(event.to), change: event.amount },
+        otherEarmark: { ...purposeOf(event.from), change: 0 - event.amount },
       } as const;
   }
 };

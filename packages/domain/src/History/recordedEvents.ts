@@ -19,6 +19,15 @@ import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
 import { BucketClosed } from "../Bucket/CloseBucket.command.ts";
 import { BucketCreated } from "../Bucket/CreateBucket.command.ts";
 import { BucketRenamed } from "../Bucket/RenameBucket.command.ts";
+import { GoalAbandoned } from "../Goal/AbandonGoal.command.ts";
+import { GoalAchieved } from "../Goal/AchieveGoal.command.ts";
+import { GoalChanged } from "../Goal/ChangeGoal.command.ts";
+import { GoalCreated } from "../Goal/CreateGoal.command.ts";
+import { GoalAbandonedInAccount } from "../Goal/GoalAbandonedInAccount.event.ts";
+import { GoalNameClaimed } from "../Goal/GoalNameClaimed.event.ts";
+import { GoalNameFreed } from "../Goal/GoalNameFreed.event.ts";
+import { GoalUsedInAccount } from "../Goal/GoalUsedInAccount.event.ts";
+import { GoalRenamed } from "../Goal/RenameGoal.command.ts";
 import { HomeCurrencySet } from "../Settings/HomeCurrencySet.event.ts";
 import { HomeCurrenciesSet } from "../Settings/SetHomeCurrencies.command.ts";
 import { TimeZoneSet } from "../Settings/SetTimeZone.command.ts";
@@ -37,12 +46,15 @@ export const recordedEvents = {
     EarmarkReleased,
     EarmarkMoved,
     BucketClosedInAccount,
+    GoalAbandonedInAccount,
     TransferSent,
     TransferReceived,
   ],
   AccountNameClaim: [AccountNameClaimed, AccountNameFreed],
   Bucket: [BucketCreated, BucketRenamed, BucketUsedInAccount, BucketClosed],
   BucketNameClaim: [BucketNameClaimed, BucketNameFreed],
+  Goal: [GoalCreated, GoalRenamed, GoalChanged, GoalUsedInAccount, GoalAchieved, GoalAbandoned],
+  GoalNameClaim: [GoalNameClaimed, GoalNameFreed],
   Settings: [HomeCurrencySet, HomeCurrenciesSet, TimeZoneSet],
 } as const;
 
@@ -51,6 +63,8 @@ const allEvents = [
   ...recordedEvents.AccountNameClaim,
   ...recordedEvents.Bucket,
   ...recordedEvents.BucketNameClaim,
+  ...recordedEvents.Goal,
+  ...recordedEvents.GoalNameClaim,
   ...recordedEvents.Settings,
 ] as const;
 

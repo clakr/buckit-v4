@@ -23,6 +23,13 @@ import { Currency } from "../src/Currency.ts";
 import { CurrentAgent } from "../src/CurrentAgent.context.ts";
 import { CurrentTimeZone } from "../src/CurrentTimeZone.context.ts";
 import { CurrentUser } from "../src/CurrentUser.context.ts";
+import { CreateGoal, GoalCreated } from "../src/Goal/CreateGoal.command.ts";
+import { Goal } from "../src/Goal/Goal.aggregate.ts";
+import { GoalId } from "../src/Goal/Goal.id.ts";
+import { GoalNameClaim } from "../src/Goal/GoalNameClaim.aggregate.ts";
+import { goalNameClaimId } from "../src/Goal/GoalNameClaim.id.ts";
+import { GoalNameClaimed } from "../src/Goal/GoalNameClaimed.event.ts";
+import { GoalUsedInAccount } from "../src/Goal/GoalUsedInAccount.event.ts";
 import { UserId } from "../src/User.id.ts";
 import { FakeRateSource } from "./FakeRateSource.ts";
 import { MemoryEntryStore } from "./MemoryEntryStore.ts";
@@ -44,6 +51,9 @@ export const savings = Account.ref(AccountId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6
 export const cash = Account.ref(AccountId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7a02"));
 export const tithes = Bucket.ref(BucketId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7b01"));
 export const trip = Bucket.ref(BucketId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7b02"));
+
+export const house = Goal.ref(GoalId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7c01"));
+export const laptop = Goal.ref(GoalId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7c02"));
 
 export const as = (user: UserId) => Story.provide(CurrentUser, user);
 export const throughAgent = Story.provide(CurrentAgent, agent);
@@ -115,6 +125,69 @@ export const givenBucket = (bucket: typeof tithes, event: BucketCreated) =>
 /** The first money set aside for a bucket in an account. */
 export const usedIn = (account: typeof savings) =>
   new BucketUsedInAccount({ accountId: account.id });
+
+/** PHP 2,000.00 for a house by the end of June. */
+export const createdGoal = {
+  ownerId: ana,
+  name: "House",
+  target: { amount: 200_000, currency: Currency.make("PHP"), decimals: 2 },
+  deadline: "2026-06-30",
+  userId: ana,
+  agentId: agent,
+};
+
+export const createHouse = new CreateGoal({
+  goalId: house.id,
+  ownerId: ana,
+  name: "House",
+  target: { amount: 200_000, currency: "PHP" },
+  deadline: "2026-06-30",
+});
+
+/** How a goal reads that holds nothing yet. */
+export const listedGoal = {
+  goalId: house.id,
+  ownerId: ana,
+  name: "House",
+  target: createdGoal.target,
+  deadline: "2026-06-30",
+  state: "open",
+  overdue: false,
+  totals: [],
+  progress: { saved: 0, percent: 0, leftOut: [] },
+  earmarks: [],
+} as const;
+
+export const goalNameOf = (owner: UserId, name: string) =>
+  GoalNameClaim.ref(goalNameClaimId(owner, name));
+
+export const givenGoal = (goal: typeof house, event: GoalCreated) =>
+  [
+    Story.given(goal, event),
+    Story.given(goalNameOf(event.ownerId, event.name), new GoalNameClaimed({ goalId: goal.id })),
+  ] as const;
+
+/** The first money set aside for a goal in an account. */
+export const goalUsedIn = (account: typeof savings) =>
+  new GoalUsedInAccount({ accountId: account.id });
+
+/** Of the PHP 1,500.50 in savings, 800.00 is for the house. */
+export const givenHouseInSavings = [
+  ...givenGoal(house, new GoalCreated(createdGoal)),
+  Story.given(
+    savings,
+    new MoneyEarmarked({
+      goalId: house.id,
+      amount: 80_000,
+      heldAfter: 80_000,
+      earmarkedAfter: 80_000,
+      date: "2026-01-15",
+      userId: ana,
+      agentId: agent,
+    }),
+  ),
+  Story.given(house, goalUsedIn(savings)),
+] as const;
 
 const savingsTithes = {
   bucketId: tithes.id,

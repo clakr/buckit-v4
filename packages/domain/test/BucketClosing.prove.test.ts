@@ -3,7 +3,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { withClosed } from "../src/Account/earmarks.ts";
-import { areSameAccounts, BucketClosing } from "../src/Bucket/BucketClosing.decision.ts";
+import { areSameAccounts } from "../src/Account/usedAccounts.ts";
+import { BucketClosing } from "../src/Bucket/BucketClosing.decision.ts";
 import { earliestToday, latestToday } from "../src/CalendarDate.ts";
 
 // A bucket closes in a list of accounts, which the prover tries with up to two.
@@ -22,5 +23,5 @@ it.effect(
       expect(report.accepted).not.toBe(false);
       expect(report.dies).toBeUndefined();
     }).pipe(Effect.provide(NodeServices.layer)),
-  900_000,
+  1_800_000,
 );

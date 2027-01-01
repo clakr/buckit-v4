@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 import { CalendarDate } from "../CalendarDate.ts";
 import { Currency } from "../Currency.ts";
+import { conversion, needsRate } from "../ExchangeRate/conversion.ts";
 import type { ExchangeRates } from "../ExchangeRate/ExchangeRates.ts";
 import { sumOf, Total, type Unit, unitFields } from "../perCurrency.ts";
 
@@ -41,27 +42,16 @@ interface RealTotal extends Unit {
 export const needsRates = (
   totals: ReadonlyArray<RealTotal>,
   homeCurrencies: ReadonlyArray<Unit>,
-): boolean =>
-  homeCurrencies.some((home) => totals.some(({ currency }) => currency !== home.currency));
+): boolean => homeCurrencies.some((home) => needsRate(totals, home));
 
 const estimatedTotal = (
   totals: ReadonlyArray<RealTotal>,
   homeCurrency: Unit,
   rates: ExchangeRates,
 ): typeof EstimatedTotal.Type => {
-  const homeRate = rates[homeCurrency.currency];
-  const converted = totals.flatMap((total) => {
-    const scale = 10 ** (homeCurrency.decimals - total.decimals);
-    if (total.currency === homeCurrency.currency) return [{ ...total, factor: scale, dates: [] }];
-    const rate = rates[total.currency];
-    if (rate === undefined || homeRate === undefined) return [];
-    const factor = (scale * homeRate.perEuro) / rate.perEuro;
-    return [{ ...total, factor, dates: [rate.date, homeRate.date] }];
-  });
+  const { converted, ratesFrom, leftOut } = conversion(totals, homeCurrency, rates);
   if (converted.length === 0 && totals.length > 0)
     return { currency: homeCurrency.currency, missingBecause: "noRates" };
-  const counted = new Set(converted.map(({ currency }) => currency));
-  const [ratesFrom] = converted.flatMap(({ dates }) => dates).sort();
   return {
     currency: homeCurrency.currency,
     decimals: homeCurrency.decimals,
@@ -70,9 +60,7 @@ const estimatedTotal = (
       sumOf(converted.map(({ unallocated, factor }) => unallocated * factor)),
     ),
     ...(ratesFrom === undefined ? {} : { ratesFrom }),
-    leftOut: [...new Set(totals.map(({ currency }) => currency))].filter(
-      (currency) => !counted.has(currency),
-    ),
+    leftOut,
   };
 };
 

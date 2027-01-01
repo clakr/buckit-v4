@@ -6,7 +6,7 @@ import { DateBeforeOpening } from "../src/Account/DateBeforeOpening.rejection.ts
 import { MoneyEarmarked } from "../src/Account/EarmarkMoney.command.ts";
 import { EntryId } from "../src/Account/Entry.id.ts";
 import { EntryList } from "../src/Account/EntryList.query.ts";
-import { EarmarkMoved, MoveEarmark, SameBucket } from "../src/Account/MoveEarmark.command.ts";
+import { EarmarkMoved, MoveEarmark, SamePurpose } from "../src/Account/MoveEarmark.command.ts";
 import { AccountOpened } from "../src/Account/OpenAccount.command.ts";
 import { MoneyOutRecorded } from "../src/Account/RecordMoneyOut.command.ts";
 import { EarmarkExceeded } from "../src/Account/ReleaseEarmark.command.ts";
@@ -158,7 +158,7 @@ it.effect("moving an earmark to the bucket it is in is refused", () =>
     ...givenEarmark,
     ...anaAsks,
     Story.when(new MoveEarmark({ ...request, toBucketId: tithes.id })),
-    Story.rejected(new SameBucket()),
+    Story.rejected(new SamePurpose()),
     Story.then(savings),
   ),
 );

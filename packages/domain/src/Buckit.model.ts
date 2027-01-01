@@ -24,13 +24,30 @@ import { BucketList, BucketListLive } from "./Bucket/BucketList.query.ts";
 import { BucketNameClaim } from "./Bucket/BucketNameClaim.aggregate.ts";
 import { BucketRenaming } from "./Bucket/BucketRenaming.decision.ts";
 import { OwnedBuckets } from "./Bucket/OwnedBuckets.view.ts";
+import { Goal } from "./Goal/Goal.aggregate.ts";
+import { GoalAbandoning } from "./Goal/GoalAbandoning.decision.ts";
+import { GoalAchieving } from "./Goal/GoalAchieving.decision.ts";
+import { GoalCreation } from "./Goal/GoalCreation.decision.ts";
+import { GoalDetails, GoalDetailsLive } from "./Goal/GoalDetails.query.ts";
+import { GoalList, GoalListLive } from "./Goal/GoalList.query.ts";
+import { GoalNameClaim } from "./Goal/GoalNameClaim.aggregate.ts";
+import { GoalRenaming } from "./Goal/GoalRenaming.decision.ts";
+import { OwnedGoals } from "./Goal/OwnedGoals.view.ts";
 import { histories, HistoryLive } from "./History/History.projection.ts";
 import { Overview, OverviewLive } from "./Overview/Overview.query.ts";
 import { Settings } from "./Settings/Settings.aggregate.ts";
 import { SettingsDetails, SettingsDetailsLive } from "./Settings/SettingsDetails.query.ts";
 
 /** Every kind of thing that records events. */
-export const recording = [Account, AccountNameClaim, Bucket, BucketNameClaim, Settings] as const;
+export const recording = [
+  Account,
+  AccountNameClaim,
+  Bucket,
+  BucketNameClaim,
+  Goal,
+  GoalNameClaim,
+  Settings,
+] as const;
 
 export class Buckit extends Domain.Model("Buckit", {
   aggregates: recording,
@@ -41,12 +58,16 @@ export class Buckit extends Domain.Model("Buckit", {
     BucketCreation,
     BucketRenaming,
     BucketClosing,
+    GoalCreation,
+    GoalRenaming,
+    GoalAchieving,
+    GoalAbandoning,
     Earmarking,
     EarmarkMoving,
     Transferring,
     TransferReversal,
   ],
-  views: [AccountSummary, OwnedAccounts, OwnedBuckets],
+  views: [AccountSummary, OwnedAccounts, OwnedBuckets, OwnedGoals],
   projections: [EntryIndex, ...histories],
   queries: [
     AccountDetails,
@@ -55,6 +76,8 @@ export class Buckit extends Domain.Model("Buckit", {
     ActivityLog,
     BucketDetails,
     BucketList,
+    GoalDetails,
+    GoalList,
     Overview,
     SettingsDetails,
   ],
@@ -68,6 +91,8 @@ export const BuckitHandlers = Layer.mergeAll(
   ActivityLogLive,
   BucketDetailsLive,
   BucketListLive,
+  GoalDetailsLive,
+  GoalListLive,
   HistoryLive,
   OverviewLive,
   SettingsDetailsLive,

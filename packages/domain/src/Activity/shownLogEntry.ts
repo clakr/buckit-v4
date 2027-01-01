@@ -1,8 +1,9 @@
 import type { AccountSummaryState } from "../Account/AccountSummary.view.ts";
 import type { EarmarkChange } from "../Account/earmarks.ts";
 import { recordedEntry } from "../Account/recordedEntry.ts";
-import type { NamedBucket } from "../Bucket/NamedBucket.ts";
+import { isSameTarget } from "../Goal/target.ts";
 import type { PastEvent } from "../History/recordedEvents.ts";
+import { namedPurpose, type OwnPurposes } from "../namedPurpose.ts";
 import type { ActivityLogEntry } from "./ActivityLogEntry.ts";
 
 type Event = PastEvent["event"];
@@ -16,6 +17,10 @@ export const internalKinds = [
   "BucketNameFreed",
   "BucketUsedInAccount",
   "BucketClosedInAccount",
+  "GoalNameClaimed",
+  "GoalNameFreed",
+  "GoalUsedInAccount",
+  "GoalAbandonedInAccount",
 ] as const satisfies ReadonlyArray<Kind>;
 
 const isInternal = (
@@ -26,6 +31,8 @@ const isInternal = (
 const replaced: { readonly [K in Kind]?: ReadonlyArray<Kind> } = {
   AccountRenamed: ["AccountOpened", "AccountRenamed"],
   BucketRenamed: ["BucketCreated", "BucketRenamed"],
+  GoalRenamed: ["GoalCreated", "GoalRenamed"],
+  GoalChanged: ["GoalCreated", "GoalChanged"],
   HomeCurrencySet: ["HomeCurrencySet", "HomeCurrenciesSet"],
   HomeCurrenciesSet: ["HomeCurrencySet", "HomeCurrenciesSet"],
   TimeZoneSet: ["TimeZoneSet"],
@@ -37,6 +44,10 @@ export const replacedBy = ({ event }: PastEvent): ReadonlyArray<Kind> => replace
 const nameIn = (event: Event | undefined) =>
   event !== undefined && "name" in event ? event.name : undefined;
 
+/** What a goal aimed for after an event, or nothing when it was only just created. */
+const aimIn = (event: Event | undefined) =>
+  event?._tag === "GoalCreated" || event?._tag === "GoalChanged" ? event : undefined;
+
 const homeCurrenciesIn = (event: Event | undefined) => {
   if (event?._tag === "HomeCurrencySet") return [event.currency];
   return event?._tag === "HomeCurrenciesSet"
@@ -44,9 +55,8 @@ const homeCurrenciesIn = (event: Event | undefined) => {
     : [];
 };
 
-interface Known {
+interface Known extends OwnPurposes {
   readonly accounts: ReadonlyArray<typeof AccountSummaryState.Type>;
-  readonly buckets: ReadonlyArray<typeof NamedBucket.Type>;
   /** The events that hold what others replaced, each thing's own in order. */
   readonly earlier: ReadonlyArray<PastEvent>;
 }
@@ -54,7 +64,7 @@ interface Known {
 /** A recorded event as the activity log shows it, or nothing for one that is internal. */
 export const shownLogEntry = (
   past: PastEvent,
-  { accounts, buckets, earlier }: Known,
+  { accounts, buckets, goals, earlier }: Known,
 ): typeof ActivityLogEntry.Type | undefined => {
   const { stream, place, recordedAt, event } = past;
   const id = stream.slice(stream.indexOf("/") + 1);
@@ -68,17 +78,18 @@ export const shownLogEntry = (
     return { accountId, name, currency, decimals };
   };
   const ownAccount = accounts.find(({ accountId }) => accountId === id);
+  const ownGoal = goals.find(({ goalId }) => goalId === id);
+  const goal =
+    ownGoal === undefined ? {} : { goal: { goalId: ownGoal.goalId, name: ownGoal.name } };
   const ownBucket = buckets.find(({ bucketId }) => bucketId === id);
   const account = ownAccount === undefined ? {} : { account: named(ownAccount) };
   const bucket =
     ownBucket === undefined
       ? {}
       : { bucket: { bucketId: ownBucket.bucketId, name: ownBucket.name } };
-  const changed = ({ bucketId, change }: typeof EarmarkChange.Type) => ({
-    bucketId,
-    // The ID stands in for a name that hasn't reached its view yet.
-    name: buckets.find((one) => one.bucketId === bucketId)?.name ?? bucketId,
-    change,
+  const changed = (earmark: typeof EarmarkChange.Type) => ({
+    ...namedPurpose(earmark, { buckets, goals }),
+    change: earmark.change,
   });
 
   if (isInternal(event)) return undefined;
@@ -104,6 +115,32 @@ export const shownLogEntry = (
       };
     case "BucketClosed":
       return { kind: "bucketClosed", ...bucket, ...by };
+    case "GoalCreated":
+    case "GoalChanged": {
+      const { target, deadline } = event;
+      const was = aimIn(before);
+      const isNewTarget = was === undefined || !isSameTarget(was.target, target);
+      return {
+        kind: event._tag === "GoalCreated" ? "goalCreated" : "goalChanged",
+        ...goal,
+        ...(isNewTarget ? { target: { before: was?.target ?? null, after: target } } : {}),
+        ...(was?.deadline === deadline
+          ? {}
+          : { deadline: { before: was?.deadline ?? null, after: deadline } }),
+        ...by,
+      };
+    }
+    case "GoalRenamed":
+      return {
+        kind: "goalRenamed",
+        ...goal,
+        name: { before: nameIn(before) ?? id, after: event.name },
+        ...by,
+      };
+    case "GoalAchieved":
+      return { kind: "goalAchieved", ...goal, ...by };
+    case "GoalAbandoned":
+      return { kind: "goalAbandoned", ...goal, ...by };
     case "HomeCurrencySet":
     case "HomeCurrenciesSet":
       return {

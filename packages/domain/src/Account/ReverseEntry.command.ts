@@ -14,9 +14,9 @@ export class EntryReversed extends Domain.Event("EntryReversed", {
   reverses: EntryId,
   change: Amount,
   balanceAfter: Amount,
-  /** What it did to a bucket, when the entry it reverses did something to one. */
+  /** What it did to a bucket or goal, when the entry it reverses did something to one. */
   earmark: Schema.optionalKey(EarmarkReversal),
-  /** What it did to a second bucket, when the entry it reverses changed two. */
+  /** What it did to a second bucket or goal, when the entry it reverses changed two. */
   otherEarmark: Schema.optionalKey(EarmarkReversal),
   /** When the entry it reverses has another side. */
   otherSide: Schema.optionalKey(OtherSide),
@@ -68,6 +68,6 @@ export class ReverseEntry extends Domain.Command(
   },
   {
     description:
-      "Cancel a wrong entry of any kind with a new entry that points to it and has the same date. Reversing an earmark takes back only what the bucket still holds, and whatever the entry took from a bucket goes back in full, unless that bucket is closed: then the money stays unallocated. A reversal can leave the account overdrawn or over-earmarked.",
+      "Cancel a wrong entry of any kind with a new entry that points to it and has the same date. Reversing an earmark takes back only what the bucket or goal still holds, and whatever the entry took from one goes back in full, unless it is a closed bucket or an abandoned goal: then the money stays unallocated. A reversal can leave the account overdrawn or over-earmarked.",
   },
 ) {}

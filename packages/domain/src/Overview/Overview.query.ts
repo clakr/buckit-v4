@@ -9,11 +9,16 @@ import { OwnedBuckets, sortedBuckets } from "../Bucket/OwnedBuckets.view.ts";
 import { ShownBucket, shownBucket } from "../Bucket/shownBucket.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { latestRates } from "../ExchangeRate/latestRates.ts";
+import { goalReader } from "../Goal/goalReader.ts";
+import { OwnedGoals, sortedGoals } from "../Goal/OwnedGoals.view.ts";
+import { isListed, ShownGoal } from "../Goal/shownGoal.ts";
 import { perCurrency, sumOf, Total, unitFields } from "../perCurrency.ts";
 import { Session } from "../Session.middleware.ts";
 import { homeCurrenciesOf, Settings } from "../Settings/Settings.aggregate.ts";
 import { ShownSettings, shownSettings } from "../Settings/shownSettings.ts";
 import { EstimatedTotals, estimatedTotals, needsRates } from "./estimatedTotal.ts";
+
+const { ownerId: _, earmarks: __, ...goalFields } = ShownGoal.fields;
 
 export class Overview extends Domain.Query(
   "Overview",
@@ -37,11 +42,12 @@ export class Overview extends Domain.Query(
       buckets: Schema.Array(
         Schema.Struct({ ...NamedBucket.fields, totals: ShownBucket.fields.totals }),
       ),
+      goals: Schema.Array(Schema.Struct(goalFields)),
     }),
   },
   {
     description:
-      "Where the user stands: their settings with today's date, the real totals per currency, one estimated total in each of their home currencies, every open account with its balance, its earmarks and its unallocated funds, and every open bucket with what it holds per currency. Closed accounts and buckets are left out.",
+      "Where the user stands: their settings with today's date, the real totals per currency, one estimated total in each of their home currencies, every open account with its balance, its earmarks and its unallocated funds, every open bucket with what it holds per currency, and every open goal with its target, its deadline and its progress. Closed accounts and buckets and abandoned goals are left out. An achieved goal is there while it holds money.",
   },
 ) {}
 
@@ -49,12 +55,15 @@ export const OverviewLive = Overview.toLayer(
   Effect.gen(function* () {
     const ownedAccounts = yield* OwnedAccounts;
     const ownedBuckets = yield* OwnedBuckets;
+    const ownedGoals = yield* OwnedGoals;
+    const readGoals = yield* goalReader;
     const settings = yield* Settings;
     const rates = yield* latestRates;
     return Effect.fn(function* () {
       const userId = yield* CurrentUser;
       const accounts = sortedAccounts(yield* ownedAccounts.get(userId).pipe(Effect.orDie));
       const buckets = sortedBuckets(yield* ownedBuckets.get(userId).pipe(Effect.orDie));
+      const goals = sortedGoals(yield* ownedGoals.get(userId).pipe(Effect.orDie));
       const openAccounts = accounts.filter(({ closed }) => !closed);
       const own = yield* settings.get(userId);
       const homeCurrencies = homeCurrenciesOf(own);
@@ -72,13 +81,16 @@ export const OverviewLive = Overview.toLayer(
           homeCurrencies,
           needsRates(totals, homeCurrencies) ? yield* rates : {},
         ),
-        accounts: openAccounts.map((account) => shownAccount(account, buckets)),
+        accounts: openAccounts.map((account) => shownAccount(account, { buckets, goals })),
         buckets: buckets
           .filter(({ closed }) => !closed)
           .map((bucket) => {
             const { bucketId, name, totals } = shownBucket(bucket, openAccounts);
             return { bucketId, name, totals };
           }),
+        goals: (yield* readGoals(userId, goals, accounts))
+          .filter(isListed)
+          .map(({ ownerId: _, earmarks: __, ...goal }) => goal),
       };
     });
   }),

@@ -1,8 +1,9 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
-import type { BucketId } from "../Bucket/Bucket.id.ts";
 import { Currency } from "../Currency.ts";
+import { GoalId } from "../Goal/Goal.id.ts";
+import { isSamePurpose, type Purpose, purposeOf } from "../Purpose.ts";
 import { UserId } from "../User.id.ts";
 import { Account } from "./Account.aggregate.ts";
 import { AccountId } from "./Account.id.ts";
@@ -22,6 +23,8 @@ export const AccountSummaryState = Schema.Struct({
       "When true, unallocated funds are below zero and say by how much. New earmarks are refused until enough is released.",
   }),
   earmarks: Schema.Array(HeldEarmark),
+  /** What was spent from each goal, for its progress. Missing in accounts stored before there were goals. */
+  spent: Schema.optionalKey(Schema.Array(Schema.Struct({ goalId: GoalId, amount: Amount }))),
   closed: Schema.Boolean,
 });
 
@@ -41,17 +44,26 @@ const holding = (balance: number, earmarks: Summary["earmarks"]) => {
 const withBalance = (account: Summary | null, balance: number) =>
   account && { ...account, ...holding(balance, account.earmarks) };
 
-const withEarmark = (
-  account: Summary | null,
-  { bucketId, heldAfter }: { readonly bucketId: BucketId; readonly heldAfter: number },
-) =>
+const withEarmark = (account: Summary | null, changed: Purpose & { readonly heldAfter: number }) =>
   account && {
     ...account,
     ...holding(account.balance, [
-      ...account.earmarks.filter((earmark) => earmark.bucketId !== bucketId),
-      ...(heldAfter === 0 ? [] : [{ bucketId, amount: heldAfter }]),
+      ...account.earmarks.filter((earmark) => !isSamePurpose(earmark, changed)),
+      ...(changed.heldAfter === 0 ? [] : [{ ...purposeOf(changed), amount: changed.heldAfter }]),
     ]),
   };
+
+/** Counts what left the account from a goal as spent, and what a reversal gave back as not. */
+const withSpending = (account: Summary | null, { earmark }: Pick<EntryOutcome, "earmark">) => {
+  if (account === null || earmark?.goalId === undefined) return account;
+  const { goalId, change } = earmark;
+  const { spent = [] } = account;
+  const before = spent.find((one) => one.goalId === goalId)?.amount ?? 0;
+  return {
+    ...account,
+    spent: [...spent.filter((one) => one.goalId !== goalId), { goalId, amount: before - change }],
+  };
+};
 
 const withMovement = (
   account: Summary | null,
@@ -80,11 +92,15 @@ export class AccountSummary extends Domain.View("AccountSummary", {
     AccountRenamed: (account, e) => account && { ...account, name: e.name },
     AccountClosed: (account) => account && { ...account, closed: true },
     MoneyInRecorded: (account, e) => withBalance(account, e.balanceAfter),
-    MoneyOutRecorded: (account, e) => withMovement(account, e),
+    MoneyOutRecorded: (account, e) => withSpending(withMovement(account, e), e),
     TransferSent: (account, e) => withMovement(account, e),
     TransferReceived: (account, e) => withMovement(account, e),
     AccountReconciled: (account, e) => withBalance(account, e.balanceAfter),
-    EntryReversed: (account, e) => withMovement(account, e),
+    // Without another side, only the reversal of money out changes both the balance and an earmark.
+    EntryReversed: (account, e) =>
+      e.change === 0 || e.otherSide !== undefined
+        ? withMovement(account, e)
+        : withSpending(withMovement(account, e), e),
     MoneyEarmarked: (account, e) => withEarmark(account, e),
     EarmarkReleased: (account, e) => withEarmark(account, e),
     EarmarkMoved: (account, e) => withEarmark(withEarmark(account, e.from), e.to),

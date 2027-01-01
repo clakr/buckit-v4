@@ -6,6 +6,13 @@ import { BucketIsClosed } from "../Bucket/BucketIsClosed.rejection.ts";
 import { BucketNotFound } from "../Bucket/BucketNotFound.rejection.ts";
 import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
 import { entryFields } from "../Entry.ts";
+import { GoalId } from "../Goal/Goal.id.ts";
+import { GoalIsAbandoned } from "../Goal/GoalIsAbandoned.rejection.ts";
+import { GoalIsAchieved } from "../Goal/GoalIsAchieved.rejection.ts";
+import { GoalNotFound } from "../Goal/GoalNotFound.rejection.ts";
+import { GoalUsedInAccount } from "../Goal/GoalUsedInAccount.event.ts";
+import { NotOnePurpose } from "../NotOnePurpose.rejection.ts";
+import { purposeFields } from "../Purpose.ts";
 import { recordedReply } from "../recorded.ts";
 import { Session } from "../Session.middleware.ts";
 import { UserTimeZone } from "../UserTimeZone.middleware.ts";
@@ -13,32 +20,48 @@ import { earmarkedFields } from "./earmarks.ts";
 import { recordMoneyInput, recordMoneyRejects } from "./recordMoney.ts";
 import { EarmarkExceeded } from "./ReleaseEarmark.command.ts";
 
-const BucketAfter = Schema.Struct({ bucketId: BucketId, heldAfter: earmarkedFields.heldAfter });
+const PurposeAfter = Schema.Struct({ ...purposeFields, heldAfter: earmarkedFields.heldAfter });
 
 export class EarmarkMoved extends Domain.Event("EarmarkMoved", {
   amount: Amount,
-  from: BucketAfter,
-  to: BucketAfter,
+  from: PurposeAfter,
+  to: PurposeAfter,
   ...entryFields,
 }) {}
 
-export class SameBucket extends Domain.Rejection(
-  "SameBucket",
+export class SamePurpose extends Domain.Rejection(
+  "SamePurpose",
   {},
-  { description: "Moving an earmark needs two different buckets." },
+  { description: "Moving an earmark needs two different buckets or goals." },
 ) {}
 
 export class MoveEarmark extends Domain.Command(
   "MoveEarmark",
   {
     middleware: [Session, UserTimeZone],
-    input: { ...recordMoneyInput, fromBucketId: BucketId, toBucketId: BucketId },
-    events: [EarmarkMoved, BucketUsedInAccount],
-    rejects: [...recordMoneyRejects, BucketNotFound, BucketIsClosed, SameBucket, EarmarkExceeded],
+    input: {
+      ...recordMoneyInput,
+      fromBucketId: Schema.optionalKey(BucketId),
+      fromGoalId: Schema.optionalKey(GoalId),
+      toBucketId: Schema.optionalKey(BucketId),
+      toGoalId: Schema.optionalKey(GoalId),
+    },
+    events: [EarmarkMoved, BucketUsedInAccount, GoalUsedInAccount],
+    rejects: [
+      ...recordMoneyRejects,
+      NotOnePurpose,
+      BucketNotFound,
+      BucketIsClosed,
+      GoalNotFound,
+      GoalIsAchieved,
+      GoalIsAbandoned,
+      SamePurpose,
+      EarmarkExceeded,
+    ],
     reply: recordedReply,
   },
   {
     description:
-      "Change what earmarked money in an account is for, by moving it from one bucket to another. The money stays in the account, and unallocated funds stay the same.",
+      "Change what earmarked money in an account is for, by moving it from one bucket or goal to another. The money stays in the account, and unallocated funds stay the same.",
   },
 ) {}

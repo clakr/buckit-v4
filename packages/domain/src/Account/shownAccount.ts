@@ -1,25 +1,23 @@
 import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
-import { NamedBucket } from "../Bucket/NamedBucket.ts";
 import { byName } from "../Name.ts";
+import { namedPurpose, NamedPurpose, type OwnPurposes } from "../namedPurpose.ts";
 import { AccountSummaryState } from "./AccountSummary.view.ts";
 
-/** An account as a user reads it, with the names of the buckets it holds money for. */
+const { spent: _, ...accountFields } = AccountSummaryState.fields;
+
+/** An account as a user reads it, with the names of the buckets and goals it holds money for. */
 export const ShownAccount = Schema.Struct({
-  ...AccountSummaryState.fields,
-  earmarks: Schema.Array(Schema.Struct({ ...NamedBucket.fields, amount: Amount })),
+  ...accountFields,
+  earmarks: Schema.Array(Schema.Struct({ ...NamedPurpose.fields, amount: Amount })),
 });
 
 export const shownAccount = (
-  account: typeof AccountSummaryState.Type,
-  buckets: ReadonlyArray<typeof NamedBucket.Type>,
+  { spent: _, ...account }: typeof AccountSummaryState.Type,
+  own: OwnPurposes,
 ): typeof ShownAccount.Type => ({
   ...account,
   earmarks: account.earmarks
-    .map((earmark) => ({
-      ...earmark,
-      // The ID stands in for a name that hasn't reached its view yet.
-      name: buckets.find(({ bucketId }) => bucketId === earmark.bucketId)?.name ?? earmark.bucketId,
-    }))
+    .map((earmark) => ({ ...namedPurpose(earmark, own), amount: earmark.amount }))
     .sort(byName),
 });

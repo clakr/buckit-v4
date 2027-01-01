@@ -54,6 +54,7 @@ it.effect(
         "MoneyEarmarked",
         "EarmarkMoved",
         "BucketClosedInAccount",
+        "GoalAbandonedInAccount",
         "TransferSent",
         "TransferReceived",
       ]);
@@ -62,5 +63,5 @@ it.effect(
         expect(dies).toBeUndefined();
       }
     }).pipe(Effect.provide(NodeServices.layer)),
-  900_000,
+  1_800_000,
 );

@@ -69,7 +69,7 @@ The state of an account or bucket that is no longer used. It is final. Its histo
 _Avoid_: Deleted, archived, inactive
 
 **Name Claim**:
-The hold an open account or bucket has on its name, so that no other open one of the same type and owner can use it.
+The hold an open account, bucket or goal has on its name, so that no other open one of the same type and owner can use it.
 _Avoid_: Name lock, name reservation
 
 **Money In**:
@@ -120,7 +120,7 @@ The history of every accepted change a user is allowed to see.
 _Avoid_: Audit log, statement, feed
 
 **Overview**:
-Where a user stands now: their settings, their open accounts and buckets, the totals per currency and the estimated totals.
+Where a user stands now: their settings, their open accounts and buckets, their goals, the totals per currency and the estimated totals.
 _Avoid_: Dashboard, summary, net worth
 
 **Estimated Total**:
@@ -132,6 +132,10 @@ What one currency is worth in another on a date, as published. It is used only f
 _Avoid_: Conversion rate, price
 
 ### Setting money aside
+
+**Purpose**:
+What an earmark is for: one bucket or one goal.
+_Avoid_: Category, destination
 
 **Earmark**:
 An amount in one account that is set aside for a bucket or a goal. The money stays in the account.
@@ -165,13 +169,25 @@ _Avoid_: Bucket with a deadline, savings target
 The amount a goal aims for, in one currency.
 _Avoid_: Limit, goal amount
 
+**Deadline**:
+The last day to reach a goal's target.
+_Avoid_: Due date, end date
+
+**Progress**:
+What an open goal holds and what was spent from it, together, compared with its target.
+_Avoid_: Completion, status
+
 **Achieved**:
-The state of a goal that a user has declared met. It takes no new earmarks but keeps its money to spend.
+The state of a goal that a user has declared met. It is final. The goal takes no new earmarks but keeps its money to spend.
 _Avoid_: Completed, done, reached
 
 **Abandoned**:
-The state of a goal that was given up. Its earmarks are released.
+The state of a goal that was given up. It is final, and its earmarks are released.
 _Avoid_: Cancelled, deleted, failed
+
+**Ended**:
+Achieved or abandoned. A goal that isn't ended is open.
+_Avoid_: Closed, finished
 
 **Overdue**:
 The state of an open goal whose deadline has passed.

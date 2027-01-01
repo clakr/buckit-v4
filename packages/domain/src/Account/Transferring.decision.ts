@@ -1,8 +1,8 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import { whole } from "../Amount.ts";
-import { Bucket, isUsedIn, ownBucket } from "../Bucket/Bucket.aggregate.ts";
-import { BucketId } from "../Bucket/Bucket.id.ts";
+import { amountRefusal } from "../amountRefusal.ts";
+import { Bucket } from "../Bucket/Bucket.aggregate.ts";
 import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
 import { isAfter, todayFor } from "../CalendarDate.ts";
 import type { Currency } from "../Currency.ts";
@@ -10,17 +10,15 @@ import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentTimeZone } from "../CurrentTimeZone.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { entryOf } from "../Entry.ts";
+import { Goal } from "../Goal/Goal.aggregate.ts";
+import { GoalUsedInAccount } from "../Goal/GoalUsedInAccount.event.ts";
+import { isNoPurpose, purposeOf } from "../Purpose.ts";
 import { noteOf, recorded } from "../recorded.ts";
-import {
-  Account,
-  accountEntryRefusal,
-  amountRefusal,
-  areExact,
-  ownAccount,
-} from "./Account.aggregate.ts";
+import { Account, accountEntryRefusal, areExact, ownAccount } from "./Account.aggregate.ts";
 import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
 import { heldFor, outcomeOf } from "./earmarks.ts";
 import { otherSideOn } from "./otherSide.ts";
+import { bucketNamedBy, goalNamedBy, ownPurpose } from "./ownPurpose.ts";
 import { BalanceExceeded } from "./RecordMoneyOut.command.ts";
 import { EarmarkExceeded } from "./ReleaseEarmark.command.ts";
 import {
@@ -31,6 +29,7 @@ import {
   TransferReceived,
   TransferSent,
 } from "./TransferMoney.command.ts";
+import { isUsedIn } from "./usedAccounts.ts";
 
 interface Unit {
   readonly currency: Currency;
@@ -42,14 +41,14 @@ const countAlike = (one: Unit, other: Unit) =>
   one.currency === other.currency && one.decimals === other.decimals;
 
 export class Transferring extends Domain.Decision(TransferMoney, {
-  reads: { from: Account, to: Account, bucket: Bucket },
-  keyOf: (cmd) => ({
+  reads: { from: Account, to: Account, buckets: Bucket, goals: Goal },
+  keyOf: (cmd: TransferMoney) => ({
     from: cmd.fromAccountId,
     to: cmd.toAccountId,
-    // Something has to be read here. Without a bucket, it is one that nothing looks at.
-    bucket: cmd.bucketId ?? BucketId.make(cmd.fromAccountId),
+    buckets: bucketNamedBy(cmd),
+    goals: goalNamedBy(cmd),
   }),
-  decide: Effect.fn(function* ({ from, to, bucket }, cmd, { now }) {
+  decide: Effect.fn(function* ({ from, to, buckets, goals }, cmd, { now }) {
     const userId = yield* CurrentUser;
     const agentId = yield* CurrentAgent;
     const today = todayFor(yield* CurrentTimeZone, now);
@@ -77,25 +76,24 @@ export class Transferring extends Domain.Decision(TransferMoney, {
     if (cmd.amount > sender.balance) {
       return yield* new BalanceExceeded({ balance: sender.balance, amount: cmd.amount });
     }
-    const { bucketId } = cmd;
+    const purpose = purposeOf(cmd);
+    const earmarked = !isNoPurpose(purpose);
     let isNewThere = false;
-    if (bucketId !== undefined) {
-      const owned = ownBucket(bucket.state, bucketId, userId);
-      if (owned._tag !== "Open") return yield* owned;
+    if (earmarked) {
+      const owned = ownPurpose({ buckets, goals }, userId);
+      if (owned._tag !== "Open" && owned._tag !== "Achieved") return yield* owned;
       isNewThere = !isUsedIn(owned.accounts, to.id);
-      const held = heldFor(sender.earmarks, bucketId);
+      const held = heldFor(sender.earmarks, purpose);
       if (cmd.amount > held) {
-        return yield* new EarmarkExceeded({ bucketId, held, amount: cmd.amount });
+        return yield* new EarmarkExceeded({ ...purpose, held, amount: cmd.amount });
       }
     }
-    const taken =
-      bucketId === undefined
-        ? {}
-        : { earmark: outcomeOf(sender, { bucketId, change: 0 - whole(cmd.amount) }) };
-    const added =
-      bucketId === undefined
-        ? {}
-        : { earmark: outcomeOf(receiver, { bucketId, change: whole(amountArrived) }) };
+    const taken = earmarked
+      ? { earmark: outcomeOf(sender, { ...purpose, change: 0 - whole(cmd.amount) }) }
+      : {};
+    const added = earmarked
+      ? { earmark: outcomeOf(receiver, { ...purpose, change: whole(amountArrived) }) }
+      : {};
     const receiverBalance = receiver.balance + whole(amountArrived);
     if (!areExact(receiverBalance, added.earmark?.earmarkedAfter ?? receiver.earmarked)) {
       return yield* new BalanceTooLarge({ balance: receiver.balance, amount: amountArrived });
@@ -120,7 +118,12 @@ export class Transferring extends Domain.Decision(TransferMoney, {
           ...entry,
         }),
       ),
-      ...(isNewThere ? [bucket.record(new BucketUsedInAccount({ accountId: to.id }))] : []),
+      ...(isNewThere
+        ? [
+            ...buckets.map((one) => one.record(new BucketUsedInAccount({ accountId: to.id }))),
+            ...goals.map((one) => one.record(new GoalUsedInAccount({ accountId: to.id }))),
+          ]
+        : []),
     ];
   }),
   reply: (_, events) => {
@@ -133,7 +136,7 @@ export class Transferring extends Domain.Decision(TransferMoney, {
         toAccountId: sent.otherSide.accountId,
         amount: sent.amount,
         amountArrived: received.amount,
-        ...(sent.earmark === undefined ? {} : { bucketId: sent.earmark.bucketId }),
+        ...(sent.earmark === undefined ? {} : purposeOf(sent.earmark)),
         date: sent.date,
         ...noteOf(sent),
       },
@@ -158,10 +161,10 @@ export class Transferring extends Domain.Decision(TransferMoney, {
       after.to._tag === "Open" &&
       (!countAlike(before.from, before.to) ||
         after.from.balance + after.to.balance === before.from.balance + before.to.balance),
-    ATransferMovesEarmarksOnlyForTheBucketItNames: ({ before, after, command }) => {
+    ATransferMovesEarmarksOnlyForThePurposeItNames: ({ before, after, command }) => {
       if (before.from._tag !== "Open" || before.to._tag !== "Open") return false;
       if (after.from._tag !== "Open" || after.to._tag !== "Open") return false;
-      const named = command.bucketId !== undefined;
+      const named = !isNoPurpose(purposeOf(command));
       const left = named ? whole(command.amount) : 0;
       const arrived = named ? whole(command.amountArrived ?? command.amount) : 0;
       return (
@@ -169,9 +172,9 @@ export class Transferring extends Domain.Decision(TransferMoney, {
         after.to.earmarked === before.to.earmarked + arrived
       );
     },
-    ATransferNeverTakesMoreThanItsBucketHolds: ({ before, command }) =>
-      command.bucketId === undefined ||
+    ATransferNeverTakesMoreThanItsPurposeHolds: ({ before, command }) =>
+      isNoPurpose(purposeOf(command)) ||
       (before.from._tag === "Open" &&
-        whole(command.amount) <= heldFor(before.from.earmarks, command.bucketId)),
+        whole(command.amount) <= heldFor(before.from.earmarks, purposeOf(command))),
   },
 }) {}

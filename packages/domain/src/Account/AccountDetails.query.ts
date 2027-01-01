@@ -2,6 +2,7 @@ import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import { OwnedBuckets, sortedBuckets } from "../Bucket/OwnedBuckets.view.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
+import { OwnedGoals, sortedGoals } from "../Goal/OwnedGoals.view.ts";
 import { Session } from "../Session.middleware.ts";
 import { AccountNameOrId } from "./AccountNameOrId.ts";
 import { AccountNotFound } from "./AccountNotFound.rejection.ts";
@@ -30,12 +31,16 @@ export const AccountDetailsLive = AccountDetails.toLayer(
   Effect.gen(function* () {
     const owned = yield* OwnedAccounts;
     const buckets = yield* OwnedBuckets;
+    const goals = yield* OwnedGoals;
     return Effect.fn(function* ({ account }) {
       const userId = yield* CurrentUser;
       const accounts = yield* owned.get(userId).pipe(Effect.orDie);
       const found = findAccount(sortedAccounts(accounts), account);
       if ("_tag" in found) return yield* found;
-      return shownAccount(found, sortedBuckets(yield* buckets.get(userId).pipe(Effect.orDie)));
+      return shownAccount(found, {
+        buckets: sortedBuckets(yield* buckets.get(userId).pipe(Effect.orDie)),
+        goals: sortedGoals(yield* goals.get(userId).pipe(Effect.orDie)),
+      });
     });
   }),
 );

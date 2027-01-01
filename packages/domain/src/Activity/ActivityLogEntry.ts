@@ -6,13 +6,17 @@ import { OtherSide } from "../Account/otherSide.ts";
 import { AgentId } from "../Agent.id.ts";
 import { Amount } from "../Amount.ts";
 import { NamedBucket } from "../Bucket/NamedBucket.ts";
+import { CalendarDate } from "../CalendarDate.ts";
 import { Currency } from "../Currency.ts";
+import { NamedGoal } from "../Goal/NamedGoal.ts";
+import { Target } from "../Goal/target.ts";
+import { NamedPurpose } from "../namedPurpose.ts";
 import { unitFields } from "../perCurrency.ts";
 import { UserId } from "../User.id.ts";
 
 const { amount, date, note, reverses } = AccountEntry.fields;
 
-const ChangedBucket = Schema.Struct({ ...NamedBucket.fields, change: Amount });
+const ChangedPurpose = Schema.Struct({ ...NamedPurpose.fields, change: Amount });
 
 /** An entry as the activity log shows it, whether it was recorded on an account or not. */
 export const ActivityLogEntry = Schema.Struct({
@@ -23,6 +27,11 @@ export const ActivityLogEntry = Schema.Struct({
     "bucketCreated",
     "bucketRenamed",
     "bucketClosed",
+    "goalCreated",
+    "goalRenamed",
+    "goalChanged",
+    "goalAchieved",
+    "goalAbandoned",
     "homeCurrenciesSet",
     "timeZoneSet",
   ]).annotate({ description: "What changed. An account opens with its openingBalance." }),
@@ -36,14 +45,18 @@ export const ActivityLogEntry = Schema.Struct({
   bucket: Schema.optionalKey(NamedBucket).annotate({
     description: "The bucket that was created, renamed or closed, with the name it has now.",
   }),
-  amount: Schema.optionalKey(amount),
-  earmark: Schema.optionalKey(ChangedBucket).annotate({
+  goal: Schema.optionalKey(NamedGoal).annotate({
     description:
-      "What the entry did to a bucket: above zero when it set money aside, below when it took some back.",
+      "The goal that was created, renamed, changed, achieved or abandoned, with the name it has now.",
   }),
-  otherEarmark: Schema.optionalKey(ChangedBucket).annotate({
+  amount: Schema.optionalKey(amount),
+  earmark: Schema.optionalKey(ChangedPurpose).annotate({
     description:
-      "What the entry did to a second bucket, for an earmark move or the reversal of one: there, `earmark` is the bucket the money moved to and this the one it came from.",
+      "What the entry did to a bucket or goal: above zero when it set money aside, below when it took some back.",
+  }),
+  otherEarmark: Schema.optionalKey(ChangedPurpose).annotate({
+    description:
+      "What the entry did to a second bucket or goal, for an earmark move or the reversal of one: there, `earmark` is the one the money moved to and this is where it came from.",
   }),
   otherSide: Schema.optionalKey(
     Schema.Struct({
@@ -60,6 +73,18 @@ export const ActivityLogEntry = Schema.Struct({
   name: Schema.optionalKey(Schema.Struct({ before: Schema.String, after: Schema.String })).annotate(
     { description: "For a rename, the name before and after it." },
   ),
+  target: Schema.optionalKey(
+    Schema.Struct({ before: Schema.NullOr(Target), after: Target }),
+  ).annotate({
+    description:
+      "For a new goal or a changed target, the target before, null for a new goal, and after.",
+  }),
+  deadline: Schema.optionalKey(
+    Schema.Struct({ before: Schema.NullOr(CalendarDate), after: CalendarDate }),
+  ).annotate({
+    description:
+      "For a new goal or a changed deadline, the deadline before, null for a new goal, and after.",
+  }),
   homeCurrencies: Schema.optionalKey(
     Schema.Struct({ before: Schema.Array(Currency), after: Schema.Array(Currency) }),
   ).annotate({ description: "For a change of home currencies, all of them before and after it." }),

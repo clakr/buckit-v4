@@ -32,11 +32,11 @@ export const AccountEntry = Schema.Struct({
   }),
   earmark: Schema.optionalKey(EarmarkChange).annotate({
     description:
-      "What the entry did to a bucket: above zero when it set money aside, below when it took some back.",
+      "What the entry did to a bucket or goal: above zero when it set money aside, below when it took some back.",
   }),
   otherEarmark: Schema.optionalKey(EarmarkChange).annotate({
     description:
-      "What the entry did to a second bucket, for an earmark move or the reversal of one: there, `earmark` is the bucket the money moved to and this the one it came from.",
+      "What the entry did to a second bucket or goal, for an earmark move or the reversal of one: there, `earmark` is the one the money moved to and this is where it came from.",
   }),
   otherSide: Schema.optionalKey(OtherSide).annotate({
     description: "For a transfer or the reversal of one, its entry on the other account.",

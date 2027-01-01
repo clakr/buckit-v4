@@ -19,6 +19,12 @@ import { BucketCreated } from "../src/Bucket/CreateBucket.command.ts";
 import { BucketRenamed } from "../src/Bucket/RenameBucket.command.ts";
 import { Buckit } from "../src/Buckit.model.ts";
 import { Currency } from "../src/Currency.ts";
+import { GoalAbandoned } from "../src/Goal/AbandonGoal.command.ts";
+import { GoalAchieved } from "../src/Goal/AchieveGoal.command.ts";
+import { GoalChanged } from "../src/Goal/ChangeGoal.command.ts";
+import { GoalCreated } from "../src/Goal/CreateGoal.command.ts";
+import { GoalAbandonedInAccount } from "../src/Goal/GoalAbandonedInAccount.event.ts";
+import { GoalRenamed } from "../src/Goal/RenameGoal.command.ts";
 import { InvalidCursor } from "../src/InvalidCursor.rejection.ts";
 import { HomeCurrencySet } from "../src/Settings/HomeCurrencySet.event.ts";
 import { HomeCurrenciesSet } from "../src/Settings/SetHomeCurrencies.command.ts";
@@ -31,9 +37,14 @@ import {
   ben,
   cash,
   created,
+  createdGoal,
   given,
   givenBucket,
+  givenGoal,
+  goalUsedIn,
   handlers,
+  house,
+  laptop,
   nameOf,
   noTimeZone,
   opened,
@@ -414,4 +425,99 @@ it.effect("a cursor from another user's log shows nothing of theirs", () =>
       after: afterSecond,
     }),
   ),
+);
+
+it.effect("the log holds every change to a goal, with the target and deadline it replaced", () => {
+  const { target, deadline } = createdGoal;
+  const higher = { ...target, amount: 300_000 };
+  const goal = { goalId: house.id, name: "Home" };
+  return story(
+    day(1),
+    ...givenGoal(house, new GoalCreated(createdGoal)),
+    day(2),
+    Story.given(house, new GoalChanged({ ...by, ownerId: ana, target: higher, deadline })),
+    day(3),
+    Story.given(
+      house,
+      new GoalChanged({ ...by, ownerId: ana, target: higher, deadline: "2026-12-31" }),
+    ),
+    day(4),
+    Story.given(house, new GoalRenamed({ ...by, ownerId: ana, name: "Home" })),
+    day(5),
+    Story.given(house, new GoalAchieved({ ...by, ownerId: ana })),
+    as(ana),
+    Story.query(ActivityLog, {}, ({ entries }) =>
+      expect(entries).toEqual([
+        { ...by, kind: "goalAchieved", goal, recordedAt: recordedOn(5) },
+        {
+          ...by,
+          kind: "goalRenamed",
+          goal,
+          name: { before: "House", after: "Home" },
+          recordedAt: recordedOn(4),
+        },
+        {
+          ...by,
+          kind: "goalChanged",
+          goal,
+          deadline: { before: deadline, after: "2026-12-31" },
+          recordedAt: recordedOn(3),
+        },
+        {
+          ...by,
+          kind: "goalChanged",
+          goal,
+          target: { before: target, after: higher },
+          recordedAt: recordedOn(2),
+        },
+        {
+          ...by,
+          kind: "goalCreated",
+          goal,
+          target: { before: null, after: target },
+          deadline: { before: null, after: deadline },
+          recordedAt: recordedOn(1),
+        },
+      ]),
+    ),
+    as(ben),
+    Story.query(ActivityLog, {}, ({ entries }) => expect(entries).toEqual([])),
+  );
+});
+
+it.effect(
+  "an entry that changed a goal names it, and what buckit records for itself stays out",
+  () =>
+    story(
+      day(1),
+      ...given(savings, new AccountOpened(opened)),
+      day(2),
+      ...givenGoal(laptop, new GoalCreated({ ...createdGoal, name: "Laptop" })),
+      day(3),
+      Story.given(
+        savings,
+        new MoneyEarmarked({
+          ...by,
+          goalId: laptop.id,
+          amount: 500,
+          heldAfter: 500,
+          earmarkedAfter: 500,
+          date: "2026-01-03",
+        }),
+      ),
+      Story.given(laptop, goalUsedIn(savings)),
+      day(4),
+      Story.given(laptop, new GoalAbandoned({ ...by, ownerId: ana })),
+      Story.given(savings, new GoalAbandonedInAccount({ goalId: laptop.id })),
+      as(ana),
+      Story.query(ActivityLog, {}, ({ entries }) => {
+        expect(entries.map(({ kind }) => kind)).toEqual([
+          "goalAbandoned",
+          "earmark",
+          "goalCreated",
+          "openingBalance",
+        ]);
+        expect(entries[1]?.earmark).toEqual({ goalId: laptop.id, name: "Laptop", change: 500 });
+      }),
+    ),
 );

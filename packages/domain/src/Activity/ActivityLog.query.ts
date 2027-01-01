@@ -6,7 +6,14 @@ import { OwnedAccounts, sortedAccounts } from "../Account/OwnedAccounts.view.ts"
 import { Bucket } from "../Bucket/Bucket.aggregate.ts";
 import { OwnedBuckets, sortedBuckets } from "../Bucket/OwnedBuckets.view.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
-import { AccountHistory, BucketHistory, SettingsHistory } from "../History/History.projection.ts";
+import { Goal } from "../Goal/Goal.aggregate.ts";
+import { OwnedGoals, sortedGoals } from "../Goal/OwnedGoals.view.ts";
+import {
+  AccountHistory,
+  BucketHistory,
+  GoalHistory,
+  SettingsHistory,
+} from "../History/History.projection.ts";
 import { type HistoryPosition, HistoryStore } from "../History/HistoryStore.ts";
 import { InvalidCursor } from "../InvalidCursor.rejection.ts";
 import { Session } from "../Session.middleware.ts";
@@ -21,12 +28,20 @@ export class ActivityLog extends Domain.Query(
     input: {},
     success: ActivityLogEntry,
     paged: true,
-    waitsFor: [OwnedAccounts, OwnedBuckets, AccountHistory, BucketHistory, SettingsHistory],
+    waitsFor: [
+      OwnedAccounts,
+      OwnedBuckets,
+      OwnedGoals,
+      AccountHistory,
+      BucketHistory,
+      GoalHistory,
+      SettingsHistory,
+    ],
     rejects: [InvalidCursor],
   },
   {
     description:
-      "Every accepted change to the user's accounts, buckets and settings, the one recorded last first: what changed, the user and the agent that made it, the date it happened and when it was recorded. Closed accounts and buckets are included. A transfer shows as two entries, one for each account. Refused attempts, and connecting or revoking agents, aren't in it.",
+      "Every accepted change to the user's accounts, buckets, goals and settings, the one recorded last first: what changed, the user and the agent that made it, the date it happened and when it was recorded. Closed accounts and buckets, and achieved and abandoned goals, are included. A transfer shows as two entries, one for each account. Refused attempts, and connecting or revoking agents, aren't in it.",
   },
 ) {}
 
@@ -47,6 +62,7 @@ export const ActivityLogLive = ActivityLog.toLayer(
   Effect.gen(function* () {
     const ownedAccounts = yield* OwnedAccounts;
     const ownedBuckets = yield* OwnedBuckets;
+    const ownedGoals = yield* OwnedGoals;
     const { newestFirst, ofKinds } = yield* HistoryStore;
     return Effect.fn(function* (_, { after, take }) {
       const userId = yield* CurrentUser;
@@ -56,9 +72,11 @@ export const ActivityLogLive = ActivityLog.toLayer(
       }
       const accounts = sortedAccounts(yield* ownedAccounts.get(userId).pipe(Effect.orDie));
       const buckets = sortedBuckets(yield* ownedBuckets.get(userId).pipe(Effect.orDie));
+      const goals = sortedGoals(yield* ownedGoals.get(userId).pipe(Effect.orDie));
       const visible = [
         ...accounts.map(({ accountId }) => streamOf(Account.ref(accountId))),
         ...buckets.map(({ bucketId }) => streamOf(Bucket.ref(bucketId))),
+        ...goals.map(({ goalId }) => streamOf(Goal.ref(goalId))),
         streamOf(Settings.ref(userId)),
       ];
       const stored = yield* newestFirst(visible, internalKinds, position, take + 1);
@@ -73,7 +91,9 @@ export const ActivityLogLive = ActivityLog.toLayer(
             );
       const last = page.at(-1);
       return {
-        entries: page.flatMap((past) => shownLogEntry(past, { accounts, buckets, earlier }) ?? []),
+        entries: page.flatMap(
+          (past) => shownLogEntry(past, { accounts, buckets, goals, earlier }) ?? [],
+        ),
         cursor: stored.length > take && last !== undefined ? cursorAt(last) : null,
       };
     });

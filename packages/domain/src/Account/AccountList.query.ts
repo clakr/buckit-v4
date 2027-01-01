@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { OwnedBuckets, sortedBuckets } from "../Bucket/OwnedBuckets.view.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
+import { OwnedGoals, sortedGoals } from "../Goal/OwnedGoals.view.ts";
 import { histories } from "../History/History.projection.ts";
 import { Session } from "../Session.middleware.ts";
 import { EntryIndex } from "./EntryIndex.projection.ts";
@@ -33,13 +34,17 @@ export const AccountListLive = AccountList.toLayer(
   Effect.gen(function* () {
     const owned = yield* OwnedAccounts;
     const buckets = yield* OwnedBuckets;
+    const goals = yield* OwnedGoals;
     return Effect.fn(function* ({ includeClosed = false }) {
       const userId = yield* CurrentUser;
       const accounts = yield* owned.get(userId).pipe(Effect.orDie);
-      const named = sortedBuckets(yield* buckets.get(userId).pipe(Effect.orDie));
+      const own = {
+        buckets: sortedBuckets(yield* buckets.get(userId).pipe(Effect.orDie)),
+        goals: sortedGoals(yield* goals.get(userId).pipe(Effect.orDie)),
+      };
       return sortedAccounts(accounts)
         .filter(({ closed }) => includeClosed || !closed)
-        .map((account) => shownAccount(account, named));
+        .map((account) => shownAccount(account, own));
     });
   }),
 );

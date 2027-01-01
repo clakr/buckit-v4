@@ -3,15 +3,15 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
 import { CalendarDate } from "../CalendarDate.ts";
-import { EarmarkChange } from "./earmarks.ts";
+import { PastChange } from "./earmarks.ts";
 import { EntryId } from "./Entry.id.ts";
 
 export const PastEntry = Schema.Struct({
   /** What it did to the balance. */
   change: Amount,
-  earmark: Schema.optionalKey(EarmarkChange),
-  /** What it did to a second bucket, for an earmark move or the reversal of one. */
-  otherEarmark: Schema.optionalKey(EarmarkChange),
+  earmark: Schema.optionalKey(PastChange),
+  /** What it did to a second bucket or goal, for an earmark move or the reversal of one. */
+  otherEarmark: Schema.optionalKey(PastChange),
   date: CalendarDate,
   /** The ID of its other side, for a transfer or the reversal of one. */
   otherEntryId: Schema.optionalKey(EntryId),

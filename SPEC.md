@@ -44,24 +44,29 @@
 - A transfer leaves earmarks behind unless it names a bucket or goal. Then the earmark moves with the money.
 - An earmark can move within an over-earmarked account, or arrive in one with a transfer. Neither makes the shortfall bigger.
 - A transfer has one date for both accounts.
-- Reversing an entry that added to a bucket takes back only what the bucket still holds there, and the agent is told what is missing. Whatever the entry took from a bucket goes back in full. That can leave the account over-earmarked.
-- When a reversal would give money back to a closed bucket, the money stays unallocated.
+- Reversing an entry that added to a bucket or goal takes back only what that still holds there, and the agent is told what is missing. Whatever the entry took from a bucket or goal goes back in full, also to an achieved goal. That can leave the account over-earmarked.
+- When a reversal would give money back to a closed bucket or an abandoned goal, the money stays unallocated.
 - An account closes only at zero balance with no earmarks. The refusal says what is left.
-- Closing a bucket releases its earmarks in every account at once, with one release on each that holds some.
-- Money out that names a closed bucket is refused in an account the bucket was ever used in. In any other account the bucket holds nothing, so all of it comes from unallocated funds.
+- Closing a bucket, or abandoning a goal, releases its earmarks in every account at once, with one release on each that holds some.
+- Money out that names a closed bucket or an abandoned goal is refused in an account where it was ever used. In any other account it holds nothing, so all of the money out comes from unallocated funds.
 - Closing is final. Nothing is recorded on a closed thing, so its entries can't be reversed either.
-- Creating a bucket, renaming and closing ask for no date and no note. Only closing a bucket that still holds money needs today's date, for the releases it makes.
+- Creating, renaming and closing ask for no date and no note, and neither does changing, achieving or abandoning a goal. Only closing a bucket or abandoning a goal that still holds money needs today's date, for the releases it makes.
 - Closed things are hidden from lists, keep their history, and free their names for reuse.
 - A movement between currencies records both real amounts. The rate is derived from them. A fee is a separate money out.
 
 ### Goals
 
-- The target is in one currency.
-- Progress across currencies is an estimate from the latest exchange rate, always shown beside the real amounts.
+- The target is in one currency. Money in any currency can be set aside for it.
+- Every goal has a deadline. A new one must be today or later.
+- What was spent from a goal still counts towards its progress, so paying as you go doesn't push it further away. Only what money out took from the goal itself counts, and a reversal takes it off again.
+- Progress across currencies is an estimate from the latest exchange rate, always shown beside the real amounts. It is rounded down, so 100 percent is never said too early. A currency without a rate is left out and named.
+- Only an open goal shows progress.
 - A goal is never achieved automatically.
-- An achieved goal takes no new earmarks but can still be spent from. Abandoning a goal releases everything.
-- A goal past its deadline stays open and is overdue.
-- The owner can change the target or deadline at any time. The activity log keeps the old values.
+- An achieved goal takes no new earmarks but can still be spent from. What it holds can also be released, moved to another bucket or goal, or go along with a transfer. Abandoning a goal releases everything.
+- Achieved and abandoned are both final, and free the goal's name. An achieved goal can't be abandoned, changed or renamed.
+- An achieved goal stays in the lists while it holds money. An abandoned one leaves them at once. Both can still be read.
+- A goal past its deadline stays open and is overdue, from the next day in the user's time zone. Until they set one, from when the day has ended everywhere.
+- The owner can change the target or deadline of an open goal at any time. The activity log keeps the old values.
 
 ### Debts
 
@@ -85,23 +90,24 @@
 - Writes take effect immediately. Buckit has no approval step.
 - Nothing is deleted. A mistake is reversed by a new entry that points to it.
 - Every entry records the user and the agent that made it, the date it happened and the time it was recorded. A note is optional.
-- Every write carries a request ID. Sending the same write again with it records nothing new. An old request ID with different input for the same account or bucket records nothing, and every write except opening an account refuses it. For another account or bucket it is a new write. One gap comes from the framework: it remembers the request IDs of earmarks, earmark moves, transfers and their reversals, renames and closings apart from those of other writes on an account, so an ID used for one of those and then for money in, for example, records both. It also remembers the ID of a transfer on only one of its two accounts, so an ID used for a transfer and then for something else that involves only one of them, such as an earmark move or a transfer with a third account, can record both. The same goes for closing a bucket that was used in several accounts.
+- Every write carries a request ID. Sending the same write again with it records nothing new. An old request ID with different input for the same account, bucket or goal records nothing, and every write except opening an account refuses it. For another account, bucket or goal it is a new write. One gap comes from the framework: it remembers the request IDs of earmarks, earmark moves, transfers and their reversals, renames and closings apart from those of other writes on an account, so an ID used for one of those and then for money in, for example, records both. It also remembers the ID of a transfer on only one of its two accounts, so an ID used for a transfer and then for something else that involves only one of them, such as an earmark move or a transfer with a third account, can record both. The same goes for closing a bucket, or abandoning a goal, that was used in several accounts.
 
 ### MCP tools
 
 - One tool per action, plus an overview tool to call first.
 - A write tool answers with the thing as it now stands, so an agent sees what was really recorded.
-- A tool that writes takes only IDs. A name can be changed or taken over by something newer, so an ID is the only sure way to say which account or bucket is meant. A tool that reads accepts a name or an ID, and every answer shows the ID.
+- A tool that writes takes only IDs. A name can be changed or taken over by something newer, so an ID is the only sure way to say which account, bucket or goal is meant. A tool that reads accepts a name or an ID, and every answer shows the ID.
 - Lists leave closed things out unless they are asked for.
+- A tool that changes earmarks takes the ID of a bucket or of a goal, never both.
 
 ### Activity log
 
 - It holds every accepted change: money movements, earmarks, debts, distributions, reversals, sharing, renames and closures. Refused attempts are left out.
 - Connecting and revoking agents aren't in it.
-- Each entry shows what changed, the user, the agent, when it happened and when it was recorded. A rename or a change of settings also shows what was there before.
-- It is read newest first, by when things were recorded. Renames, closures, new buckets and settings have no other date.
+- Each entry shows what changed, the user, the agent, when it happened and when it was recorded. A rename, a change of settings or a changed target or deadline also shows what was there before.
+- It is read newest first, by when things were recorded. Renames, closures, new buckets, settings and changes to goals themselves have no other date.
 - A change that records several entries shows each of them. A transfer is two, one for each account.
-- Accounts and buckets show the name they have now.
+- Accounts, buckets and goals show the name they have now.
 - Users see their own activity and everyone's activity on things shared with them. Private names stay hidden.
 - It is readable through MCP and the web app.
 
@@ -113,7 +119,7 @@
 - The overview shows real amounts per currency and one estimated total in each home currency. Each of those is all of the user's money, so they are never added up.
 - An estimated total shows the balance and how much of it is unallocated, like the real totals. Its date is that of the oldest exchange rate used.
 - A currency's real total is the balance of all open accounts in it, and how much of that is unallocated. An account whose unallocated funds are below zero lowers the unallocated total. Accounts whose currency had another number of decimals when they opened get a total of their own.
-- The overview gives each open bucket's totals per currency only. Each account in it already says which buckets it holds money for.
+- The overview gives each open bucket's totals per currency only. Each account in it already says which buckets and goals it holds money for. A goal also gets its target, deadline and progress.
 
 ### Exchange rates
 
@@ -128,8 +134,9 @@
 - Record IDs are UUIDs made by the sender, so that a retry can send the same one. An entry is the exception: buckit makes its ID from the account's ID and the entry's place in that account, and the request ID covers retries.
 - Entries are copied from the recorded history into a D1 database, which can sort them by the date they happened. The history stays the source: the copy can be rebuilt from it. A write tool answers once the copy has the new entry.
 - The activity log is read from the copy of the recorded history that backups use, so it also holds what was recorded before the log existed. What buckit records for itself, such as name claims, is left out. A change that reaches the copy late, while someone reads the log page by page, can be missing from their later pages. Reading from the start shows it.
-- An account's state keeps the change and date of each of its entries, and what the entry did to a bucket, so that a correction never depends on the copy. Cloudflare stores that state as one value of at most 2 MB, which limits an account to roughly 15,000 entries if they all involve a bucket, and 33,000 to 45,000 if none do. An entry of a transfer also keeps the ID of its other side, and an earmark move keeps a second bucket. Each takes about as much as the first bucket does.
-- A bucket remembers every account it was ever used in. Closing it names exactly those accounts, or is refused with the right ones, so no earmark can stay behind. Each of them then remembers that the bucket is closed, so that a reversal there gives nothing back to it.
+- An account's state keeps the change and date of each of its entries, and what the entry did to a bucket or goal, so that a correction never depends on the copy. Cloudflare stores that state as one value of at most 2 MB, which limits an account to roughly 15,000 entries if they all involve a bucket or goal, and 33,000 to 45,000 if none do. An entry of a transfer also keeps the ID of its other side, and an earmark move keeps a second bucket or goal. Each takes about as much as the first one does.
+- A bucket or goal remembers every account it was ever used in. Closing a bucket or abandoning a goal names exactly those accounts, or is refused with the right ones, so no earmark can stay behind. Each of them then remembers that it has ended, so that a reversal there gives nothing back to it.
+- An account keeps what each bucket and goal holds in one map. A bucket's key there is its ID, as in accounts stored before there were goals. A goal's key is its ID after `goal:`.
 - Currencies come from ISO 4217 List One, published by SIX, without funds and codes that have no minor unit. An account records its currency's number of decimals when it opens, so a later change to the list never changes past amounts.
 - MCP is the first interface built. The server speaks protocol version 2026-07-28 only, which both supported agents use.
 - `pnpm dev` runs everything on the developer's machine, without a Cloudflare account. It needs the values named in `.env.example`; made-up ones will do, as long as nobody signs in with Google. There, one stand-in user and agent make every MCP request that comes without an access token. A deployed server never has them and refuses such a request before it reaches a tool.

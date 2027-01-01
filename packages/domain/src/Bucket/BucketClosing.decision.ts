@@ -1,16 +1,14 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import { Account } from "../Account/Account.aggregate.ts";
-import type { AccountId } from "../Account/Account.id.ts";
-import { DateBeforeOpening } from "../Account/DateBeforeOpening.rejection.ts";
 import { EarmarkReleased } from "../Account/EarmarkReleased.event.ts";
 import { heldFor } from "../Account/earmarks.ts";
-import { isAfter, type Today, todayFor } from "../CalendarDate.ts";
+import { areSameAccounts, releaseRefusal } from "../Account/usedAccounts.ts";
+import { todayFor } from "../CalendarDate.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentTimeZone } from "../CurrentTimeZone.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
-import { DatePassed } from "../DatePassed.rejection.ts";
-import { dateRefusal, entryOf } from "../Entry.ts";
+import { entryOf } from "../Entry.ts";
 import { NameChanged } from "../NameChanged.rejection.ts";
 import { NotOwner } from "../NotOwner.rejection.ts";
 import { Bucket, ownBucket } from "./Bucket.aggregate.ts";
@@ -24,19 +22,6 @@ import {
   BucketAccountsDiffer,
   CloseBucket,
 } from "./CloseBucket.command.ts";
-
-export const areSameAccounts = (given: ReadonlyArray<AccountId>, used: ReadonlyArray<AccountId>) =>
-  given.length === used.length && used.every((accountId) => given.includes(accountId));
-
-/** Why money can't be released on this date, as part of closing its bucket. */
-const releaseRefusal = (date: string, openings: ReadonlyArray<string>, today: Today) => {
-  const refusal = dateRefusal(date, today);
-  if (refusal !== undefined) return refusal;
-  const { earliest } = today;
-  if (isAfter(earliest, date)) return new DatePassed({ date, earliest });
-  const opened = openings.find((opening) => isAfter(opening, date));
-  return opened === undefined ? undefined : new DateBeforeOpening({ date, opened });
-};
 
 export class BucketClosing extends Domain.Decision(CloseBucket, {
   reads: { bucket: Bucket, claim: BucketNameClaim, accounts: Account },
@@ -63,7 +48,13 @@ export class BucketClosing extends Domain.Decision(CloseBucket, {
     }
     const open = accounts.flatMap((account) =>
       account.state._tag === "Open"
-        ? [{ account, state: account.state, held: heldFor(account.state.earmarks, bucket.id) }]
+        ? [
+            {
+              account,
+              state: account.state,
+              held: heldFor(account.state.earmarks, { bucketId: bucket.id }),
+            },
+          ]
         : [],
     );
     const holding = open.filter(({ held }) => held !== 0);
@@ -113,7 +104,9 @@ export class BucketClosing extends Domain.Decision(CloseBucket, {
     AClosedBucketHoldsNothingInAnyAccount: ({ after, command }) =>
       after.bucket._tag === "Closed" &&
       after.accounts.every(
-        (account) => account._tag !== "Open" || heldFor(account.earmarks, command.bucketId) === 0,
+        (account) =>
+          account._tag !== "Open" ||
+          heldFor(account.earmarks, { bucketId: command.bucketId }) === 0,
       ),
     AClosedBucketFreesItsName: ({ after }) => after.claim._tag === "Free",
     ABucketIsClosedOnlyByItsOwner: Effect.fn(function* ({ before }) {
