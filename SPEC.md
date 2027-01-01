@@ -131,6 +131,8 @@
 
 - Domain model: Alchemy Domain (`@alchemy.run/domain`), hosted on Cloudflare.
 - Automated tests are domain stories, plus proofs of the rules a decision must always keep. Rules therefore live in the domain model. Sign-in, the MCP layer and hosting stay thin and are checked by hand.
+- `pnpm test` runs the stories. `pnpm prove` runs the proofs, or only those named, on a copy of the domain package. It ends any proof that passes a hard limit, 30 minutes unless `--minutes` says otherwise.
+- A pre-commit hook runs `pnpm check` and `pnpm test`. `pnpm install` sets it up. There is no CI.
 - Record IDs are UUIDs made by the sender, so that a retry can send the same one. An entry is the exception: buckit makes its ID from the account's ID and the entry's place in that account, and the request ID covers retries.
 - Entries are copied from the recorded history into a D1 database, which can sort them by the date they happened. The history stays the source: the copy can be rebuilt from it. A write tool answers once the copy has the new entry.
 - The activity log is read from the copy of the recorded history that backups use, so it also holds what was recorded before the log existed. What buckit records for itself, such as name claims, is left out. A change that reaches the copy late, while someone reads the log page by page, can be missing from their later pages. Reading from the start shows it.
@@ -140,6 +142,7 @@
 - Currencies come from ISO 4217 List One, published by SIX, without funds and codes that have no minor unit. An account records its currency's number of decimals when it opens, so a later change to the list never changes past amounts.
 - MCP is the first interface built. The server speaks protocol version 2026-07-28 only, which both supported agents use.
 - `pnpm dev` runs everything on the developer's machine, without a Cloudflare account. It needs the values named in `.env.example`; made-up ones will do, as long as nobody signs in with Google. There, one stand-in user and agent make every MCP request that comes without an access token. A deployed server never has them and refuses such a request before it reaches a tool.
+- `pnpm local start [name]` runs `pnpm dev` in the background until `pnpm local stop`, with data of its own for each name, in `.local`. `pnpm mcp <tool> '<JSON>'` calls one of its tools. It can't reach any other server.
 - This repo's `.mcp.json` and `opencode.json` connect Claude Code and OpenCode to the local server.
 - No other site may show a page of buckit inside its own, so that nobody can be tricked into pressing Approve.
 - Web: React, client-rendered, with TanStack Router and Query. Every page except sign-in requires a session. Other TanStack libraries are added when a screen needs them.

@@ -12,13 +12,19 @@ Before editing files for a substantial task:
 
 ## Buckit
 
+- This is a rewrite from scratch. Work only from this repo: never look for, open or compare with the user's previous app.
+- Work on a ticket starts when the user runs `/implement` for it. Until then, only discuss it.
 - Read `GLOSSARY.md` before naming anything. Use its terms exactly, and never the ones it lists under _Avoid_.
 - Read `SPEC.md` before changing behaviour. It holds scope, rules and technical choices.
+- Read `docs/wiki/alchemy-domain-findings.md` before changing an aggregate, a decision or a proof. It holds the framework's surprises and what makes a proof slow.
+- Read the Design plays in the user's Playbook, `~/.config/opencode/PLAYBOOK.md`, before changing a web page.
 - Stories in `packages/domain/test` define behaviour. Write or change the story first.
 - Don't write ADRs. A new term goes in `GLOSSARY.md`, a rule in a story, anything else in `SPEC.md`.
-- The dev server holds the user's real data. Test on the local server, or on a throwaway one when it has to be deployed, and ask before anything that could lose or change what is recorded on dev.
+- The dev server holds the user's real data. Test on the local server (`pnpm local start`, `pnpm mcp <tool>`), or on a throwaway one when it has to be deployed, and ask before anything that could lose or change what is recorded on dev.
 - Run `pnpm format` before you finish. It also sorts imports.
-- Check a change with `pnpm check` and `pnpm test`. `pnpm check` covers types, lint and formatting.
+- Check a change with `pnpm check` and `pnpm test`, which a commit also runs. `pnpm test` runs the stories only.
+- Prove a changed rule with `pnpm prove <name>...`, in the background, once the review's fixes are in. Keep working meanwhile: it runs on a copy. Before a deployment, run `pnpm prove` for all of them.
+- A proof that takes far longer than before means that a change gave the prover more cases. Find those cases instead of raising the limit.
 - Type assertions (`as`, `!`) are refused by the linter; `as const` is fine. Narrow the type instead of disabling the rule.
 
 ## Agent skills

@@ -7,5 +7,7 @@ dist
 *.tsbuildinfo
 .DS_Store
 .tsbuild
+# What `pnpm local` keeps.
+.local
 # Holds real financial data.
 backups

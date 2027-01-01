@@ -9,7 +9,11 @@
     "deploy:dev": "pnpm build && alchemy deploy --stage dev",
     "dev": "pnpm build && alchemy dev",
     "format": "oxfmt",
-    "lint": "oxlint",
+    "lint": "oxlint --deny-warnings",
+    "local": "node scripts/local.ts",
+    "mcp": "node scripts/mcp.ts",
+    "prepare": "git config core.hooksPath .githooks || true",
+    "prove": "node scripts/prove.ts",
     "restore:dev": "pnpm build && node packages/server/scripts/restore.ts dev",
     "test": "pnpm -r test"
   },

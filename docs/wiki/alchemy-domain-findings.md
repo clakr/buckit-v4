@@ -110,7 +110,7 @@ Found on 2026-12-31 while building *Rename and close accounts and buckets*, on t
 - On the local server, a transfer, an earmark and a closing of the same bucket were sent at once, eight times. Nothing stayed behind.
 - The proof of a transfer still holds in full, but takes about three times as long now that it reads the bucket. The proof of closing a bucket tries up to two accounts.
 - A retry that names a thing by its name can reach another thing that took the name since, and receipts don't protect that. Closing is final, so the tools told the agent to retry with the ID. Since 2027-01-01 they take nothing else.
-- The full test run takes about ten minutes, and about 20 since goals. Proofs run side by side, so each has a time limit well above what it takes alone.
+- All proofs together take about ten minutes, and about 20 since goals. Proofs run side by side, so each has a time limit well above what it takes alone.
 
 ## From showing an estimated total
 
@@ -195,5 +195,5 @@ Found on 2027-01-01 while building *Save towards goals*, on 2.0.0-beta.88.
 - The prover stops at 4,096 cases for one command. It tries every state of everything in `reads`, before any refusal. A decision that always read both a bucket and a goal had each refusal tried for each state of both, and a transfer passed the limit.
 - `keyOf` can give a list with one ID or none. Then only what a command names is read, which leaves far fewer cases, needs no made-up ID for the other one, and saves a read on every earmark.
 - Comparing the largest of several numbers with a limit, through `Math.max` and `Math.abs`, is one case. Checking them one by one is many.
-- A proof that keeps running doesn't say which one it is or how far it got. Run each slow proof by itself with a time limit, and on a copy of the repository, as it reads the source files while it runs.
+- A proof that keeps running doesn't say which one it is or how far it got. The limit given to a test doesn't stop it either: two proofs with limits of 10 and 15 minutes ran for 43. `pnpm prove` ends the whole process instead, and runs on a copy, as the prover reads the source files while it runs.
 - Two optional fields of which exactly one is set are four cases. A union of two shapes is two. An entry that the account remembers is stored the same either way, so only its type changed.

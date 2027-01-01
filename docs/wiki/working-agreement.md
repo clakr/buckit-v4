@@ -20,3 +20,4 @@
 - On 2027-01-01, the user extended that to every write: none accepts a name, so that it is always sure which thing is meant.
 - On 2027-01-01, the user chose a command they run for taking the recorded history out, over a daily automatic backup. The backup can come later.
 - On 2027-01-01, the user said that they decide which ticket starts, and that its work begins only when they run `/implement`. Answering a question about a feature, or agreeing to its design, isn't that. *Have several home currencies* was started without it, which they let pass once.
+- On 2027-01-01, after a retro on the first three days, the user chose to have a command that stops slow proofs, a pre-commit hook without CI, and the main rules in `AGENTS.md` instead of only here. That web pages start unstyled is now a play in their Playbook, which `AGENTS.md` points to.
