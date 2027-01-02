@@ -1,5 +1,5 @@
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { agentsQuery, revokeAgent } from "@/lib/auth";
 
@@ -38,7 +38,6 @@ function Agents() {
         ))}
       </ul>
       {revoke.isError && <p role="alert">The agent may still be connected. Try again.</p>}
-      <Link to="/">Back</Link>
     </main>
   );
 }

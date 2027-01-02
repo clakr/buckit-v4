@@ -8,8 +8,9 @@ import { Session } from "../Session.middleware.ts";
 import { reader, usableViews } from "../Sharing/reader.ts";
 import { AccountNameOrId } from "./AccountNameOrId.ts";
 import { AccountNotFound } from "./AccountNotFound.rejection.ts";
+import { entryPage, positionAt } from "./entryCursor.ts";
 import { EntryIndex } from "./EntryIndex.projection.ts";
-import { AccountEntry, type EntryPosition, EntryStore } from "./EntryStore.ts";
+import { AccountEntry, EntryStore } from "./EntryStore.ts";
 import { findAccount } from "./findAccount.ts";
 import { withReadableNote } from "./privateNote.ts";
 import { SeveralAccountsMatch } from "./SeveralAccountsMatch.rejection.ts";
@@ -32,13 +33,6 @@ export class EntryList extends Domain.Query(
 
 export const entryPageSize = { default: 50, max: 200 };
 
-const cursorAt = ({ date, place }: EntryPosition) => `${date}:${place}`;
-
-const positionAt = (cursor: string): EntryPosition | undefined => {
-  const [, date, place] = /^(\d{4}-\d{2}-\d{2}):(\d{1,15})$/.exec(cursor) ?? [];
-  return date === undefined || place === undefined ? undefined : { date, place: Number(place) };
-};
-
 export const EntryListLive = EntryList.toLayer(
   Effect.gen(function* () {
     const { accountsOf, purposesOf, named } = yield* reader;
@@ -59,16 +53,17 @@ export const EntryListLive = EntryList.toLayer(
       if (after !== undefined && position === undefined) {
         return yield* new InvalidCursor({ cursor: after });
       }
-      const stored = yield* newestFirst(found.accountId, position, take + 1);
-      const page = stored.slice(0, take);
-      const last = page.at(-1);
+      const { page, cursor } = entryPage(
+        yield* newestFirst(found.accountId, position, take + 1),
+        take,
+      );
       const debts = Object.values(
         Option.getOrElse(yield* ownedDebts.get(userId).pipe(Effect.orDie), () => ({})),
       );
       const usable = { accounts, ...(yield* purposesOf(userId)), debts };
       return {
-        entries: page.map(({ entry }) => withReadableNote(entry, usable, userId)),
-        cursor: stored.length > take && last !== undefined ? cursorAt(last) : null,
+        entries: page.map((entry) => withReadableNote(entry, usable, userId)),
+        cursor,
       };
     });
   }),

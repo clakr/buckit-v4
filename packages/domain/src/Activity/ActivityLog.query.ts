@@ -24,14 +24,13 @@ import {
   SettingsHistory,
 } from "../History/History.projection.ts";
 import { type HistoryPosition, HistoryStore } from "../History/HistoryStore.ts";
-import type { PastEvent } from "../History/recordedEvents.ts";
 import { InvalidCursor } from "../InvalidCursor.rejection.ts";
 import { Session } from "../Session.middleware.ts";
 import { Settings } from "../Settings/Settings.aggregate.ts";
-import { usersOf } from "../Sharing/members.ts";
 import { reader, usableViews } from "../Sharing/reader.ts";
 import type { UserId } from "../User.id.ts";
 import { ActivityLogEntry } from "./ActivityLogEntry.ts";
+import { knownMakers } from "./knownMakers.ts";
 import { internalKinds, replacedBy, shownLogEntry, usersIn } from "./shownLogEntry.ts";
 
 export class ActivityLog extends Domain.Query(
@@ -113,27 +112,13 @@ export const ActivityLogLive = ActivityLog.toLayer(
             );
       const others = new Set(page.flatMap(({ event }) => usersIn(event, userId)));
       const people = others.size === 0 ? [] : yield* named([...others]);
-      // Closing a shared bucket, for one, releases money in accounts that whoever closed it isn't on.
-      const sharers = new Set([...accounts, ...buckets, ...goals].flatMap(usersOf));
-      const byStranger = page.filter(
-        ({ event }) => event._tag === "EarmarkReleased" && !sharers.has(event.userId),
+      const isKnownMaker = yield* knownMakers(
+        { ofKinds },
+        page.flatMap(({ stream, event }) =>
+          event._tag === "EarmarkReleased" ? [{ stream, userId: event.userId }] : [],
+        ),
+        { accounts, buckets, goals },
       );
-      const everOn =
-        byStranger.length === 0
-          ? []
-          : yield* ofKinds(
-              [...new Set(byStranger.map(({ stream }) => stream))],
-              ["AccountOpened", "MemberJoined"],
-            );
-      const isKnownMaker = (past: PastEvent) =>
-        !byStranger.includes(past) ||
-        everOn.some(
-          ({ stream, event }) =>
-            stream === past.stream &&
-            "userId" in event &&
-            "userId" in past.event &&
-            event.userId === past.event.userId,
-        );
       const isOwn = ({ ownerId }: { readonly ownerId: UserId }) => ownerId === userId;
       const owned = [
         ...accounts.filter(isOwn).map(({ accountId }) => accountId),

@@ -171,7 +171,7 @@
 - `pnpm local start [name]` runs `pnpm dev` in the background until `pnpm local stop`, with data of its own for each name, in `.local`. `pnpm mcp <tool> '<JSON>'` calls one of its tools. It can't reach any other server.
 - This repo's `.mcp.json` and `opencode.json` connect Claude Code and OpenCode to the local server.
 - No other site may show a page of buckit inside its own, so that nobody can be tricked into pressing Approve.
-- The web app reads the same queries as agents do, through routes that take only a session. The one that answers an invitation also takes only requests from buckit's own pages. It uses the domain package for types only, so none of the domain model is sent to the browser.
+- The web app reads the same queries as agents do, through routes that take only a session. The one that answers an invitation also takes only requests from buckit's own pages. Only an account's entries have a query of their own for the web app, which shows them as the activity log does, with names. It uses the domain package for types only, so none of the domain model is sent to the browser.
 - Web: React, client-rendered, with TanStack Router and Query. Every page except sign-in requires a session. Other TanStack libraries are added when a screen needs them.
 - Sign-in: Better Auth with Google, for the web app and as the OAuth server for MCP. Sign-up is invite-only at first. The invite list is checked at every sign-in and every later request, so taking someone off it ends their access at once, for them and for their agents. Only their session ends. Their records and connected agents are kept, so after being invited again they sign in and everything is there, and their agents carry on. A session ends after seven days without use, and can go on for as long as it is used.
 - A session belongs to the web app, which counts as the agent of anything done with one. MCP doesn't accept a session, only an agent's access token.
@@ -197,6 +197,12 @@
 ## Web pages
 
 Overview, accounts, buckets, goals, debts, distributions, activity, settings, invitations and connected agents.
+
+- The overview is the home page. Every page that needs a session has the same links to all of them at the top.
+- Each account, bucket, goal and debt also has a page of its own. An account's shows its entries, the newest 50 first and 50 older ones each time the user asks for more. A debt's shows all of its entries.
+- Lists leave out what is closed, ended or settled, as they do for agents, with a link that shows it too. An achieved goal stays in the list while it holds money. The page of each one always works.
+- The distributions page holds only the plans. Past distributions show among their account's entries and in the activity log.
+- Something that doesn't exist and something that isn't shared with the user get the same answer.
 
 ## Build order
 

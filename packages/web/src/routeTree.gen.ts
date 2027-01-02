@@ -15,7 +15,17 @@ import { Route as SignedInIndexRouteImport } from './routes/_signed-in/index'
 import { Route as SignedInActivityRouteImport } from './routes/_signed-in/activity'
 import { Route as SignedInAgentsRouteImport } from './routes/_signed-in/agents'
 import { Route as SignedInApproveRouteImport } from './routes/_signed-in/approve'
+import { Route as SignedInDistributionsRouteImport } from './routes/_signed-in/distributions'
 import { Route as SignedInInvitationsRouteImport } from './routes/_signed-in/invitations'
+import { Route as SignedInSettingsRouteImport } from './routes/_signed-in/settings'
+import { Route as SignedInAccountsIndexRouteImport } from './routes/_signed-in/accounts/index'
+import { Route as SignedInAccountsAccountIdRouteImport } from './routes/_signed-in/accounts/$accountId'
+import { Route as SignedInBucketsIndexRouteImport } from './routes/_signed-in/buckets/index'
+import { Route as SignedInBucketsBucketIdRouteImport } from './routes/_signed-in/buckets/$bucketId'
+import { Route as SignedInDebtsIndexRouteImport } from './routes/_signed-in/debts/index'
+import { Route as SignedInDebtsDebtIdRouteImport } from './routes/_signed-in/debts/$debtId'
+import { Route as SignedInGoalsIndexRouteImport } from './routes/_signed-in/goals/index'
+import { Route as SignedInGoalsGoalIdRouteImport } from './routes/_signed-in/goals/$goalId'
 
 const SignedInRoute = SignedInRouteImport.update({
   id: '/_signed-in',
@@ -46,9 +56,60 @@ const SignedInApproveRoute = SignedInApproveRouteImport.update({
   path: '/approve',
   getParentRoute: () => SignedInRoute,
 } as any)
+const SignedInDistributionsRoute = SignedInDistributionsRouteImport.update({
+  id: '/distributions',
+  path: '/distributions',
+  getParentRoute: () => SignedInRoute,
+} as any)
 const SignedInInvitationsRoute = SignedInInvitationsRouteImport.update({
   id: '/invitations',
   path: '/invitations',
+  getParentRoute: () => SignedInRoute,
+} as any)
+const SignedInSettingsRoute = SignedInSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => SignedInRoute,
+} as any)
+const SignedInAccountsIndexRoute = SignedInAccountsIndexRouteImport.update({
+  id: '/accounts/',
+  path: '/accounts/',
+  getParentRoute: () => SignedInRoute,
+} as any)
+const SignedInAccountsAccountIdRoute =
+  SignedInAccountsAccountIdRouteImport.update({
+    id: '/accounts/$accountId',
+    path: '/accounts/$accountId',
+    getParentRoute: () => SignedInRoute,
+  } as any)
+const SignedInBucketsIndexRoute = SignedInBucketsIndexRouteImport.update({
+  id: '/buckets/',
+  path: '/buckets/',
+  getParentRoute: () => SignedInRoute,
+} as any)
+const SignedInBucketsBucketIdRoute = SignedInBucketsBucketIdRouteImport.update({
+  id: '/buckets/$bucketId',
+  path: '/buckets/$bucketId',
+  getParentRoute: () => SignedInRoute,
+} as any)
+const SignedInDebtsIndexRoute = SignedInDebtsIndexRouteImport.update({
+  id: '/debts/',
+  path: '/debts/',
+  getParentRoute: () => SignedInRoute,
+} as any)
+const SignedInDebtsDebtIdRoute = SignedInDebtsDebtIdRouteImport.update({
+  id: '/debts/$debtId',
+  path: '/debts/$debtId',
+  getParentRoute: () => SignedInRoute,
+} as any)
+const SignedInGoalsIndexRoute = SignedInGoalsIndexRouteImport.update({
+  id: '/goals/',
+  path: '/goals/',
+  getParentRoute: () => SignedInRoute,
+} as any)
+const SignedInGoalsGoalIdRoute = SignedInGoalsGoalIdRouteImport.update({
+  id: '/goals/$goalId',
+  path: '/goals/$goalId',
   getParentRoute: () => SignedInRoute,
 } as any)
 
@@ -58,15 +119,35 @@ export interface FileRoutesByFullPath {
   '/activity': typeof SignedInActivityRoute
   '/agents': typeof SignedInAgentsRoute
   '/approve': typeof SignedInApproveRoute
+  '/distributions': typeof SignedInDistributionsRoute
   '/invitations': typeof SignedInInvitationsRoute
+  '/settings': typeof SignedInSettingsRoute
+  '/accounts/$accountId': typeof SignedInAccountsAccountIdRoute
+  '/buckets/$bucketId': typeof SignedInBucketsBucketIdRoute
+  '/debts/$debtId': typeof SignedInDebtsDebtIdRoute
+  '/goals/$goalId': typeof SignedInGoalsGoalIdRoute
+  '/accounts/': typeof SignedInAccountsIndexRoute
+  '/buckets/': typeof SignedInBucketsIndexRoute
+  '/debts/': typeof SignedInDebtsIndexRoute
+  '/goals/': typeof SignedInGoalsIndexRoute
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/activity': typeof SignedInActivityRoute
   '/agents': typeof SignedInAgentsRoute
   '/approve': typeof SignedInApproveRoute
+  '/distributions': typeof SignedInDistributionsRoute
   '/invitations': typeof SignedInInvitationsRoute
+  '/settings': typeof SignedInSettingsRoute
   '/': typeof SignedInIndexRoute
+  '/accounts/$accountId': typeof SignedInAccountsAccountIdRoute
+  '/buckets/$bucketId': typeof SignedInBucketsBucketIdRoute
+  '/debts/$debtId': typeof SignedInDebtsDebtIdRoute
+  '/goals/$goalId': typeof SignedInGoalsGoalIdRoute
+  '/accounts': typeof SignedInAccountsIndexRoute
+  '/buckets': typeof SignedInBucketsIndexRoute
+  '/debts': typeof SignedInDebtsIndexRoute
+  '/goals': typeof SignedInGoalsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -75,15 +156,56 @@ export interface FileRoutesById {
   '/_signed-in/activity': typeof SignedInActivityRoute
   '/_signed-in/agents': typeof SignedInAgentsRoute
   '/_signed-in/approve': typeof SignedInApproveRoute
+  '/_signed-in/distributions': typeof SignedInDistributionsRoute
   '/_signed-in/invitations': typeof SignedInInvitationsRoute
+  '/_signed-in/settings': typeof SignedInSettingsRoute
   '/_signed-in/': typeof SignedInIndexRoute
+  '/_signed-in/accounts/$accountId': typeof SignedInAccountsAccountIdRoute
+  '/_signed-in/buckets/$bucketId': typeof SignedInBucketsBucketIdRoute
+  '/_signed-in/debts/$debtId': typeof SignedInDebtsDebtIdRoute
+  '/_signed-in/goals/$goalId': typeof SignedInGoalsGoalIdRoute
+  '/_signed-in/accounts/': typeof SignedInAccountsIndexRoute
+  '/_signed-in/buckets/': typeof SignedInBucketsIndexRoute
+  '/_signed-in/debts/': typeof SignedInDebtsIndexRoute
+  '/_signed-in/goals/': typeof SignedInGoalsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/sign-in' | '/activity' | '/agents' | '/approve' | '/invitations'
+    | '/'
+    | '/sign-in'
+    | '/activity'
+    | '/agents'
+    | '/approve'
+    | '/distributions'
+    | '/invitations'
+    | '/settings'
+    | '/accounts/$accountId'
+    | '/buckets/$bucketId'
+    | '/debts/$debtId'
+    | '/goals/$goalId'
+    | '/accounts/'
+    | '/buckets/'
+    | '/debts/'
+    | '/goals/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/sign-in' | '/activity' | '/agents' | '/approve' | '/invitations' | '/'
+  to:
+    | '/sign-in'
+    | '/activity'
+    | '/agents'
+    | '/approve'
+    | '/distributions'
+    | '/invitations'
+    | '/settings'
+    | '/'
+    | '/accounts/$accountId'
+    | '/buckets/$bucketId'
+    | '/debts/$debtId'
+    | '/goals/$goalId'
+    | '/accounts'
+    | '/buckets'
+    | '/debts'
+    | '/goals'
   id:
     | '__root__'
     | '/_signed-in'
@@ -91,8 +213,18 @@ export interface FileRouteTypes {
     | '/_signed-in/activity'
     | '/_signed-in/agents'
     | '/_signed-in/approve'
+    | '/_signed-in/distributions'
     | '/_signed-in/invitations'
+    | '/_signed-in/settings'
     | '/_signed-in/'
+    | '/_signed-in/accounts/$accountId'
+    | '/_signed-in/buckets/$bucketId'
+    | '/_signed-in/debts/$debtId'
+    | '/_signed-in/goals/$goalId'
+    | '/_signed-in/accounts/'
+    | '/_signed-in/buckets/'
+    | '/_signed-in/debts/'
+    | '/_signed-in/goals/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -144,11 +276,81 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInApproveRouteImport
       parentRoute: typeof SignedInRoute
     }
+    '/_signed-in/distributions': {
+      id: '/_signed-in/distributions'
+      path: '/distributions'
+      fullPath: '/distributions'
+      preLoaderRoute: typeof SignedInDistributionsRouteImport
+      parentRoute: typeof SignedInRoute
+    }
     '/_signed-in/invitations': {
       id: '/_signed-in/invitations'
       path: '/invitations'
       fullPath: '/invitations'
       preLoaderRoute: typeof SignedInInvitationsRouteImport
+      parentRoute: typeof SignedInRoute
+    }
+    '/_signed-in/settings': {
+      id: '/_signed-in/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SignedInSettingsRouteImport
+      parentRoute: typeof SignedInRoute
+    }
+    '/_signed-in/accounts/': {
+      id: '/_signed-in/accounts/'
+      path: '/accounts'
+      fullPath: '/accounts/'
+      preLoaderRoute: typeof SignedInAccountsIndexRouteImport
+      parentRoute: typeof SignedInRoute
+    }
+    '/_signed-in/accounts/$accountId': {
+      id: '/_signed-in/accounts/$accountId'
+      path: '/accounts/$accountId'
+      fullPath: '/accounts/$accountId'
+      preLoaderRoute: typeof SignedInAccountsAccountIdRouteImport
+      parentRoute: typeof SignedInRoute
+    }
+    '/_signed-in/buckets/': {
+      id: '/_signed-in/buckets/'
+      path: '/buckets'
+      fullPath: '/buckets/'
+      preLoaderRoute: typeof SignedInBucketsIndexRouteImport
+      parentRoute: typeof SignedInRoute
+    }
+    '/_signed-in/buckets/$bucketId': {
+      id: '/_signed-in/buckets/$bucketId'
+      path: '/buckets/$bucketId'
+      fullPath: '/buckets/$bucketId'
+      preLoaderRoute: typeof SignedInBucketsBucketIdRouteImport
+      parentRoute: typeof SignedInRoute
+    }
+    '/_signed-in/debts/': {
+      id: '/_signed-in/debts/'
+      path: '/debts'
+      fullPath: '/debts/'
+      preLoaderRoute: typeof SignedInDebtsIndexRouteImport
+      parentRoute: typeof SignedInRoute
+    }
+    '/_signed-in/debts/$debtId': {
+      id: '/_signed-in/debts/$debtId'
+      path: '/debts/$debtId'
+      fullPath: '/debts/$debtId'
+      preLoaderRoute: typeof SignedInDebtsDebtIdRouteImport
+      parentRoute: typeof SignedInRoute
+    }
+    '/_signed-in/goals/': {
+      id: '/_signed-in/goals/'
+      path: '/goals'
+      fullPath: '/goals/'
+      preLoaderRoute: typeof SignedInGoalsIndexRouteImport
+      parentRoute: typeof SignedInRoute
+    }
+    '/_signed-in/goals/$goalId': {
+      id: '/_signed-in/goals/$goalId'
+      path: '/goals/$goalId'
+      fullPath: '/goals/$goalId'
+      preLoaderRoute: typeof SignedInGoalsGoalIdRouteImport
       parentRoute: typeof SignedInRoute
     }
   }
@@ -158,16 +360,36 @@ interface SignedInRouteChildren {
   SignedInActivityRoute: typeof SignedInActivityRoute
   SignedInAgentsRoute: typeof SignedInAgentsRoute
   SignedInApproveRoute: typeof SignedInApproveRoute
+  SignedInDistributionsRoute: typeof SignedInDistributionsRoute
   SignedInInvitationsRoute: typeof SignedInInvitationsRoute
+  SignedInSettingsRoute: typeof SignedInSettingsRoute
   SignedInIndexRoute: typeof SignedInIndexRoute
+  SignedInAccountsAccountIdRoute: typeof SignedInAccountsAccountIdRoute
+  SignedInBucketsBucketIdRoute: typeof SignedInBucketsBucketIdRoute
+  SignedInDebtsDebtIdRoute: typeof SignedInDebtsDebtIdRoute
+  SignedInGoalsGoalIdRoute: typeof SignedInGoalsGoalIdRoute
+  SignedInAccountsIndexRoute: typeof SignedInAccountsIndexRoute
+  SignedInBucketsIndexRoute: typeof SignedInBucketsIndexRoute
+  SignedInDebtsIndexRoute: typeof SignedInDebtsIndexRoute
+  SignedInGoalsIndexRoute: typeof SignedInGoalsIndexRoute
 }
 
 const SignedInRouteChildren: SignedInRouteChildren = {
   SignedInActivityRoute: SignedInActivityRoute,
   SignedInAgentsRoute: SignedInAgentsRoute,
   SignedInApproveRoute: SignedInApproveRoute,
+  SignedInDistributionsRoute: SignedInDistributionsRoute,
   SignedInInvitationsRoute: SignedInInvitationsRoute,
+  SignedInSettingsRoute: SignedInSettingsRoute,
   SignedInIndexRoute: SignedInIndexRoute,
+  SignedInAccountsAccountIdRoute: SignedInAccountsAccountIdRoute,
+  SignedInBucketsBucketIdRoute: SignedInBucketsBucketIdRoute,
+  SignedInDebtsDebtIdRoute: SignedInDebtsDebtIdRoute,
+  SignedInGoalsGoalIdRoute: SignedInGoalsGoalIdRoute,
+  SignedInAccountsIndexRoute: SignedInAccountsIndexRoute,
+  SignedInBucketsIndexRoute: SignedInBucketsIndexRoute,
+  SignedInDebtsIndexRoute: SignedInDebtsIndexRoute,
+  SignedInGoalsIndexRoute: SignedInGoalsIndexRoute,
 }
 
 const SignedInRouteWithChildren = SignedInRoute._addFileChildren(

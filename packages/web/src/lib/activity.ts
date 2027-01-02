@@ -1,18 +1,12 @@
 import type { ActivityLogEntry } from "@buckit/domain/Activity/ActivityLogEntry";
 import type { Unit } from "@buckit/domain/perCurrency";
-import type { ShownSettings } from "@buckit/domain/Settings/shownSettings";
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions } from "@tanstack/react-query";
+import { money, shownDate } from "@/lib/format";
 import { read } from "@/lib/read";
 
-type Entry = typeof ActivityLogEntry.Type;
-type SettingsFields = typeof ShownSettings.Type;
+type EntryFields = typeof ActivityLogEntry.Type;
 /** Named, so that a page's type can refer to it without the domain's own types. */
-export interface Settings extends SettingsFields {}
-
-export const settingsQuery = queryOptions({
-  queryKey: ["settings"],
-  queryFn: (): Promise<Settings> => read("/api/settings"),
-});
+export interface Entry extends EntryFields {}
 
 export interface ActivityPage {
   readonly entries: ReadonlyArray<Entry>;
@@ -21,12 +15,18 @@ export interface ActivityPage {
   readonly agentNames: Readonly<Record<string, string>>;
 }
 
+export const pageAddress = (address: string, after: string) =>
+  after === "" ? address : `${address}?${new URLSearchParams({ after })}`;
+
+export const nextPage = {
+  initialPageParam: "",
+  getNextPageParam: ({ cursor }: ActivityPage) => cursor,
+};
+
 export const activityQuery = infiniteQueryOptions({
   queryKey: ["activity"],
-  queryFn: ({ pageParam: after }): Promise<ActivityPage> =>
-    read(after === "" ? "/api/activity" : `/api/activity?${new URLSearchParams({ after })}`),
-  initialPageParam: "",
-  getNextPageParam: ({ cursor }) => cursor,
+  queryFn: ({ pageParam }): Promise<ActivityPage> => read(pageAddress("/api/activity", pageParam)),
+  ...nextPage,
 });
 
 export const kindNames: Readonly<Record<Entry["kind"], string>> = {
@@ -71,24 +71,6 @@ export const kindNames: Readonly<Record<Entry["kind"], string>> = {
   ownershipHandedOver: "Ownership handed over",
 };
 
-const money = (
-  amount: number,
-  { currency, decimals }: Unit,
-  signDisplay: "auto" | "exceptZero" = "auto",
-) =>
-  new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency,
-    currencyDisplay: "code",
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-    signDisplay,
-  }).format(amount / 10 ** decimals);
-
-/** A date on the calendar, which is the same day in every time zone. */
-export const shownDate = (date: string) =>
-  new Date(date).toLocaleDateString(undefined, { dateStyle: "medium", timeZone: "UTC" });
-
 const change = (before: string | undefined, after: string) =>
   before === undefined ? after : `${before} → ${after}`;
 
@@ -98,9 +80,21 @@ const listed = (currencies: ReadonlyArray<string>) =>
 /** A private one has no name, because it isn't shared with the user. */
 const nameOf = ({ name }: { readonly name?: string }) => name ?? "private";
 
-const titled = ({ name, goalId }: NonNullable<Entry["earmark"]>) => {
+/** How much of the full amount a line of a plan takes. */
+export const lineSize = (
+  { amount, percent }: { readonly amount?: number; readonly percent?: number },
+  unit: Unit,
+) => (amount === undefined ? `${percent}%` : money(amount, unit));
+
+export const titled = ({
+  name,
+  bucketId,
+  goalId,
+}: Pick<NonNullable<Entry["earmark"]>, "name" | "bucketId" | "goalId">) => {
   const sort = goalId === undefined ? "bucket" : "goal";
-  return name === undefined ? `Private ${sort}` : `${sort === "goal" ? "Goal" : "Bucket"} ${name}`;
+  return name === undefined
+    ? `Private ${sort} ${bucketId ?? goalId}`
+    : `${sort === "goal" ? "Goal" : "Bucket"} ${name}`;
 };
 
 const purposeChange = (purpose: NonNullable<Entry["earmark"]>, unit: Unit) =>
@@ -117,14 +111,11 @@ const contactOf = ({
 type Lines = NonNullable<Entry["lines"]>["after"];
 
 /** What a plan gives each bucket, goal and debt. */
-const planLines = ({ earmarks, debts }: Lines, unit: Unit) => {
-  const share = ({ amount, percent }: { readonly amount?: number; readonly percent?: number }) =>
-    amount === undefined ? `${percent}%` : money(amount, unit);
-  return [
-    ...earmarks.map((line) => `${nameOf(line)} ${share(line)}`),
-    ...debts.map((line) => `debt with ${contactOf(line)} ${share(line)}`),
+const planLines = ({ earmarks, debts }: Lines, unit: Unit) =>
+  [
+    ...earmarks.map((line) => `${titled(line)} ${lineSize(line, unit)}`),
+    ...debts.map((line) => `Debt with ${contactOf(line)} ${lineSize(line, unit)}`),
   ].join(", ");
-};
 
 /** What an entry did and to what, a line for each part of it. */
 export const detailsOf = (entry: Entry): ReadonlyArray<string> => {
@@ -165,7 +156,7 @@ export const detailsOf = (entry: Entry): ReadonlyArray<string> => {
         const asked = line.asked === undefined ? "" : ` of ${money(line.asked, account)}`;
         lines.push(
           line.private
-            ? `Private debt: ${paid}${asked}`
+            ? `Private debt ${line.debtId}: ${paid}${asked}`
             : `Debt with ${contactOf(line)}: ${paid}${asked}`,
         );
       }
@@ -175,7 +166,7 @@ export const detailsOf = (entry: Entry): ReadonlyArray<string> => {
     const { currency, decimals } = otherSide;
     lines.push(
       currency === undefined || decimals === undefined
-        ? `Other side: ${nameOf(otherSide)}`
+        ? `Other side: private account ${otherSide.accountId}`
         : `Other side: ${nameOf(otherSide)}, ${money(otherSide.amount, { currency, decimals }, sign)}`,
     );
   }

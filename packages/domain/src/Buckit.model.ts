@@ -17,6 +17,7 @@ import { OwnedAccounts } from "./Account/OwnedAccounts.view.ts";
 import { TransferReversal } from "./Account/TransferReversal.decision.ts";
 import { Transferring } from "./Account/Transferring.decision.ts";
 import { ActivityLog, ActivityLogLive } from "./Activity/ActivityLog.query.ts";
+import { NamedEntryList, NamedEntryListLive } from "./Activity/NamedEntryList.query.ts";
 import { Bucket } from "./Bucket/Bucket.aggregate.ts";
 import { BucketClosing } from "./Bucket/BucketClosing.decision.ts";
 import { BucketCreation } from "./Bucket/BucketCreation.decision.ts";
@@ -147,6 +148,7 @@ export class Buckit extends Domain.Model("Buckit", {
     AccountList,
     EntryList,
     ActivityLog,
+    NamedEntryList,
     BucketDetails,
     BucketList,
     GoalDetails,
@@ -167,6 +169,7 @@ export const BuckitHandlers = Layer.mergeAll(
   EntryIndexLive,
   EntryListLive,
   ActivityLogLive,
+  NamedEntryListLive,
   BucketDetailsLive,
   BucketListLive,
   GoalDetailsLive,

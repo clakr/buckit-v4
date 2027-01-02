@@ -1,18 +1,11 @@
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { answerInvitation, invitationsQuery, invitedKind } from "@/lib/invitations";
 
 export const Route = createFileRoute("/_signed-in/invitations")({
   loader: ({ context: { queryClient } }) => queryClient.fetchQuery(invitationsQuery),
   component: Invitations,
-  errorComponent: () => (
-    <main>
-      <h1>Invitations</h1>
-      <p role="alert">The invitations couldn't be loaded. Reload the page to try again.</p>
-      <Link to="/">Back</Link>
-    </main>
-  ),
 });
 
 function Invitations() {
@@ -57,7 +50,6 @@ function Invitations() {
       {answer.isError && (
         <p role="alert">That didn't work. The invitation may have been cancelled.</p>
       )}
-      <Link to="/">Back</Link>
     </main>
   );
 }

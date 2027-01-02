@@ -1,22 +1,20 @@
-import type { AccountSummaryState } from "../Account/AccountSummary.view.ts";
-import type { DebtSide } from "../Account/debtSide.ts";
-import { changedParts, type EarmarkChange } from "../Account/earmarks.ts";
-import { namedOtherSide } from "../Account/namedOtherSide.ts";
-import { withReadableNote } from "../Account/privateNote.ts";
 import { recordedEntry } from "../Account/recordedEntry.ts";
 import { shownDebtEntry } from "../Debt/debtEntry.ts";
-import type { OwnedDebt } from "../Debt/OwnedDebts.view.ts";
-import { contactNamed } from "../Debt/shownDebt.ts";
 import type { Lines } from "../Distribution/lines.ts";
-import type { OwnedDistributionPlan } from "../DistributionPlan/OwnedDistributionPlans.view.ts";
-import { type LineNames, namedLines } from "../DistributionPlan/shownDistributionPlan.ts";
+import { namedLines } from "../DistributionPlan/shownDistributionPlan.ts";
 import { isSameTarget } from "../Goal/target.ts";
 import type { PastEvent } from "../History/recordedEvents.ts";
-import { namedPurpose } from "../namedPurpose.ts";
-import type { Person } from "../People.ts";
 import { personWith } from "../Sharing/shownPeople.ts";
 import type { UserId } from "../User.id.ts";
 import type { ActivityLogEntry } from "./ActivityLogEntry.ts";
+import {
+  accountNamed,
+  debtAndContact,
+  type KnownNames,
+  madeBy,
+  namedEntry,
+  planNamed,
+} from "./namedEntry.ts";
 
 type Event = PastEvent["event"];
 type Kind = Event["_tag"];
@@ -89,18 +87,11 @@ const homeCurrenciesIn = (event: Event | undefined) => {
     : [];
 };
 
-interface Known extends LineNames {
-  readonly accounts: ReadonlyArray<typeof AccountSummaryState.Type>;
-  readonly plans: ReadonlyArray<typeof OwnedDistributionPlan.Type>;
+interface Known extends KnownNames {
   /** The events that hold what others replaced, each thing's own in order. */
   readonly earlier: ReadonlyArray<PastEvent>;
   /** The IDs of the accounts, buckets and goals that the reader owns. */
   readonly owned: ReadonlyArray<string>;
-  /** Who reads the log, and who the others are that made these entries. */
-  readonly reader: UserId;
-  readonly people: ReadonlyArray<typeof Person.Type>;
-  /** Whether the reader ever shared something with the user who recorded this. */
-  readonly isKnownMaker: (past: PastEvent) => boolean;
 }
 
 type LogPerson = NonNullable<(typeof ActivityLogEntry.Type)["person"]>;
@@ -108,9 +99,9 @@ type LogPerson = NonNullable<(typeof ActivityLogEntry.Type)["person"]>;
 /** A recorded event as the activity log shows it, or nothing for one that is internal. */
 export const shownLogEntry = (
   past: PastEvent,
-  { accounts, plans, earlier, owned, reader, people, isKnownMaker, ...names }: Known,
+  known: Known,
 ): typeof ActivityLogEntry.Type | undefined => {
-  const { buckets, goals, contacts, debts } = names;
+  const { accounts, buckets, goals, contacts, debts, plans, earlier, owned, people } = known;
   const { stream, place, recordedAt, event } = past;
   const id = stream.slice(stream.indexOf("/") + 1);
   const before = earlier.findLast(
@@ -118,10 +109,6 @@ export const shownLogEntry = (
       one.stream === stream && one.place < place && replacedBy(past).includes(one.event._tag),
   )?.event;
 
-  const named = (account: typeof AccountSummaryState.Type) => {
-    const { accountId, name, currency, decimals } = account;
-    return { accountId, name, currency, decimals };
-  };
   const ownAccount = accounts.find(({ accountId }) => accountId === id);
   const ownGoal = goals.find(({ goalId }) => goalId === id);
   const goal =
@@ -132,51 +119,20 @@ export const shownLogEntry = (
     ownContact === undefined
       ? {}
       : { contact: { contactId: ownContact.contactId, name: ownContact.name } };
-  const debtAndContact = (
-    debt: typeof OwnedDebt.Type | undefined,
-    entry?: typeof DebtSide.Type,
-  ) => {
-    if (debt === undefined) return {};
-    const { debtId, contactId, direction, currency, decimals } = debt;
-    return {
-      contact: contactNamed(contacts, contactId),
-      debt: {
-        debtId,
-        direction,
-        currency,
-        decimals,
-        ...(entry === undefined ? {} : { entryId: entry.entryId, amount: entry.amount }),
-      },
-    };
-  };
   const ownDebt = debts.find(({ debtId }) => debtId === id);
-  const account = ownAccount === undefined ? {} : { account: named(ownAccount) };
+  const account = ownAccount === undefined ? {} : accountNamed(ownAccount);
   const bucket =
     ownBucket === undefined
       ? {}
       : { bucket: { bucketId: ownBucket.bucketId, name: ownBucket.name } };
-  const changed = (earmark: typeof EarmarkChange.Type) => ({
-    ...namedPurpose(earmark, { buckets, goals }),
-    change: earmark.change,
-    ...changedParts(earmark),
-  });
-
   const personIn = (userId: UserId, email: string): LogPerson => {
-    const known = people.find((person) => person.userId === userId);
-    return { userId, email, ...(known === undefined ? {} : { name: known.name }) };
-  };
-
-  const planNamed = (planId: string | undefined) => {
-    const own = plans.find((one) => one.planId === planId);
-    if (own === undefined) return {};
-    const { name, currency, decimals } = own;
-    return { plan: { planId: own.planId, name, currency, decimals } };
+    const person = people.find((one) => one.userId === userId);
+    return { userId, email, ...(person === undefined ? {} : { name: person.name }) };
   };
 
   if (isInternal(event)) return undefined;
-  const isNamed = event.userId !== reader && isKnownMaker(past);
-  const madeBy = isNamed ? { madeBy: personWith(event.userId, people) } : {};
-  const by = { recordedAt, userId: event.userId, ...madeBy, agentId: event.agentId };
+  const { userId, agentId } = event;
+  const by = { recordedAt, userId, ...madeBy({ stream, userId }, known), agentId };
   const shared = (kind: (typeof ActivityLogEntry.Type)["kind"], person: LogPerson) => ({
     kind,
     ...account,
@@ -249,7 +205,7 @@ export const shownLogEntry = (
     case "DebtEntryReversed": {
       if (ownDebt === undefined) return undefined;
       const shown = shownDebtEntry(past, ownDebt.debtId, accounts);
-      return shown && { ...shown, ...debtAndContact(ownDebt) };
+      return shown && { ...shown, ...debtAndContact(contacts, ownDebt) };
     }
     case "DistributionPlanCreated":
     case "DistributionPlanChanged": {
@@ -259,10 +215,10 @@ export const shownLogEntry = (
           event._tag === "DistributionPlanCreated"
             ? "distributionPlanCreated"
             : "distributionPlanChanged",
-        ...planNamed(id),
+        ...planNamed(plans, id),
         lines: {
-          before: was === undefined ? null : namedLines(was, names),
-          after: namedLines(event, names),
+          before: was === undefined ? null : namedLines(was, known),
+          after: namedLines(event, known),
         },
         ...by,
       };
@@ -270,12 +226,12 @@ export const shownLogEntry = (
     case "DistributionPlanRenamed":
       return {
         kind: "distributionPlanRenamed",
-        ...planNamed(id),
+        ...planNamed(plans, id),
         name: { before: nameIn(before) ?? id, after: event.name },
         ...by,
       };
     case "DistributionPlanClosed":
-      return { kind: "distributionPlanClosed", ...planNamed(id), ...by };
+      return { kind: "distributionPlanClosed", ...planNamed(plans, id), ...by };
     case "MemberInvited":
       return isOwner ? shared("memberInvited", { email: event.email }) : undefined;
     case "InvitationCancelled":
@@ -308,27 +264,10 @@ export const shownLogEntry = (
       };
   }
   if (ownAccount === undefined) return undefined;
-  const { accountId, earmark, otherEarmark, otherSide, debt, distribution, ...entry } =
-    withReadableNote(
-      recordedEntry(event, { accountId: ownAccount.accountId, place, recordedAt }),
-      { accounts, buckets, goals, debts },
-      reader,
-    );
-  const paidOn = debts.find((one) => one.debtId === debt?.debtId);
-  return {
-    ...entry,
-    ...madeBy,
-    ...account,
-    ...(earmark === undefined ? {} : { earmark: changed(earmark) }),
-    ...(otherEarmark === undefined ? {} : { otherEarmark: changed(otherEarmark) }),
-    ...(otherSide === undefined ? {} : { otherSide: namedOtherSide(otherSide, accounts) }),
-    ...(debt !== undefined && paidOn === undefined ? { privateDebt: true as const } : {}),
-    ...debtAndContact(paidOn, debt),
-    ...(distribution === undefined
-      ? {}
-      : {
-          ...planNamed(distribution.planId),
-          distribution: namedLines(distribution, names),
-        }),
-  };
+  return namedEntry(
+    recordedEntry(event, { accountId: ownAccount.accountId, place, recordedAt }),
+    ownAccount,
+    stream,
+    known,
+  );
 };
