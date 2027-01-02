@@ -47,7 +47,8 @@ it.effect(
       expect(report.commands).toHaveLength(6);
       expect(report.transitions).toHaveLength(9);
       expect(report.initial).toBe(true);
-      // The decisions that record these have proofs of their own.
+      // The decisions that record these have proofs of their own, except for MoneyDistributed, which
+      // only stories cover.
       expect(report.outside).toEqual([
         "AccountRenamed",
         "AccountClosed",
@@ -57,6 +58,8 @@ it.effect(
         "GoalAbandonedInAccount",
         "TransferSent",
         "TransferReceived",
+        "MoneyDistributed",
+        "DistributionReversed",
       ]);
       for (const { accepted, dies } of report.commands) {
         expect(accepted).not.toBe(false);
