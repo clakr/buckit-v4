@@ -23,3 +23,4 @@
 - On 2027-01-01, after a retro on the first three days, the user chose to have a command that stops slow proofs, a pre-commit hook without CI, and the main rules in `AGENTS.md` instead of only here. That web pages start unstyled is now a play in their Playbook, which `AGENTS.md` points to.
 - On 2027-01-02, the user had the proofs removed altogether, because they took far too long. Stories are the only automated tests. The findings about the prover in `alchemy-domain-findings.md` stay as a record.
 - On 2027-01-02, the user agreed to one test of random money sequences instead of the proofs. It runs with the stories in about 10 seconds.
+- On 2027-01-02, undoing a message in a forked OpenCode session also took back the files of the checkout that both sessions shared, and wiped the uncommitted work of the other one. It was restored from OpenCode's own snapshots. Give a fork that runs beside another session a worktree of its own.
