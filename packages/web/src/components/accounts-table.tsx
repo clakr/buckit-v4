@@ -7,18 +7,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { accountColumns, accountState } from "@/lib/accounts";
 import { money } from "@/lib/format";
 import { peopleNames } from "@/lib/people";
 import type { Account } from "@/lib/queries";
-
-export const accountState = ({ closed, overdrawn, overEarmarked }: Account) => {
-  if (closed) return "Closed";
-  const problems = [
-    ...(overdrawn ? ["overdrawn"] : []),
-    ...(overEarmarked ? ["over-earmarked"] : []),
-  ];
-  return problems.length === 0 ? "Open" : `Open, ${problems.join(", ")}`;
-};
 
 export function AccountsTable({
   accounts,
@@ -32,11 +24,9 @@ export function AccountsTable({
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Account</TableHead>
-          <TableHead>Balance</TableHead>
-          <TableHead>Unallocated funds</TableHead>
-          <TableHead>Shared with</TableHead>
-          <TableHead>State</TableHead>
+          {Object.entries(accountColumns).map(([id, name]) => (
+            <TableHead key={id}>{name}</TableHead>
+          ))}
         </TableRow>
       </TableHeader>
       <TableBody>

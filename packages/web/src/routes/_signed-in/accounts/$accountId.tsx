@@ -1,6 +1,5 @@
 import { useSuspenseInfiniteQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { accountState } from "@/components/accounts-table";
 import { Invited } from "@/components/invited";
 import { NotFound } from "@/components/not-found";
 import { PagedEntries } from "@/components/paged-entries";
@@ -13,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { accountState } from "@/lib/accounts";
 import { money } from "@/lib/format";
 import { roleNames } from "@/lib/people";
 import {

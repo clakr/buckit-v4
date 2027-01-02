@@ -207,6 +207,7 @@ Overview, accounts, buckets, goals, debts, distributions, activity, settings, in
 - The overview is the home page. Every page that needs a session has the same sidebar with links to all of them, and signing out is in its user menu. The header above it says which of them is open, and nothing while an agent asks for access.
 - Each account, bucket, goal and debt also has a page of its own. An account's shows its entries, the newest 50 first and 50 older ones each time the user asks for more. A debt's shows all of its entries.
 - Lists leave out what is closed, ended or settled, as they do for agents, with a link that shows it too. An achieved goal stays in the list while it holds money. The page of each one always works.
+- The accounts page searches by name, filters by currency, state and sharing, sorts by any column and shows 10 accounts at a time. Amounts are sorted within each currency, because exchange rates are only for estimates. All of this is in the address and happens in the browser, without reading the accounts again.
 - The distributions page holds only the plans. Past distributions show among their account's entries and in the activity log.
 - Something that doesn't exist and something that isn't shared with the user get the same answer.
 

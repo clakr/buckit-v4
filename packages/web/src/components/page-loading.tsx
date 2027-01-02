@@ -1,3 +1,4 @@
+import { AccountsLoading } from "@/components/accounts-loading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentPage } from "@/lib/pages";
 
@@ -10,10 +11,16 @@ export function PageLoading() {
       <p role="status" className="sr-only">
         Loading
       </p>
-      <div className="mt-4 flex flex-col gap-2">
-        {["a", "b", "c", "d", "e"].map((row) => (
-          <Skeleton key={row} className="h-8 w-full" />
-        ))}
+      <div className="mt-4">
+        {page?.name === "Accounts" && !isDetail ? (
+          <AccountsLoading />
+        ) : (
+          <div className="flex flex-col gap-2">
+            {["a", "b", "c", "d", "e"].map((row) => (
+              <Skeleton key={row} className="h-8 w-full" />
+            ))}
+          </div>
+        )}
       </div>
     </main>
   );
