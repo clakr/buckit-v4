@@ -113,6 +113,7 @@
 ### MCP tools
 
 - One tool per action, plus an overview tool to call first.
+- When an agent connects, the server gives it a guide: every tool by topic, with what users say when they need it, and what to do when a write gets no answer. Each tool's description holds such words too, for agents that search the tools. They are the users' own words, so there, and only there, words that `GLOSSARY.md` avoids are used.
 - A write tool answers with the thing as it now stands, so an agent sees what was really recorded.
 - A tool that writes takes only IDs. A name can be changed or taken over by something newer, so an ID is the only sure way to say which account, bucket or goal is meant. A tool that reads accepts a name or an ID, and every answer shows the ID.
 - Lists leave closed things out unless they are asked for.
@@ -169,6 +170,7 @@
 - MCP is the first interface built. The server speaks protocol version 2026-07-28 only, which both supported agents use.
 - `pnpm dev` runs everything on the developer's machine, without a Cloudflare account. It needs the values named in `.env.example`; made-up ones will do, as long as nobody signs in with Google. There, one stand-in user and agent make every MCP request that comes without an access token. A deployed server never has them and refuses such a request before it reaches a tool.
 - A deployed server runs next to its data, not next to the user, because one write makes dozens of trips to what is stored. `Hosting.ts` names the place: Milan, where Cloudflare put the databases of the dev server. Durable Objects are created near the server and never move. A stage whose databases are created somewhere else needs its own place.
+- `Guide.ts` holds the users' words for every tool, and the guide and the descriptions are both made from it. A tool that is missing there, or that no longer exists, fails the type check. Claude Code cuts a guide after 4,096 characters.
 - The MCP tools leave it to the domain model to refuse an account, bucket or goal that the user isn't on. They look one up first only when they need its current name, or when the model couldn't tell: for the bucket or goal that money out is spent from, or that an earmark is released or moved from.
 - buckit stays on Cloudflare's Workers Free plan, which allows less computing per request than buckit uses. Cloudflare lets most requests through and answers some with a 503. The write may or may not have been recorded then, so it is sent again with the same request ID.
 - `pnpm local start [name]` runs `pnpm dev` in the background until `pnpm local stop`, with data of its own for each name, in `.local`. `pnpm mcp <tool> '<JSON>'` calls one of its tools. It can't reach any other server.

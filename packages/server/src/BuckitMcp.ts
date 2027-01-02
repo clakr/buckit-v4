@@ -89,6 +89,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { RpcClientError } from "effect/rpc/RpcClientError";
 import * as Schema from "effect/Schema";
+import { guide, type ToolName, withSayings } from "./Guide.ts";
 import { signedInBuckit } from "./SignedInBuckit.ts";
 import { SignIn, AgentRequired } from "./SignIn.ts";
 
@@ -239,7 +240,7 @@ const sharedThingAnswer = Schema.Struct({
 
 /** A tool that only reads. */
 const readTool = <
-  const Name extends string,
+  const Name extends ToolName,
   Success extends Schema.Top,
   Parameters extends Schema.Top = typeof Tool.EmptyParams,
   Failure extends Schema.Top = typeof Schema.Never,
@@ -252,13 +253,18 @@ const readTool = <
     readonly failure?: Failure;
   },
 ) =>
-  Tool.make(name, { ...options, failureMode: "return", dependencies: [SignIn] })
+  Tool.make(name, {
+    ...options,
+    description: withSayings(name, options.description),
+    failureMode: "return",
+    dependencies: [SignIn],
+  })
     .annotate(Tool.Readonly, true)
     .annotate(Tool.OpenWorld, false);
 
 /** A tool that records something and answers with the thing as it now stands. */
 const writeTool = <
-  const Name extends string,
+  const Name extends ToolName,
   Input extends Schema.Struct.Fields,
   const Rejects extends ReadonlyArray<Schema.Top>,
   Success extends Schema.Top,
@@ -270,7 +276,7 @@ const writeTool = <
   success: Success,
 ) =>
   Tool.make(name, {
-    description,
+    description: withSayings(name, description),
     parameters: Schema.Struct({ requestId, ...input }),
     success,
     failure: Schema.Union([...rejects, Domain.CommandIdReused, Domain.ConsistencyTimeout]),
@@ -282,7 +288,7 @@ const writeTool = <
     .annotate(Tool.OpenWorld, false);
 
 /** A tool that records an entry on an account. */
-const accountTool = <const Name extends string, Amounts extends Schema.Struct.Fields>(
+const accountTool = <const Name extends ToolName, Amounts extends Schema.Struct.Fields>(
   name: Name,
   command: typeof RecordMoneyIn | typeof ReconcileAccount,
   amounts: Amounts,
@@ -301,7 +307,7 @@ const accountTool = <const Name extends string, Amounts extends Schema.Struct.Fi
   );
 
 /** A tool that changes what a bucket or goal holds in an account. */
-const earmarkTool = <const Name extends string, Extra extends Schema.Struct.Fields>(
+const earmarkTool = <const Name extends ToolName, Extra extends Schema.Struct.Fields>(
   name: Name,
   command: typeof EarmarkMoney | typeof ReleaseEarmark,
   extra: Extra,
@@ -1787,7 +1793,10 @@ const ToolsLive = tools.toLayer(
 export const BuckitMcp = McpServer.layerHttpRequestScoped({
   name: "buckit",
   version: "0.0.0",
+  instructions: guide,
   path: "/mcp",
   protocols: [McpProtocol.v2026_07_28],
-  registrations: McpServer.toolkit(tools).pipe(Layer.provide(ToolsLive)),
+  registrations: McpServer.toolkit(
+    tools satisfies { readonly tools: Readonly<Record<ToolName, unknown>> },
+  ).pipe(Layer.provide(ToolsLive)),
 }).pipe(Layer.provide(AgentRequired));
