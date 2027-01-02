@@ -91,33 +91,46 @@ export const reader = Effect.gen(function* () {
   type Known = ReturnType<typeof membershipsIn>;
 
   const accountsIn = Effect.fn(function* (userId: UserId, { accountIds, isKnown }: Known) {
-    const owned = yield* ownedAccounts.get(userId).pipe(Effect.orDie);
+    const [owned, shared] = yield* Effect.all(
+      [
+        ownedAccounts.get(userId).pipe(Effect.orDie),
+        Effect.forEach(accountIds, accountWith, concurrency),
+      ],
+      concurrency,
+    );
     return listed(
       userId,
       Object.values(Option.getOrElse(owned, () => ({}))).filter(
         ({ accountId }) => !isKnown({ accountId }),
       ),
-      yield* Effect.forEach(accountIds, accountWith, concurrency),
+      shared,
     );
   });
 
   const purposesIn = Effect.fn(function* (userId: UserId, { bucketIds, goalIds, isKnown }: Known) {
-    const buckets = yield* ownedBuckets.get(userId).pipe(Effect.orDie);
-    const goals = yield* ownedGoals.get(userId).pipe(Effect.orDie);
+    const [buckets, goals, sharedBuckets, sharedGoals] = yield* Effect.all(
+      [
+        ownedBuckets.get(userId).pipe(Effect.orDie),
+        ownedGoals.get(userId).pipe(Effect.orDie),
+        Effect.forEach(bucketIds, bucketWith, concurrency),
+        Effect.forEach(goalIds, goalWith, concurrency),
+      ],
+      concurrency,
+    );
     return {
       buckets: listed(
         userId,
         Object.values(Option.getOrElse(buckets, () => ({}))).filter(
           ({ bucketId }) => !isKnown({ bucketId }),
         ),
-        yield* Effect.forEach(bucketIds, bucketWith, concurrency),
+        sharedBuckets,
       ),
       goals: listed(
         userId,
         Object.values(Option.getOrElse(goals, () => ({}))).filter(
           ({ goalId }) => !isKnown({ goalId }),
         ),
-        yield* Effect.forEach(goalIds, goalWith, concurrency),
+        sharedGoals,
       ),
     };
   });
@@ -129,8 +142,10 @@ export const reader = Effect.gen(function* () {
 
   const everythingOf = Effect.fn(function* (userId: UserId) {
     const known = yield* membershipsOf(userId);
-    const accounts = yield* accountsIn(userId, known);
-    const { buckets, goals } = yield* purposesIn(userId, known);
+    const [accounts, { buckets, goals }] = yield* Effect.all(
+      [accountsIn(userId, known), purposesIn(userId, known)],
+      concurrency,
+    );
     const reached = new Set<AccountId>(accounts.map(({ accountId }) => accountId));
     const others = new Set<AccountId>(
       [...buckets, ...goals]

@@ -13,6 +13,12 @@ export const addressBinding = "ADDRESS";
 /** The stages that may be deployed, each at its own address. */
 const domains: Readonly<Record<string, string>> = { dev: "dev.buckit.clakr.dev" };
 
+/**
+ * Near Milan, where Cloudflare keeps the databases. One request makes many trips to the stored data, so
+ * the server belongs next to that, not next to the user.
+ */
+const placement = { region: "aws:eu-south-1" };
+
 /** Where the server runs: on the developer's machine, or at the address of its stage. */
 export const hosting = Effect.gen(function* () {
   const env = { [addressBinding]: Cloudflare.Worker.URL };
@@ -26,5 +32,5 @@ export const hosting = Effect.gen(function* () {
   const domain = domains[stage];
   return domain === undefined
     ? yield* Effect.die(`Buckit has no address for the stage "${stage}"`)
-    : { env: { ...env, ...restoreEnv(restoreKey) }, domain, workersDev: false };
+    : { env: { ...env, ...restoreEnv(restoreKey) }, domain, workersDev: false, placement };
 });

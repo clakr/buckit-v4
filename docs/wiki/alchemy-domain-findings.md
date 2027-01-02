@@ -236,3 +236,24 @@ Found on 2027-01-02 while building *Share accounts, buckets and goals*, on 2.0.0
 
 - A middleware's `payload` is `{ input, commandId?, consistency? }`, not the command's own fields. `PurposeAccess` read the fields from the top, never found a bucket, and let everyone use everything set aside. Stories provide what a middleware provides, so none of them runs it: test a middleware through `clientInProcess`.
 - Even after a command sent with strong consistency, a list read from a projection can miss it. Pass the command's commits as `atLeast`.
+
+## From making writes faster
+
+Found on 2027-01-02 on a throwaway server with made-up users, since removed. Times are medians on the user's computer.
+
+- Cloudflare ran the server near the user and kept the databases in Milan, about 120 ms away. Money in made about 28 trips one after another, a transfer about 50. They took 3.4 and 6.0 seconds, up from 2.4 and 4.6 the day before, because every new view and history is one more thing to wait for.
+- With `placement` the server runs in Milan too, which made writes three to four times faster. It can be added to a server that is already deployed. The `cf-placement` header of a response tells where it ran.
+
+| Action | Before | Placed near the data | With fewer reads too |
+|---|---|---|---|
+| Read a list | 0.75 s | 0.26 s | 0.25 s |
+| Overview | 1.6 s | 0.37 s | 0.3 s |
+| Money in | 3.4 s | 1.05 s | 0.9 s |
+| Money out of a bucket | 3.5 s | 1.0 s | 0.9 s |
+| Earmark | 5.6 s | 1.4 s | 1.2 s |
+| Transfer | 6.0 s | 1.5 s | 1.3 s |
+
+- What is left is mostly the framework's. Of a transfer's second in the server, about 0.4 is the decision, which commits to several things at once. About 0.6 is waiting for the views and copies: a write hands its events on one after another, and the history gets them last.
+- A query waits for everything in `waitsFor` one after another, also on Alchemy's `main` of that day. A patch that waits for all at once made an earmark and a transfer 0.1 to 0.35 seconds faster and money in no faster, so it was left out.
+- Workers Free allows a request 10 ms of CPU time. A read took 12 to 40 and a write 40 to 80. Cloudflare lets many of these through and answers the others with a 503 (error 1102): 10 of 80 requests in one run. A write that is cut off like that can already be recorded. Sent again with the same request ID, all four of those were recorded once.
+- `wrangler tail --format json` gives each request's CPU time and whether it was cut off.

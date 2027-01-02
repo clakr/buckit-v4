@@ -71,7 +71,7 @@ import { HandOverGoal } from "@buckit/domain/Goal/HandOverGoal.command";
 import { RenameGoal } from "@buckit/domain/Goal/RenameGoal.command";
 import { ShownGoal } from "@buckit/domain/Goal/shownGoal";
 import { Overview } from "@buckit/domain/Overview/Overview.query";
-import { isSamePurpose, type Purpose, purposeOf } from "@buckit/domain/Purpose";
+import { isNoPurpose, isSamePurpose, type Purpose, purposeOf } from "@buckit/domain/Purpose";
 import { SetHomeCurrencies } from "@buckit/domain/Settings/SetHomeCurrencies.command";
 import { SetTimeZone } from "@buckit/domain/Settings/SetTimeZone.command";
 import { ShownSettings } from "@buckit/domain/Settings/shownSettings";
@@ -374,7 +374,7 @@ const tools = Toolkit.make(
     "reverse_entry",
     `${ReverseEntry.annotations.description} A transfer is reversed on both accounts at once, from either of its entries. ${accountNow}`,
     reverseEntryInput,
-    [...ReverseEntry.rejects, ...ReverseTransfer.rejects],
+    [...ReverseEntry.rejects, ...ReverseTransfer.rejects, AccountNotFound],
     Schema.Struct({
       ...ShownAccount.fields,
       ...ReverseEntry.reply.fields,
@@ -553,7 +553,7 @@ const tools = Toolkit.make(
     "reverse_debt_entry",
     `${ReverseDebtEntry.annotations.description} ${debtNow}`,
     { entryId: ReverseDebtEntry.fields.entryId, note: ReverseDebtEntry.fields.note },
-    ReverseDebtEntry.rejects,
+    [...ReverseDebtEntry.rejects, AccountNotFound],
     Schema.Struct({ ...debtAnswer.fields, ...ReverseEntry.reply.fields }),
   ),
   readTool("list_debts", {
@@ -597,7 +597,7 @@ const tools = Toolkit.make(
     "reverse_distribution",
     `${ReverseDistribution.annotations.description} ${accountNow}`,
     { entryId: ReverseDistribution.fields.entryId, note: ReverseDistribution.fields.note },
-    ReverseDistribution.rejects,
+    [...ReverseDistribution.rejects, AccountNotFound],
     Schema.Struct({ account: ShownAccount, earmarks: ReverseDistribution.reply.fields.earmarks }),
   ),
   writeTool(
@@ -710,7 +710,7 @@ const tools = Toolkit.make(
     "open_account",
     `${OpenAccount.annotations.description} Answers with the account as it now stands. After a ConsistencyTimeout the account is already open: send the same request again to see it.`,
     openAccountInput,
-    OpenAccount.rejects,
+    [...OpenAccount.rejects, AccountNotFound],
     ShownAccount,
   ),
   writeTool(
@@ -770,10 +770,14 @@ const reached = (receipt: Receipt | Commits) =>
     version,
   }));
 
-const accountIn = (accounts: ReadonlyArray<typeof ShownAccount.Type>, accountId: AccountId) =>
-  Effect.fromNullishOr(accounts.find((account) => account.accountId === accountId)).pipe(
-    Effect.orDie,
-  );
+/** The account after a write. A retry finds none when the user has left the account since. */
+const accountIn = Effect.fn(function* (
+  accounts: ReadonlyArray<typeof ShownAccount.Type>,
+  accountId: AccountId,
+) {
+  const account = accounts.find((one) => one.accountId === accountId);
+  return account ?? (yield* new AccountNotFound({ account: accountId, similar: [] }));
+});
 
 const accountAfter = Effect.fn(function* (
   client: BuckitClient,
@@ -855,6 +859,17 @@ const contactAfter = Effect.fn(function* (
   ).pipe(Effect.orDie);
 });
 
+const debtAlone = Effect.fn(function* (
+  client: BuckitClient,
+  debtId: DebtId,
+  receipt: Receipt | Commits,
+) {
+  const debts = yield* client
+    .DebtList({ includeSettled: true }, { atLeast: reached(receipt) })
+    .pipe(Effect.catchTag(["ContactNotFound", "SeveralContactsMatch"], Effect.die));
+  return yield* Effect.fromNullishOr(debts.find((one) => one.debtId === debtId)).pipe(Effect.orDie);
+});
+
 /** The debt after a write, with the account it went through, if any. */
 const debtAfter = Effect.fn(function* (
   client: BuckitClient,
@@ -862,12 +877,7 @@ const debtAfter = Effect.fn(function* (
   accountId: AccountId | undefined,
   receipt: Receipt | Commits,
 ) {
-  const debts = yield* client
-    .DebtList({ includeSettled: true }, { atLeast: reached(receipt) })
-    .pipe(Effect.catchTag(["ContactNotFound", "SeveralContactsMatch"], Effect.die));
-  const debt = yield* Effect.fromNullishOr(debts.find((one) => one.debtId === debtId)).pipe(
-    Effect.orDie,
-  );
+  const debt = yield* debtAlone(client, debtId, receipt);
   if (accountId === undefined) return { debt };
   return { debt, account: yield* accountAfter(client, accountId, receipt) };
 });
@@ -958,6 +968,7 @@ const checkSpendable = Effect.fn(function* (
   accountId: AccountId,
   purpose: Purpose,
 ) {
+  if (isNoPurpose(purpose)) return;
   const { userId } = yield* SignIn;
   const { earmarks } = yield* usableAccount(client, accountId);
   const held = earmarks.find((earmark) => isSamePurpose(earmark, purpose));
@@ -1004,7 +1015,6 @@ const ToolsLive = tools.toLayer(
       Effect.fn(
         function* (args: Args) {
           const client = yield* buckit;
-          yield* usableAccount(client, args.accountId);
           return yield* accountAfter(client, args.accountId, yield* record(client, args));
         },
         inProcess,
@@ -1096,9 +1106,6 @@ const ToolsLive = tools.toLayer(
       transfer_money: Effect.fn(
         function* ({ requestId, ...asked }) {
           const client = yield* buckit;
-          yield* usableAccount(client, asked.fromAccountId);
-          yield* usableAccount(client, asked.toAccountId);
-          yield* checkPurpose(client, asked);
           const receipt = yield* client.TransferMoney(asked, { commandId: requestId });
           yield* unlessReused(
             requestId,
@@ -1175,7 +1182,6 @@ const ToolsLive = tools.toLayer(
       ),
       earmark_money: onAccount((client, { requestId, accountId, ...asked }) =>
         Effect.gen(function* () {
-          yield* checkPurpose(client, asked);
           const receipt = yield* client.EarmarkMoney(
             { ...asked, accountId },
             { commandId: requestId },
@@ -1193,10 +1199,9 @@ const ToolsLive = tools.toLayer(
       move_earmark: onAccount((client, { requestId, accountId, ...input }) =>
         Effect.gen(function* () {
           const asked = unlessOwnPart(input, (yield* SignIn).userId);
-          const { fromBucketId, fromGoalId, toBucketId, toGoalId } = asked;
+          const { fromBucketId, fromGoalId } = asked;
           const from = purposeOf({ bucketId: fromBucketId, goalId: fromGoalId });
           yield* checkEarmarked(client, accountId, from);
-          yield* checkPurpose(client, purposeOf({ bucketId: toBucketId, goalId: toGoalId }));
           const receipt = yield* client.MoveEarmark(
             { ...asked, accountId },
             { commandId: requestId },
@@ -1454,7 +1459,7 @@ const ToolsLive = tools.toLayer(
         function* ({ requestId, ...input }) {
           const client = yield* buckit;
           const receipt = yield* client.WriteOffDebt(input, { commandId: requestId });
-          return yield* debtAfter(client, input.debtId, undefined, receipt);
+          return { debt: yield* debtAlone(client, input.debtId, receipt) };
         },
         inProcess,
         Effect.scoped,
@@ -1501,7 +1506,6 @@ const ToolsLive = tools.toLayer(
       distribute_money: Effect.fn(
         function* ({ requestId, earmarks, debts, ...input }) {
           const client = yield* buckit;
-          yield* usableAccount(client, input.accountId);
           const given = { earmarks: earmarks ?? [], debts: debts ?? [] };
           const isByPlanAlone = input.planId !== undefined && linesText(given) === "";
           const distribute = (lines: typeof given) =>
