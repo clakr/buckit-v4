@@ -19,8 +19,28 @@ The one user an account, bucket, goal, contact, debt, distribution plan or setti
 _Avoid_: Admin, creator
 
 **Member**:
-A user the owner has shared an account, bucket or goal with.
+A user who accepted an invitation to an account, bucket or goal, and hasn't left it. The owner isn't a member.
 _Avoid_: Collaborator, guest, participant
+
+**Shared**:
+The state of an account, bucket or goal that has at least one member.
+_Avoid_: Joint, public
+
+**Private**:
+What is said of a bucket, goal, debt or account that another user can see the amount of, but isn't on.
+_Avoid_: Hidden, secret
+
+**Invitation**:
+The owner's offer to one email address to become a member of an account, bucket or goal. It waits until it is accepted, declined or cancelled.
+_Avoid_: Invite list, request, share link
+
+**Leave**:
+To stop being a member. The owner can also remove a member.
+_Avoid_: Unshare, quit
+
+**Hand Over**:
+To make a member the owner instead. The old owner becomes a member.
+_Avoid_: Transfer, give away
 
 **Agent**:
 Software that acts in buckit on behalf of a user.
@@ -120,7 +140,7 @@ The history of every accepted change a user is allowed to see.
 _Avoid_: Audit log, statement, feed
 
 **Overview**:
-Where a user stands now: their settings, their open accounts and buckets, their goals, debts and distribution plans, the totals per currency and the estimated totals.
+Where a user stands now: their settings, their open accounts and buckets, their goals, debts and distribution plans, the invitations that wait for them, the totals per currency and the estimated totals.
 _Avoid_: Dashboard, summary, net worth
 
 **Estimated Total**:
@@ -140,6 +160,10 @@ _Avoid_: Category, destination
 **Earmark**:
 An amount in one account that is set aside for a bucket or a goal. The money stays in the account.
 _Avoid_: Allocation, reservation, envelope
+
+**Part**:
+How much of an earmark one person set aside.
+_Avoid_: Share, contribution
 
 **Release**:
 Returning earmarked money to unallocated funds.

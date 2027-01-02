@@ -3,7 +3,8 @@ import * as Effect from "effect/Effect";
 import { Account } from "../Account/Account.aggregate.ts";
 import { EarmarkReleased } from "../Account/EarmarkReleased.event.ts";
 import { heldFor } from "../Account/earmarks.ts";
-import { areSameAccounts, releaseRefusal } from "../Account/usedAccounts.ts";
+import { isOwnEnough, partsTaken } from "../Account/parts.ts";
+import { areSameAccounts, canRelease, whyNotReleased } from "../Account/usedAccounts.ts";
 import { todayFor } from "../CalendarDate.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentTimeZone } from "../CurrentTimeZone.context.ts";
@@ -36,7 +37,8 @@ export class GoalAbandoning extends Domain.Decision(AbandonGoal, {
     const agentId = yield* CurrentAgent;
     if (cmd.ownerId !== userId) return yield* new NotOwner();
     const own = ownOpenGoal(goal.state, goal.id, userId);
-    if (own._tag === "GoalNotFound" || own._tag === "GoalIsAchieved") return yield* own;
+    if (own._tag === "GoalNotFound" || own._tag === "NotOwner" || own._tag === "GoalIsAchieved")
+      return yield* own;
     // Checked for an abandoned goal too: a repeated request is recognised only when it names the same
     // accounts as the first time, and this refusal is how its sender gets them.
     const used = goal.state._tag === "Uncreated" ? [] : goal.state.accounts;
@@ -66,12 +68,10 @@ export class GoalAbandoning extends Domain.Decision(AbandonGoal, {
           accountIds: holding.map(({ account }) => account.id),
         });
       }
-      const refusal = releaseRefusal(
-        date,
-        holding.map(({ state }) => state.opened),
-        todayFor(yield* CurrentTimeZone, now),
-      );
-      if (refusal !== undefined) return yield* refusal;
+      const openings = holding.map(({ state }) => state.opened);
+      const today = todayFor(yield* CurrentTimeZone, now);
+      if (!canRelease(date, openings, today))
+        return yield* Effect.fail(whyNotReleased(date, openings, today));
     }
     return [
       ...open.flatMap(({ account, state, held }) => [
@@ -82,6 +82,9 @@ export class GoalAbandoning extends Domain.Decision(AbandonGoal, {
                 new EarmarkReleased({
                   goalId: goal.id,
                   amount: held,
+                  ...(isOwnEnough(state, { goalId: goal.id }, held, userId, held)
+                    ? {}
+                    : { parts: partsTaken(state, { goalId: goal.id }, held, userId, held) }),
                   heldAfter: 0,
                   earmarkedAfter: state.earmarked - held,
                   ...entryOf({ date }, userId, agentId),

@@ -6,6 +6,7 @@ import { withAccount } from "../src/Account/usedAccounts.ts";
 import { earliestToday, latestToday } from "../src/CalendarDate.ts";
 import { decimalsOf, isCurrency } from "../src/Currency.ts";
 import { Goal } from "../src/Goal/Goal.aggregate.ts";
+import { isOn } from "../src/Sharing/members.ts";
 
 it.effect(
   "changing a goal always keeps its rules",
@@ -13,7 +14,7 @@ it.effect(
     Effect.gen(function* () {
       const report = yield* Prove.report(Goal, {
         source: "src/Goal/Goal.aggregate.ts",
-        opaque: [earliestToday, latestToday, decimalsOf, isCurrency, withAccount],
+        opaque: [earliestToday, latestToday, decimalsOf, isCurrency, withAccount, isOn],
       });
       const verdicts = [
         ...report.commands.map(({ schema }) => schema),

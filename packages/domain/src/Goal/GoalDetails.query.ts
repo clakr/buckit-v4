@@ -1,13 +1,12 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
-import { OwnedAccounts, sortedAccounts } from "../Account/OwnedAccounts.view.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { Session } from "../Session.middleware.ts";
+import { reader } from "../Sharing/reader.ts";
 import { findGoal } from "./findGoal.ts";
 import { GoalNameOrId } from "./GoalNameOrId.ts";
 import { GoalNotFound } from "./GoalNotFound.rejection.ts";
 import { goalReader } from "./goalReader.ts";
-import { OwnedGoals, sortedGoals } from "./OwnedGoals.view.ts";
 import { SeveralGoalsMatch } from "./SeveralGoalsMatch.rejection.ts";
 import { ShownGoal } from "./shownGoal.ts";
 
@@ -21,21 +20,20 @@ export class GoalDetails extends Domain.Query(
   },
   {
     description:
-      "One of the user's own goals, with its target, its deadline, its progress and what it holds per account and currency.",
+      "One of the goals that the user owns or is a member of, with its target, its deadline, its progress and what it holds per account and currency.",
   },
 ) {}
 
 export const GoalDetailsLive = GoalDetails.toLayer(
   Effect.gen(function* () {
-    const goals = yield* OwnedGoals;
-    const accounts = yield* OwnedAccounts;
+    const { everythingOf } = yield* reader;
     const read = yield* goalReader;
     return Effect.fn(function* ({ goal }) {
       const userId = yield* CurrentUser;
-      const found = findGoal(sortedGoals(yield* goals.get(userId).pipe(Effect.orDie)), goal);
+      const usable = yield* everythingOf(userId);
+      const found = findGoal(usable.goals, goal, userId, usable.people);
       if ("_tag" in found) return yield* found;
-      const owned = sortedAccounts(yield* accounts.get(userId).pipe(Effect.orDie));
-      const [shown] = yield* read(userId, [found], owned);
+      const [shown] = yield* read(userId, [found], usable);
       return yield* Effect.fromNullishOr(shown).pipe(Effect.orDie);
     });
   }),

@@ -3,6 +3,7 @@ import * as Layer from "effect/Layer";
 import { Account } from "./Account/Account.aggregate.ts";
 import { AccountClosing } from "./Account/AccountClosing.decision.ts";
 import { AccountDetails, AccountDetailsLive } from "./Account/AccountDetails.query.ts";
+import { AccountHandingOver } from "./Account/AccountHandingOver.decision.ts";
 import { AccountList, AccountListLive } from "./Account/AccountList.query.ts";
 import { AccountNameClaim } from "./Account/AccountNameClaim.aggregate.ts";
 import { AccountOpening } from "./Account/AccountOpening.decision.ts";
@@ -20,9 +21,11 @@ import { Bucket } from "./Bucket/Bucket.aggregate.ts";
 import { BucketClosing } from "./Bucket/BucketClosing.decision.ts";
 import { BucketCreation } from "./Bucket/BucketCreation.decision.ts";
 import { BucketDetails, BucketDetailsLive } from "./Bucket/BucketDetails.query.ts";
+import { BucketHandingOver } from "./Bucket/BucketHandingOver.decision.ts";
 import { BucketList, BucketListLive } from "./Bucket/BucketList.query.ts";
 import { BucketNameClaim } from "./Bucket/BucketNameClaim.aggregate.ts";
 import { BucketRenaming } from "./Bucket/BucketRenaming.decision.ts";
+import { BucketSummary } from "./Bucket/BucketSummary.view.ts";
 import { OwnedBuckets } from "./Bucket/OwnedBuckets.view.ts";
 import { Contact } from "./Contact/Contact.aggregate.ts";
 import { ContactCreation } from "./Contact/ContactCreation.decision.ts";
@@ -55,14 +58,23 @@ import { GoalAbandoning } from "./Goal/GoalAbandoning.decision.ts";
 import { GoalAchieving } from "./Goal/GoalAchieving.decision.ts";
 import { GoalCreation } from "./Goal/GoalCreation.decision.ts";
 import { GoalDetails, GoalDetailsLive } from "./Goal/GoalDetails.query.ts";
+import { GoalHandingOver } from "./Goal/GoalHandingOver.decision.ts";
 import { GoalList, GoalListLive } from "./Goal/GoalList.query.ts";
 import { GoalNameClaim } from "./Goal/GoalNameClaim.aggregate.ts";
 import { GoalRenaming } from "./Goal/GoalRenaming.decision.ts";
+import { GoalSummary } from "./Goal/GoalSummary.view.ts";
 import { OwnedGoals } from "./Goal/OwnedGoals.view.ts";
 import { histories, HistoryLive } from "./History/History.projection.ts";
 import { Overview, OverviewLive } from "./Overview/Overview.query.ts";
 import { Settings } from "./Settings/Settings.aggregate.ts";
 import { SettingsDetails, SettingsDetailsLive } from "./Settings/SettingsDetails.query.ts";
+import { InvitationAnswering } from "./Sharing/InvitationAnswering.decision.ts";
+import { InvitationCancelling } from "./Sharing/InvitationCancelling.decision.ts";
+import { InvitationList, InvitationListLive } from "./Sharing/InvitationList.query.ts";
+import { Invitations } from "./Sharing/Invitations.view.ts";
+import { Inviting } from "./Sharing/Inviting.decision.ts";
+import { MemberRemoving } from "./Sharing/MemberRemoving.decision.ts";
+import { Memberships } from "./Sharing/Memberships.view.ts";
 
 /** Every kind of thing that records events. */
 export const recording = [
@@ -108,12 +120,23 @@ export class Buckit extends Domain.Model("Buckit", {
     EarmarkMoving,
     Transferring,
     TransferReversal,
+    Inviting,
+    InvitationCancelling,
+    InvitationAnswering,
+    MemberRemoving,
+    AccountHandingOver,
+    BucketHandingOver,
+    GoalHandingOver,
   ],
   views: [
     AccountSummary,
     OwnedAccounts,
+    BucketSummary,
     OwnedBuckets,
+    GoalSummary,
     OwnedGoals,
+    Memberships,
+    Invitations,
     OwnedContacts,
     OwnedDebts,
     OwnedDistributionPlans,
@@ -132,6 +155,7 @@ export class Buckit extends Domain.Model("Buckit", {
     DebtDetails,
     DebtList,
     DistributionPlanList,
+    InvitationList,
     Overview,
     SettingsDetails,
   ],
@@ -152,6 +176,7 @@ export const BuckitHandlers = Layer.mergeAll(
   DebtListLive,
   DistributionPlanListLive,
   HistoryLive,
+  InvitationListLive,
   OverviewLive,
   SettingsDetailsLive,
 );

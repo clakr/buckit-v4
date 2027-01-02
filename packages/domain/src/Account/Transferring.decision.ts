@@ -14,11 +14,11 @@ import { GoalUsedInAccount } from "../Goal/GoalUsedInAccount.event.ts";
 import { countAlike } from "../perCurrency.ts";
 import { isNoPurpose, purposeOf } from "../Purpose.ts";
 import { noteOf, recorded } from "../recorded.ts";
-import { Account, accountEntryRefusal, areExact, ownAccount } from "./Account.aggregate.ts";
+import { Account, accountEntryRefusal, areExact, usableAccount } from "./Account.aggregate.ts";
 import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
 import { heldFor, outcomeOf } from "./earmarks.ts";
 import { otherSideOn } from "./otherSide.ts";
-import { bucketNamedBy, goalNamedBy, ownPurpose } from "./ownPurpose.ts";
+import { canMove, isOwnEnough, movablePart, partsTaken } from "./parts.ts";
 import { BalanceExceeded } from "./RecordMoneyOut.command.ts";
 import { EarmarkExceeded } from "./ReleaseEarmark.command.ts";
 import {
@@ -29,6 +29,7 @@ import {
   TransferReceived,
   TransferSent,
 } from "./TransferMoney.command.ts";
+import { bucketNamedBy, goalNamedBy, usablePurpose } from "./usablePurpose.ts";
 import { isUsedIn } from "./usedAccounts.ts";
 
 export class Transferring extends Domain.Decision(TransferMoney, {
@@ -44,9 +45,9 @@ export class Transferring extends Domain.Decision(TransferMoney, {
     const agentId = yield* CurrentAgent;
     const today = todayFor(yield* CurrentTimeZone, now);
     if (cmd.fromAccountId === cmd.toAccountId) return yield* new SameAccount();
-    const sender = ownAccount(from.state, from.id, userId);
+    const sender = usableAccount(from.state, from.id, userId);
     if (sender._tag !== "Open") return yield* sender;
-    const receiver = ownAccount(to.state, to.id, userId);
+    const receiver = usableAccount(to.state, to.id, userId);
     if (receiver._tag !== "Open") return yield* receiver;
     const amountArrived = cmd.amountArrived ?? cmd.amount;
     const refusal = amountRefusal(cmd.amount) ?? amountRefusal(amountArrived);
@@ -69,18 +70,29 @@ export class Transferring extends Domain.Decision(TransferMoney, {
     }
     const purpose = purposeOf(cmd);
     const earmarked = !isNoPurpose(purpose);
+    const held = heldFor(sender.earmarks, purpose);
     let isNewThere = false;
     if (earmarked) {
-      const owned = ownPurpose({ buckets, goals }, userId);
-      if (owned._tag !== "Open" && owned._tag !== "Achieved") return yield* owned;
-      isNewThere = !isUsedIn(owned.accounts, to.id);
-      const held = heldFor(sender.earmarks, purpose);
+      const shared = usablePurpose({ buckets, goals }, userId);
+      if (shared._tag !== "Open" && shared._tag !== "Achieved") return yield* shared;
+      isNewThere = !isUsedIn(shared.accounts, to.id);
       if (cmd.amount > held) {
         return yield* new EarmarkExceeded({ ...purpose, held, amount: cmd.amount });
       }
+      if (!canMove(cmd.amount, sender, purpose, held, userId)) {
+        const movable = movablePart(sender, purpose, held, userId);
+        return yield* new EarmarkExceeded({ ...purpose, held: movable, amount: cmd.amount });
+      }
     }
     const taken = earmarked
-      ? { earmark: outcomeOf(sender, { ...purpose, change: 0 - whole(cmd.amount) }) }
+      ? {
+          earmark: {
+            ...outcomeOf(sender, { ...purpose, change: 0 - whole(cmd.amount) }),
+            ...(isOwnEnough(sender, purpose, held, userId, whole(cmd.amount))
+              ? {}
+              : { parts: partsTaken(sender, purpose, held, userId, whole(cmd.amount)) }),
+          },
+        }
       : {};
     const added = earmarked
       ? { earmark: outcomeOf(receiver, { ...purpose, change: whole(amountArrived) }) }

@@ -2,7 +2,8 @@ import {
   accountEntryRefusal,
   moneyInTo,
   moneyOutOf,
-  ownAccount,
+  usableAccount,
+  type Spender,
 } from "../Account/Account.aggregate.ts";
 import type { AccountId } from "../Account/Account.id.ts";
 import { coveredFrom } from "../Account/covered.ts";
@@ -13,7 +14,6 @@ import type { Today } from "../CalendarDate.ts";
 import type { EntryRequest } from "../Entry.ts";
 import { countAlike, type Unit } from "../perCurrency.ts";
 import { isNoPurpose, purposeOf } from "../Purpose.ts";
-import type { UserId } from "../User.id.ts";
 import { AccountAmountDiffers } from "./AccountAmountDiffers.rejection.ts";
 import { AccountAmountMissing } from "./AccountAmountMissing.rejection.ts";
 import type { ThroughAccount } from "./debtFields.ts";
@@ -32,23 +32,23 @@ export const accountNamedBy = ({ account }: Pick<Asked, "account">): ReadonlyArr
 
 /** What money for a debt does to the account it goes through, or why it can't go through it. */
 export const movedThrough = (
-  state: Parameters<typeof ownAccount>[0],
+  state: Parameters<typeof usableAccount>[0],
   through: typeof ThroughAccount.Type,
   asked: Asked,
   {
     debt,
     leaves,
-    userId,
+    spender,
     today,
   }: {
     readonly debt: Unit;
     /** Whether the money leaves the account, or arrives in it. */
     readonly leaves: boolean;
-    readonly userId: UserId;
+    readonly spender: Spender;
     readonly today: Today;
   },
 ) => {
-  const account = ownAccount(state, through.accountId, userId);
+  const account = usableAccount(state, through.accountId, spender.userId);
   if (account._tag !== "Open") return account;
   const accountAmount = through.amount ?? asked.amount;
   const refusal = amountRefusal(accountAmount) ?? accountEntryRefusal(account.opened, asked, today);
@@ -64,7 +64,7 @@ export const movedThrough = (
     });
   }
   const purpose = purposeOf(through);
-  if (leaves) return moneyOutOf(account, accountAmount, purpose);
+  if (leaves) return moneyOutOf(account, accountAmount, purpose, spender);
   return isNoPurpose(purpose) ? moneyInTo(account, accountAmount) : new NoMoneyOut();
 };
 

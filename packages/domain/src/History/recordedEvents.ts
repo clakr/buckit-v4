@@ -6,6 +6,7 @@ import { MoneyEarmarked } from "../Account/EarmarkMoney.command.ts";
 import { EarmarkReleased } from "../Account/EarmarkReleased.event.ts";
 import { EarmarkMoved } from "../Account/MoveEarmark.command.ts";
 import { AccountOpened } from "../Account/OpenAccount.command.ts";
+import { PurposeLeftInAccount } from "../Account/PurposeLeftInAccount.event.ts";
 import { AccountReconciled } from "../Account/ReconcileAccount.command.ts";
 import { MoneyInRecorded } from "../Account/RecordMoneyIn.command.ts";
 import { MoneyOutRecorded } from "../Account/RecordMoneyOut.command.ts";
@@ -47,6 +48,7 @@ import { GoalRenamed } from "../Goal/RenameGoal.command.ts";
 import { HomeCurrencySet } from "../Settings/HomeCurrencySet.event.ts";
 import { HomeCurrenciesSet } from "../Settings/SetHomeCurrencies.command.ts";
 import { TimeZoneSet } from "../Settings/SetTimeZone.command.ts";
+import { sharingEvents } from "../Sharing/sharingEvents.ts";
 
 /** Every event each kind of thing records. An event missing here would be missing from a backup. */
 export const recordedEvents = {
@@ -67,11 +69,21 @@ export const recordedEvents = {
     TransferReceived,
     MoneyDistributed,
     DistributionReversed,
+    PurposeLeftInAccount,
+    ...sharingEvents,
   ],
   AccountNameClaim: [AccountNameClaimed, AccountNameFreed],
-  Bucket: [BucketCreated, BucketRenamed, BucketUsedInAccount, BucketClosed],
+  Bucket: [BucketCreated, BucketRenamed, BucketUsedInAccount, BucketClosed, ...sharingEvents],
   BucketNameClaim: [BucketNameClaimed, BucketNameFreed],
-  Goal: [GoalCreated, GoalRenamed, GoalChanged, GoalUsedInAccount, GoalAchieved, GoalAbandoned],
+  Goal: [
+    GoalCreated,
+    GoalRenamed,
+    GoalChanged,
+    GoalUsedInAccount,
+    GoalAchieved,
+    GoalAbandoned,
+    ...sharingEvents,
+  ],
   GoalNameClaim: [GoalNameClaimed, GoalNameFreed],
   Contact: [ContactCreated, ContactRenamed],
   ContactNameClaim: [ContactNameClaimed, ContactNameFreed],

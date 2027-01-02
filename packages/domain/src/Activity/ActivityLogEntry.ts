@@ -3,6 +3,7 @@ import { EntryId } from "../Account/Entry.id.ts";
 import { AccountEntry, DistributionChange, entryKinds } from "../Account/EntryStore.ts";
 import { NamedAccount } from "../Account/NamedAccount.ts";
 import { NamedOtherSide } from "../Account/namedOtherSide.ts";
+import { partsField } from "../Account/parts.ts";
 import { AgentId } from "../Agent.id.ts";
 import { Amount } from "../Amount.ts";
 import { NamedBucket } from "../Bucket/NamedBucket.ts";
@@ -17,13 +18,14 @@ import { DistributionPlanId } from "../DistributionPlan/DistributionPlan.id.ts";
 import { NamedLines } from "../DistributionPlan/shownDistributionPlan.ts";
 import { NamedGoal } from "../Goal/NamedGoal.ts";
 import { Target } from "../Goal/target.ts";
-import { NamedPurpose } from "../namedPurpose.ts";
+import { privateField, NamedPurpose } from "../namedPurpose.ts";
+import { Person } from "../People.ts";
 import { unitFields } from "../perCurrency.ts";
 import { UserId } from "../User.id.ts";
 
 const { amount, date, note, reverses } = AccountEntry.fields;
 
-const ChangedPurpose = Schema.Struct({ ...NamedPurpose.fields, change: Amount });
+const ChangedPurpose = Schema.Struct({ ...NamedPurpose.fields, change: Amount, ...partsField });
 
 /** An entry as the activity log shows it, whether it was recorded on an account or not. */
 export const ActivityLogEntry = Schema.Struct({
@@ -48,6 +50,12 @@ export const ActivityLogEntry = Schema.Struct({
     "distributionPlanClosed",
     "homeCurrenciesSet",
     "timeZoneSet",
+    "memberInvited",
+    "invitationCancelled",
+    "invitationDeclined",
+    "memberJoined",
+    "memberLeft",
+    "ownershipHandedOver",
   ]).annotate({ description: "What changed. An account opens with its openingBalance." }),
   entryId: Schema.optionalKey(EntryId).annotate({
     description:
@@ -58,11 +66,12 @@ export const ActivityLogEntry = Schema.Struct({
       "The account it was recorded on, with the name it has now. Amounts are in its currency.",
   }),
   bucket: Schema.optionalKey(NamedBucket).annotate({
-    description: "The bucket that was created, renamed or closed, with the name it has now.",
+    description:
+      "The bucket that was created, renamed, closed or shared, with the name it has now.",
   }),
   goal: Schema.optionalKey(NamedGoal).annotate({
     description:
-      "The goal that was created, renamed, changed, achieved or abandoned, with the name it has now.",
+      "The goal that was created, renamed, changed, achieved, abandoned or shared, with the name it has now.",
   }),
   amount: Schema.optionalKey(amount),
   earmark: Schema.optionalKey(ChangedPurpose).annotate({
@@ -93,18 +102,33 @@ export const ActivityLogEntry = Schema.Struct({
     description:
       "The debt that the entry is part of. For an entry of the debt itself, amounts are in its currency. For one on an account, this also has the debt's own entry and its amount. The log shows that one by itself too.",
   }),
+  privateDebt: Schema.optionalKey(Schema.Literal(true)).annotate({
+    description:
+      "True when the entry is part of someone else's debt, which isn't shared with the user.",
+  }),
+  person: Schema.optionalKey(
+    Schema.Struct({
+      email: Schema.String,
+      userId: Schema.optionalKey(UserId),
+      name: Schema.optionalKey(Schema.String),
+    }),
+  ).annotate({
+    description:
+      "Who was invited, joined, declined or left. They were removed when someone else made the entry. For ownership that was handed over, the new owner.",
+  }),
   distribution: Schema.optionalKey(
     Schema.Struct({
       earmarks: Schema.Array(
         Schema.Struct({
           ...DistributionChange.fields,
-          name: Schema.String,
+          ...NamedPurpose.fields,
         }),
       ),
       debts: Schema.Array(
         Schema.Struct({
           ...DistributedPayment.fields,
           contact: Schema.optionalKey(NamedContact),
+          private: privateField,
         }),
       ),
     }),
@@ -154,6 +178,9 @@ export const ActivityLogEntry = Schema.Struct({
   }),
   recordedAt: Schema.String,
   userId: UserId,
+  madeBy: Schema.optionalKey(Person).annotate({
+    description: "Who made the entry, when that isn't the user.",
+  }),
   agentId: AgentId,
   note,
 });

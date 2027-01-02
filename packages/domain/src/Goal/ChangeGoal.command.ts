@@ -5,6 +5,7 @@ import { AmountNotPositive } from "../AmountNotPositive.rejection.ts";
 import { CalendarDate } from "../CalendarDate.ts";
 import { InexactAmount } from "../InexactAmount.rejection.ts";
 import { InvalidDate } from "../InvalidDate.rejection.ts";
+import { NotOwner } from "../NotOwner.rejection.ts";
 import { Session } from "../Session.middleware.ts";
 import { UnknownCurrency } from "../UnknownCurrency.rejection.ts";
 import { UserId } from "../User.id.ts";
@@ -37,6 +38,7 @@ export class ChangeGoal extends Domain.Command(
     events: [GoalChanged],
     rejects: [
       GoalNotFound,
+      NotOwner,
       GoalIsAchieved,
       GoalIsAbandoned,
       UnknownCurrency,

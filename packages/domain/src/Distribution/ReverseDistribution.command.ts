@@ -5,6 +5,7 @@ import { BalanceTooLarge } from "../Account/BalanceTooLarge.rejection.ts";
 import { DebtSide } from "../Account/debtSide.ts";
 import { EarmarkChange, earmarkedFields, notTakenBack } from "../Account/earmarks.ts";
 import { EntryId } from "../Account/Entry.id.ts";
+import { NotMakerOrOwner } from "../Account/NotMakerOrOwner.rejection.ts";
 import { EntryAlreadyReversed, EntryNotFound } from "../Account/ReverseEntry.command.ts";
 import { Amount } from "../Amount.ts";
 import { DebtId } from "../Debt/Debt.id.ts";
@@ -67,6 +68,7 @@ export class ReverseDistribution extends Domain.Command(
       EntryNotFound,
       EntryNotDistribution,
       AccountIsClosed,
+      NotMakerOrOwner,
       EntryAlreadyReversed,
       DistributionDebtsDiffer,
       NoteTooLong,

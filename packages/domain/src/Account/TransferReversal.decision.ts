@@ -4,7 +4,7 @@ import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { entryOf, noteRefusal } from "../Entry.ts";
 import { noteOf, recorded } from "../recorded.ts";
-import { Account, ownEntry, reversalOn } from "./Account.aggregate.ts";
+import { Account, reversibleEntry, reversalOn } from "./Account.aggregate.ts";
 import { accountIdOf, entryId, placeOf } from "./Entry.id.ts";
 import { otherSideOn } from "./otherSide.ts";
 import { pastEntry } from "./pastEntries.ts";
@@ -20,9 +20,9 @@ export class TransferReversal extends Domain.Decision(ReverseTransfer, {
     const { entryId: oneEntryId, otherEntryId } = cmd;
     const notItsOtherSide = new NotItsOtherSide({ entryId: oneEntryId, otherEntryId });
     if (one.id === other.id) return yield* notItsOtherSide;
-    const first = ownEntry(one.state, one.id, oneEntryId, userId);
+    const first = reversibleEntry(one.state, one.id, oneEntryId, userId);
     if (first._tag !== "Found") return yield* first;
-    const second = ownEntry(other.state, other.id, otherEntryId, userId);
+    const second = reversibleEntry(other.state, other.id, otherEntryId, userId);
     if (second._tag !== "Found") return yield* second;
     if (first.entry.otherEntryId !== otherEntryId || second.entry.otherEntryId !== oneEntryId) {
       return yield* notItsOtherSide;
@@ -36,9 +36,9 @@ export class TransferReversal extends Domain.Decision(ReverseTransfer, {
     }
     const refusal = noteRefusal(cmd);
     if (refusal !== undefined) return yield* refusal;
-    const oneReversed = reversalOn(first.account, first.entry);
+    const oneReversed = reversalOn(first.account, first.entry, userId);
     if (oneReversed._tag !== "Reversed") return yield* oneReversed;
-    const otherReversed = reversalOn(second.account, second.entry);
+    const otherReversed = reversalOn(second.account, second.entry, userId);
     if (otherReversed._tag !== "Reversed") return yield* otherReversed;
     const entry = entryOf({ ...cmd, date: first.entry.date }, userId, agentId);
     return [

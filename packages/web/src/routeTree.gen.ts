@@ -15,6 +15,7 @@ import { Route as SignedInIndexRouteImport } from './routes/_signed-in/index'
 import { Route as SignedInActivityRouteImport } from './routes/_signed-in/activity'
 import { Route as SignedInAgentsRouteImport } from './routes/_signed-in/agents'
 import { Route as SignedInApproveRouteImport } from './routes/_signed-in/approve'
+import { Route as SignedInInvitationsRouteImport } from './routes/_signed-in/invitations'
 
 const SignedInRoute = SignedInRouteImport.update({
   id: '/_signed-in',
@@ -45,6 +46,11 @@ const SignedInApproveRoute = SignedInApproveRouteImport.update({
   path: '/approve',
   getParentRoute: () => SignedInRoute,
 } as any)
+const SignedInInvitationsRoute = SignedInInvitationsRouteImport.update({
+  id: '/invitations',
+  path: '/invitations',
+  getParentRoute: () => SignedInRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof SignedInIndexRoute
@@ -52,12 +58,14 @@ export interface FileRoutesByFullPath {
   '/activity': typeof SignedInActivityRoute
   '/agents': typeof SignedInAgentsRoute
   '/approve': typeof SignedInApproveRoute
+  '/invitations': typeof SignedInInvitationsRoute
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/activity': typeof SignedInActivityRoute
   '/agents': typeof SignedInAgentsRoute
   '/approve': typeof SignedInApproveRoute
+  '/invitations': typeof SignedInInvitationsRoute
   '/': typeof SignedInIndexRoute
 }
 export interface FileRoutesById {
@@ -67,13 +75,15 @@ export interface FileRoutesById {
   '/_signed-in/activity': typeof SignedInActivityRoute
   '/_signed-in/agents': typeof SignedInAgentsRoute
   '/_signed-in/approve': typeof SignedInApproveRoute
+  '/_signed-in/invitations': typeof SignedInInvitationsRoute
   '/_signed-in/': typeof SignedInIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/sign-in' | '/activity' | '/agents' | '/approve'
+  fullPaths:
+    '/' | '/sign-in' | '/activity' | '/agents' | '/approve' | '/invitations'
   fileRoutesByTo: FileRoutesByTo
-  to: '/sign-in' | '/activity' | '/agents' | '/approve' | '/'
+  to: '/sign-in' | '/activity' | '/agents' | '/approve' | '/invitations' | '/'
   id:
     | '__root__'
     | '/_signed-in'
@@ -81,6 +91,7 @@ export interface FileRouteTypes {
     | '/_signed-in/activity'
     | '/_signed-in/agents'
     | '/_signed-in/approve'
+    | '/_signed-in/invitations'
     | '/_signed-in/'
   fileRoutesById: FileRoutesById
 }
@@ -133,6 +144,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInApproveRouteImport
       parentRoute: typeof SignedInRoute
     }
+    '/_signed-in/invitations': {
+      id: '/_signed-in/invitations'
+      path: '/invitations'
+      fullPath: '/invitations'
+      preLoaderRoute: typeof SignedInInvitationsRouteImport
+      parentRoute: typeof SignedInRoute
+    }
   }
 }
 
@@ -140,6 +158,7 @@ interface SignedInRouteChildren {
   SignedInActivityRoute: typeof SignedInActivityRoute
   SignedInAgentsRoute: typeof SignedInAgentsRoute
   SignedInApproveRoute: typeof SignedInApproveRoute
+  SignedInInvitationsRoute: typeof SignedInInvitationsRoute
   SignedInIndexRoute: typeof SignedInIndexRoute
 }
 
@@ -147,6 +166,7 @@ const SignedInRouteChildren: SignedInRouteChildren = {
   SignedInActivityRoute: SignedInActivityRoute,
   SignedInAgentsRoute: SignedInAgentsRoute,
   SignedInApproveRoute: SignedInApproveRoute,
+  SignedInInvitationsRoute: SignedInInvitationsRoute,
   SignedInIndexRoute: SignedInIndexRoute,
 }
 

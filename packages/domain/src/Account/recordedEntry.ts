@@ -5,7 +5,7 @@ import type { AccountId } from "./Account.id.ts";
 import type { DebtSide } from "./debtSide.ts";
 import { MoneyEarmarked } from "./EarmarkMoney.command.ts";
 import { EarmarkReleased } from "./EarmarkReleased.event.ts";
-import type { EarmarkChange, EntryOutcome } from "./earmarks.ts";
+import { changedParts, type EarmarkChange, type EntryOutcome } from "./earmarks.ts";
 import { entryId } from "./Entry.id.ts";
 import type { AccountEntry } from "./EntryStore.ts";
 import { EarmarkMoved } from "./MoveEarmark.command.ts";
@@ -37,6 +37,7 @@ type EntryEvent = InstanceType<(typeof entryEvents)[number]>;
 const changeOf = (changed: typeof EarmarkChange.Type) => ({
   ...purposeOf(changed),
   change: changed.change,
+  ...changedParts(changed),
 });
 
 const earmarkChanges = ({ earmark, otherEarmark }: Omit<EntryOutcome, "balanceAfter">) => ({
@@ -95,14 +96,14 @@ const whatItRecords = (event: EntryEvent) => {
       return {
         kind: "release",
         amount: event.amount,
-        earmark: { ...purposeOf(event), change: 0 - event.amount },
+        earmark: changeOf({ ...event, change: 0 - event.amount }),
       } as const;
     case "EarmarkMoved":
       return {
         kind: "earmarkMove",
         amount: event.amount,
         earmark: { ...purposeOf(event.to), change: event.amount },
-        otherEarmark: { ...purposeOf(event.from), change: 0 - event.amount },
+        otherEarmark: changeOf({ ...event.from, change: 0 - event.amount }),
       } as const;
     case "MoneyDistributed":
       return {

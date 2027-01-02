@@ -55,6 +55,7 @@ import {
   savings,
   throughAgent,
   tithes,
+  onPurpose,
 } from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
@@ -69,7 +70,13 @@ const inCash = (place: number) => EntryId.make(`${cash.id}:${place}`);
 const request = { goalId, ownerId: ana, currentName: "House" };
 const achieved = new GoalAchieved(by);
 const freed = new GoalNameFreed({ goalId });
-const anaAsks = [...at("2026-01-20T08:00:00Z"), as(ana), throughAgent, noTimeZone] as const;
+const anaAsks = [
+  ...at("2026-01-20T08:00:00Z"),
+  as(ana),
+  throughAgent,
+  noTimeZone,
+  onPurpose,
+] as const;
 /** Of the PHP 1,500.50 in savings, 800.00 is for the house. */
 const givenHouse = [
   ...given(savings, new AccountOpened(opened)),

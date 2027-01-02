@@ -2,10 +2,8 @@ import * as Domain from "@alchemy.run/domain";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { OwnedAccounts, sortedAccounts } from "../Account/OwnedAccounts.view.ts";
 import { ShownAccount, shownAccount } from "../Account/shownAccount.ts";
 import { NamedBucket } from "../Bucket/NamedBucket.ts";
-import { OwnedBuckets, sortedBuckets } from "../Bucket/OwnedBuckets.view.ts";
 import { ShownBucket, shownBucket } from "../Bucket/shownBucket.ts";
 import { OwnedContacts, sortedContacts } from "../Contact/OwnedContacts.view.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
@@ -21,12 +19,14 @@ import {
 } from "../DistributionPlan/shownDistributionPlan.ts";
 import { latestRates } from "../ExchangeRate/latestRates.ts";
 import { goalReader } from "../Goal/goalReader.ts";
-import { OwnedGoals, sortedGoals } from "../Goal/OwnedGoals.view.ts";
 import { isListed, ShownGoal } from "../Goal/shownGoal.ts";
 import { perCurrency, sumOf, Total, unitFields } from "../perCurrency.ts";
 import { Session } from "../Session.middleware.ts";
 import { homeCurrenciesOf, Settings } from "../Settings/Settings.aggregate.ts";
 import { ShownSettings, shownSettings } from "../Settings/shownSettings.ts";
+import { pendingInvitations, ShownInvitation } from "../Sharing/pendingInvitations.ts";
+import { reader } from "../Sharing/reader.ts";
+import { purposePeopleField } from "../Sharing/shownPeople.ts";
 import { EstimatedTotals, estimatedTotals, needsRates } from "./estimatedTotal.ts";
 
 const { ownerId: _, earmarks: __, ...goalFields } = ShownGoal.fields;
@@ -47,11 +47,18 @@ export class Overview extends Domain.Query(
               "The accounts' unallocated funds added up. An account whose unallocated funds are below zero lowers it.",
           }),
         }),
-      ).annotate({ description: "What all open accounts hold together in each currency." }),
+      ).annotate({
+        description:
+          "What all open accounts hold together in each currency. A shared account counts in full for each of its people.",
+      }),
       estimatedTotals: EstimatedTotals,
       accounts: Schema.Array(ShownAccount),
       buckets: Schema.Array(
-        Schema.Struct({ ...NamedBucket.fields, totals: ShownBucket.fields.totals }),
+        Schema.Struct({
+          ...NamedBucket.fields,
+          ...purposePeopleField,
+          totals: ShownBucket.fields.totals,
+        }),
       ),
       goals: Schema.Array(Schema.Struct(goalFields)),
       debts: Schema.Array(ShownDebt),
@@ -62,19 +69,22 @@ export class Overview extends Domain.Query(
         description:
           "What is outstanding on all debts in each currency. It isn't part of any other total: those are only what the accounts hold.",
       }),
+      invitations: Schema.optionalKey(Schema.Array(ShownInvitation)).annotate({
+        description:
+          "Invitations to share other people's things, left out when there are none. Tell the user about them, and use answer_invitation only once they decide.",
+      }),
     }),
   },
   {
     description:
-      "Where the user stands: their settings with today's date, the real totals per currency, one estimated total in each of their home currencies, every open account with its balance, its earmarks and its unallocated funds, every open bucket with what it holds per currency, every open goal with its target, its deadline and its progress, every debt with something outstanding, and every open distribution plan with its lines. Closed accounts, buckets and plans, abandoned goals and settled debts are left out. An achieved goal is there while it holds money.",
+      "Where the user stands: their settings with today's date, the real totals per currency, one estimated total in each of their home currencies, every open account with its balance, its earmarks and its unallocated funds, every open bucket with what it holds per currency, every open goal with its target, its deadline and its progress, every debt with something outstanding, and every open distribution plan with its lines. Closed accounts, buckets and plans, abandoned goals and settled debts are left out. An achieved goal is there while it holds money. What others share with the user is included, and says with whom it is shared.",
   },
 ) {}
 
 export const OverviewLive = Overview.toLayer(
   Effect.gen(function* () {
-    const ownedAccounts = yield* OwnedAccounts;
-    const ownedBuckets = yield* OwnedBuckets;
-    const ownedGoals = yield* OwnedGoals;
+    const { everythingOf } = yield* reader;
+    const pending = yield* pendingInvitations;
     const ownedContacts = yield* OwnedContacts;
     const ownedDebts = yield* OwnedDebts;
     const ownedPlans = yield* OwnedDistributionPlans;
@@ -83,9 +93,9 @@ export const OverviewLive = Overview.toLayer(
     const rates = yield* latestRates;
     return Effect.fn(function* () {
       const userId = yield* CurrentUser;
-      const accounts = sortedAccounts(yield* ownedAccounts.get(userId).pipe(Effect.orDie));
-      const buckets = sortedBuckets(yield* ownedBuckets.get(userId).pipe(Effect.orDie));
-      const goals = sortedGoals(yield* ownedGoals.get(userId).pipe(Effect.orDie));
+      const usable = yield* everythingOf(userId);
+      const { accounts, buckets, goals } = usable;
+      const invitations = yield* pending(userId);
       const contacts = sortedContacts(yield* ownedContacts.get(userId).pipe(Effect.orDie));
       const debts = debtsByDate(yield* ownedDebts.get(userId).pipe(Effect.orDie));
       const plans = sortedPlans(yield* ownedPlans.get(userId).pipe(Effect.orDie));
@@ -106,14 +116,14 @@ export const OverviewLive = Overview.toLayer(
           homeCurrencies,
           needsRates(totals, homeCurrencies) ? yield* rates : {},
         ),
-        accounts: openAccounts.map((account) => shownAccount(account, { buckets, goals })),
+        accounts: openAccounts.map((account) => shownAccount(account, usable, userId)),
         buckets: buckets
           .filter(({ closed }) => !closed)
           .map((bucket) => {
-            const { bucketId, name, totals } = shownBucket(bucket, openAccounts);
-            return { bucketId, name, totals };
+            const { bucketId, name, people, totals } = shownBucket(bucket, usable, userId);
+            return { bucketId, name, ...(people === undefined ? {} : { people }), totals };
           }),
-        goals: (yield* readGoals(userId, goals, accounts))
+        goals: (yield* readGoals(userId, goals, usable))
           .filter(isListed)
           .map(({ ownerId: _, earmarks: __, ...goal }) => goal),
         debts: shownDebts(debts, contacts).filter(({ settled }) => !settled),
@@ -121,6 +131,7 @@ export const OverviewLive = Overview.toLayer(
           .filter(({ closed }) => !closed)
           .map((plan) => shownDistributionPlan(plan, { buckets, goals, contacts, debts })),
         debtTotals: owedTotals(debts),
+        ...(invitations.length === 0 ? {} : { invitations }),
       };
     });
   }),

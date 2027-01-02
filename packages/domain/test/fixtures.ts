@@ -19,6 +19,7 @@ import { BucketNameClaimed } from "../src/Bucket/BucketNameClaimed.event.ts";
 import { BucketUsedInAccount } from "../src/Bucket/BucketUsedInAccount.event.ts";
 import { BucketCreated } from "../src/Bucket/CreateBucket.command.ts";
 import { BuckitHandlers } from "../src/Buckit.model.ts";
+import { CanUsePurpose } from "../src/CanUsePurpose.context.ts";
 import { Contact } from "../src/Contact/Contact.aggregate.ts";
 import { ContactId } from "../src/Contact/Contact.id.ts";
 import { ContactNameClaim } from "../src/Contact/ContactNameClaim.aggregate.ts";
@@ -27,6 +28,7 @@ import { ContactNameClaimed } from "../src/Contact/ContactNameClaimed.event.ts";
 import { ContactCreated } from "../src/Contact/CreateContact.command.ts";
 import { Currency } from "../src/Currency.ts";
 import { CurrentAgent } from "../src/CurrentAgent.context.ts";
+import { CurrentEmail } from "../src/CurrentEmail.context.ts";
 import { CurrentTimeZone } from "../src/CurrentTimeZone.context.ts";
 import { CurrentUser } from "../src/CurrentUser.context.ts";
 import { Debt } from "../src/Debt/Debt.aggregate.ts";
@@ -45,6 +47,7 @@ import { goalNameClaimId } from "../src/Goal/GoalNameClaim.id.ts";
 import { GoalNameClaimed } from "../src/Goal/GoalNameClaimed.event.ts";
 import { GoalUsedInAccount } from "../src/Goal/GoalUsedInAccount.event.ts";
 import { UserId } from "../src/User.id.ts";
+import { FakePeople } from "./FakePeople.ts";
 import { FakeRateSource } from "./FakeRateSource.ts";
 import { MemoryEntryStore } from "./MemoryEntryStore.ts";
 import { MemoryHistoryStore } from "./MemoryHistoryStore.ts";
@@ -52,7 +55,7 @@ import { MemoryRateStore } from "./MemoryRateStore.ts";
 
 export const handlersWith = (source: ReturnType<typeof FakeRateSource>) =>
   BuckitHandlers.pipe(
-    Layer.provide([MemoryEntryStore, MemoryHistoryStore, MemoryRateStore, source]),
+    Layer.provide([MemoryEntryStore, MemoryHistoryStore, MemoryRateStore, FakePeople, source]),
   );
 
 /** The handlers for a story that never asks for exchange rates. */
@@ -60,6 +63,7 @@ export const handlers = handlersWith(FakeRateSource());
 
 export const ana = UserId.make("user-ana");
 export const ben = UserId.make("user-ben");
+export const cal = UserId.make("user-cal");
 export const agent = AgentId.make("agent-1");
 export const savings = Account.ref(AccountId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7a01"));
 export const cash = Account.ref(AccountId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7a02"));
@@ -78,6 +82,10 @@ export const otherDebt = Debt.ref(DebtId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7
 export const as = (user: UserId) => Story.provide(CurrentUser, user);
 export const throughAgent = Story.provide(CurrentAgent, agent);
 export const noTimeZone = Story.provide(CurrentTimeZone, null);
+/** Whether the user is on the bucket or goal that they take money from. */
+export const onPurpose = Story.provide(CanUsePurpose, true);
+export const notOnPurpose = Story.provide(CanUsePurpose, false);
+export const withEmail = (email: string) => Story.provide(CurrentEmail, email);
 
 export const opened = {
   ownerId: ana,

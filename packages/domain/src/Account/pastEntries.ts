@@ -3,6 +3,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
 import { CalendarDate } from "../CalendarDate.ts";
+import { UserId } from "../User.id.ts";
 import { PastChange } from "./earmarks.ts";
 import { EntryId } from "./Entry.id.ts";
 
@@ -13,6 +14,8 @@ export const PastEntry = Schema.Struct({
   /** What it did to a second bucket or goal, for an earmark move or the reversal of one. */
   otherEarmark: Schema.optionalKey(PastChange),
   date: CalendarDate,
+  /** Who made it. Missing when it was the user who opened the account. */
+  madeBy: Schema.optionalKey(UserId),
   /** The ID of its other side, for a transfer or the reversal of one. */
   otherEntryId: Schema.optionalKey(EntryId),
   /** The ID of the debt's own entry, for one that lent, borrowed or paid back money, or reversed that. */

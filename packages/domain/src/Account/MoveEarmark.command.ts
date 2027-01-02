@@ -12,19 +12,21 @@ import { GoalIsAchieved } from "../Goal/GoalIsAchieved.rejection.ts";
 import { GoalNotFound } from "../Goal/GoalNotFound.rejection.ts";
 import { GoalUsedInAccount } from "../Goal/GoalUsedInAccount.event.ts";
 import { NotOnePurpose } from "../NotOnePurpose.rejection.ts";
+import { NotOwner } from "../NotOwner.rejection.ts";
 import { purposeFields } from "../Purpose.ts";
 import { recordedReply } from "../recorded.ts";
 import { Session } from "../Session.middleware.ts";
 import { UserTimeZone } from "../UserTimeZone.middleware.ts";
 import { earmarkedFields } from "./earmarks.ts";
+import { partsField } from "./parts.ts";
 import { recordMoneyInput, recordMoneyRejects } from "./recordMoney.ts";
-import { EarmarkExceeded } from "./ReleaseEarmark.command.ts";
+import { EarmarkExceeded, setAsideBy } from "./ReleaseEarmark.command.ts";
 
 const PurposeAfter = Schema.Struct({ ...purposeFields, heldAfter: earmarkedFields.heldAfter });
 
 export class EarmarkMoved extends Domain.Event("EarmarkMoved", {
   amount: Amount,
-  from: PurposeAfter,
+  from: Schema.Struct({ ...PurposeAfter.fields, ...partsField }),
   to: PurposeAfter,
   ...entryFields,
 }) {}
@@ -45,11 +47,13 @@ export class MoveEarmark extends Domain.Command(
       fromGoalId: Schema.optionalKey(GoalId),
       toBucketId: Schema.optionalKey(BucketId),
       toGoalId: Schema.optionalKey(GoalId),
+      setAsideBy,
     },
     events: [EarmarkMoved, BucketUsedInAccount, GoalUsedInAccount],
     rejects: [
       ...recordMoneyRejects,
       NotOnePurpose,
+      NotOwner,
       BucketNotFound,
       BucketIsClosed,
       GoalNotFound,
@@ -62,6 +66,6 @@ export class MoveEarmark extends Domain.Command(
   },
   {
     description:
-      "Change what earmarked money in an account is for, by moving it from one bucket or goal to another. The money stays in the account, and unallocated funds stay the same.",
+      "Change what earmarked money in an account is for, by moving it from one bucket or goal to another. The money stays in the account, and unallocated funds stay the same. What was moved is then set aside by the user.",
   },
 ) {}

@@ -18,6 +18,7 @@ import {
   fetchAgentDocument,
   hashToken,
   knownAgents,
+  peopleNamed,
 } from "./ConnectedAgents.ts";
 import { addressBinding } from "./Hosting.ts";
 
@@ -103,6 +104,8 @@ const makeAuth = Effect.gen(function* () {
   );
 
   return {
+    /** Where this server is reached. */
+    address: new URL(address).origin,
     /** Answers everything about signing in and connecting an agent. */
     fetch: auth.fetch,
     /** Where an agent finds out how to ask for access. */
@@ -127,6 +130,9 @@ const makeAuth = Effect.gen(function* () {
           error.statusCode === 401 ? Effect.succeed(undefined) : Effect.die(error),
         ),
       ),
+    /** Who the users with these IDs are. One that doesn't exist is left out. */
+    peopleNamed: (userIds: ReadonlyArray<UserId>) =>
+      Effect.flatMap(database, (adapter) => Effect.promise(() => peopleNamed(adapter, userIds))),
     /** The names of agents by their IDs, revoked ones included. One without a name is left out. */
     agentNamesOf: (agentIds: ReadonlyArray<AgentId>) =>
       Effect.flatMap(database, (adapter) => Effect.promise(() => agentNamesOf(adapter, agentIds))),

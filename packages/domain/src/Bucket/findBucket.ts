@@ -1,17 +1,25 @@
 import { matchingName } from "../Name.ts";
+import type { Person } from "../People.ts";
+import { ownerOf } from "../Sharing/shownPeople.ts";
+import type { UserId } from "../User.id.ts";
 import { BucketNotFound } from "./BucketNotFound.rejection.ts";
-import type { OwnedBucket } from "./OwnedBuckets.view.ts";
+import type { BucketSummaryState } from "./BucketSummary.view.ts";
 import { SeveralBucketsMatch } from "./SeveralBucketsMatch.rejection.ts";
 
-type Owned = typeof OwnedBucket.Type;
-
-const idAndName = ({ bucketId, name }: Owned) => ({ bucketId, name });
+type Summary = typeof BucketSummaryState.Type;
 
 /** The one bucket with this whole name or ID, or why there isn't one. */
 export const findBucket = (
-  buckets: ReadonlyArray<Owned>,
+  buckets: ReadonlyArray<Summary>,
   bucket: string,
-): Owned | BucketNotFound | SeveralBucketsMatch => {
+  userId: UserId,
+  people: ReadonlyArray<typeof Person.Type>,
+): Summary | BucketNotFound | SeveralBucketsMatch => {
+  const idAndName = (one: Summary) => ({
+    bucketId: one.bucketId,
+    name: one.name,
+    ...ownerOf(one, userId, people),
+  });
   const { matches, similar } = matchingName(buckets, ({ bucketId }) => bucketId, bucket);
   const [match, ...others] = matches;
   if (match === undefined) {

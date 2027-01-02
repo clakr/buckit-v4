@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { GoalRenaming } from "../src/Goal/GoalRenaming.decision.ts";
+import { isOn } from "../src/Sharing/members.ts";
 
 it.effect(
   "renaming a goal always keeps its rules",
@@ -10,6 +11,7 @@ it.effect(
     Effect.gen(function* () {
       const report = yield* Prove.decisionReport(GoalRenaming, {
         source: "src/Goal/GoalRenaming.decision.ts",
+        opaque: [isOn],
       });
       const verdicts = [report.schema, ...report.rules.map(({ verdict }) => verdict)];
       const kept = verdicts.every(({ _tag }) => _tag === "Proved");

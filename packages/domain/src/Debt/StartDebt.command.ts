@@ -7,6 +7,7 @@ import { ContactId } from "../Contact/Contact.id.ts";
 import { ContactNotFound } from "../Contact/ContactNotFound.rejection.ts";
 import { entryFields, entryInput } from "../Entry.ts";
 import { unitFields } from "../perCurrency.ts";
+import { PurposeAccess } from "../PurposeAccess.middleware.ts";
 import { Session } from "../Session.middleware.ts";
 import { UnknownCurrency } from "../UnknownCurrency.rejection.ts";
 import { UserId } from "../User.id.ts";
@@ -48,7 +49,7 @@ export class DebtAlreadyExists extends Domain.Rejection(
 export class StartDebt extends Domain.Command(
   "StartDebt",
   {
-    middleware: [Session, UserTimeZone],
+    middleware: [Session, UserTimeZone, PurposeAccess],
     input: {
       debtId: DebtId.annotate({
         description: "A new lowercase UUID for the debt. Send the same one again when retrying.",

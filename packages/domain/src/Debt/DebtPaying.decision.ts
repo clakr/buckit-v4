@@ -8,6 +8,7 @@ import { MoneyOutRecorded } from "../Account/RecordMoneyOut.command.ts";
 import { whole } from "../Amount.ts";
 import { amountRefusal } from "../amountRefusal.ts";
 import { todayFor } from "../CalendarDate.ts";
+import { CanUsePurpose } from "../CanUsePurpose.context.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentTimeZone } from "../CurrentTimeZone.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
@@ -47,7 +48,7 @@ export class DebtPaying extends Domain.Decision(PayDebt, {
     const moved = movedThrough(account.state, cmd.account, cmd, {
       debt: own,
       leaves,
-      userId,
+      spender: { userId, canUsePurpose: yield* CanUsePurpose },
       today,
     });
     if (moved._tag !== "Moved") return yield* moved;

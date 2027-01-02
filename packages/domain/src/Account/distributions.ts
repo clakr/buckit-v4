@@ -4,8 +4,10 @@ import * as Schema from "effect/Schema";
 import { CalendarDate } from "../CalendarDate.ts";
 import type { MoneyDistributed } from "../Distribution/DistributeMoney.command.ts";
 import { type Purpose, purposeOf } from "../Purpose.ts";
+import { UserId } from "../User.id.ts";
 import { DebtSide } from "./debtSide.ts";
 import { changeIn, type Earmarks, PastChange, withHeld } from "./earmarks.ts";
+import { withParts } from "./parts.ts";
 
 /** What an account remembers of a distribution, or of the reversal of one, which is final. */
 export const PastDistribution = Schema.Union([
@@ -13,6 +15,8 @@ export const PastDistribution = Schema.Union([
     date: CalendarDate,
     earmarks: Schema.Array(PastChange),
     debts: Schema.Array(DebtSide),
+    /** Who made it. Missing when it was the user who opened the account. */
+    madeBy: Schema.optionalKey(UserId),
     /** The place of its reversal. */
     reversedBy: Schema.optionalKey(Schema.String),
   }),
@@ -26,30 +30,30 @@ export const PastDistribution = Schema.Union([
 export const PastDistributions = Schema.HashMap(Schema.String, PastDistribution);
 type PastDistributions = typeof PastDistributions.Type;
 
-/** What an account remembers in a place. Accounts stored before there were distributions have none. */
+/** What an account remembers in a place. */
 export const pastDistribution = (
-  distributions: PastDistributions | undefined,
+  distributions: PastDistributions,
   place: string,
 ): typeof PastDistribution.Type | undefined =>
-  distributions === undefined
-    ? undefined
-    : Option.getOrUndefined(HashMap.get(distributions, place));
+  Option.getOrUndefined(HashMap.get(distributions, place));
+
+export const isDistribution = (distributions: PastDistributions, place: string): boolean =>
+  HashMap.has(distributions, place);
 
 export const withDistribution = (
-  distributions: PastDistributions | undefined,
+  distributions: PastDistributions,
   place: string,
   distribution: typeof PastDistribution.Type,
-): PastDistributions =>
-  HashMap.set(distributions ?? HashMap.empty<string, typeof distribution>(), place, distribution);
+): PastDistributions => HashMap.set(distributions, place, distribution);
 
 /** What an account remembers of a distribution that it records: the lines that did something. */
-export const pastDistributionOf = ({
-  date,
-  earmarks,
-  debts,
-}: MoneyDistributed): typeof PastDistribution.Type => ({
+export const pastDistributionOf = (
+  { date, earmarks, debts, userId }: MoneyDistributed,
+  openerId: UserId,
+): typeof PastDistribution.Type => ({
   _tag: "Distribution",
   date,
+  ...(userId === openerId ? {} : { madeBy: userId }),
   earmarks: earmarks.flatMap((line) =>
     line.amount === 0 ? [] : [changeIn({ ...purposeOf(line), change: line.amount })],
   ),
@@ -60,7 +64,7 @@ export const pastDistributionOf = ({
 
 /** The distributions once the one in a place was reversed by the entry in another. */
 export const withDistributionReversed = (
-  distributions: PastDistributions | undefined,
+  distributions: PastDistributions,
   place: string,
   reversedBy: string,
 ): PastDistributions => {
@@ -77,3 +81,17 @@ export const withAllHeld = (
   earmarks: Earmarks,
   changed: ReadonlyArray<Purpose & { readonly heldAfter: number }>,
 ): Earmarks => changed.reduce((held, one) => withHeld(held, one, one.heldAfter), earmarks);
+
+/** What the others hold of them then. */
+export const withAllParts = (
+  account: Parameters<typeof withParts>[0],
+  changed: ReadonlyArray<
+    Purpose & Pick<Parameters<typeof withParts>[1], "parts"> & { readonly change: number }
+  >,
+  userId: UserId,
+) =>
+  changed.reduce(
+    (others, { change, parts, ...purpose }) =>
+      withParts({ ...account, others }, { purpose, change, parts, userId }),
+    account.others,
+  );

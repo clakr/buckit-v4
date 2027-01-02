@@ -2,11 +2,10 @@ import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { EntryIndex } from "../Account/EntryIndex.projection.ts";
-import { OwnedAccounts, sortedAccounts } from "../Account/OwnedAccounts.view.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { histories } from "../History/History.projection.ts";
 import { Session } from "../Session.middleware.ts";
-import { OwnedBuckets, sortedBuckets } from "./OwnedBuckets.view.ts";
+import { reader, usableViews } from "../Sharing/reader.ts";
 import { ShownBucket, shownBucket } from "./shownBucket.ts";
 
 export class BucketList extends Domain.Query(
@@ -21,24 +20,23 @@ export class BucketList extends Domain.Query(
     success: Schema.Array(ShownBucket),
     // Writes about buckets are followed by this list, so it also waits until the releases of a
     // closing can be listed and a backup would hold what was written.
-    waitsFor: [OwnedBuckets, OwnedAccounts, EntryIndex, ...histories],
+    waitsFor: [...usableViews, EntryIndex, ...histories],
   },
   {
     description:
-      "The user's own open buckets, each with what it holds per account and currency, in alphabetical order. Closed ones can be included.",
+      "The open buckets that the user owns or is a member of, each with what it holds per account and currency, in alphabetical order. Closed ones can be included.",
   },
 ) {}
 
 export const BucketListLive = BucketList.toLayer(
   Effect.gen(function* () {
-    const buckets = yield* OwnedBuckets;
-    const accounts = yield* OwnedAccounts;
+    const { everythingOf } = yield* reader;
     return Effect.fn(function* ({ includeClosed = false }) {
       const userId = yield* CurrentUser;
-      const owned = sortedAccounts(yield* accounts.get(userId).pipe(Effect.orDie));
-      return sortedBuckets(yield* buckets.get(userId).pipe(Effect.orDie))
+      const usable = yield* everythingOf(userId);
+      return usable.buckets
         .filter(({ closed }) => includeClosed || !closed)
-        .map((bucket) => shownBucket(bucket, owned));
+        .map((bucket) => shownBucket(bucket, usable, userId));
     });
   }),
 );

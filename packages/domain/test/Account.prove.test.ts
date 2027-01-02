@@ -2,17 +2,28 @@ import * as Prove from "@alchemy.run/domain/Prove";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { Account } from "../src/Account/Account.aggregate.ts";
+import {
+  Account,
+  madeBy,
+  earmarkReversal,
+  partOf,
+  makerOf,
+  canReverse,
+} from "../src/Account/Account.aggregate.ts";
 import { AccountOpening } from "../src/Account/AccountOpening.decision.ts";
-import { isClosedIn, withClosed, withHeld } from "../src/Account/earmarks.ts";
+import { isDistribution } from "../src/Account/distributions.ts";
+import { isClosedIn, withClosed, withHeld, leftAfter, changeIn } from "../src/Account/earmarks.ts";
+import { withParts, isOwnEnough, partsTaken } from "../src/Account/parts.ts";
 import { withPastEntry, withReversal } from "../src/Account/pastEntries.ts";
 import { earliestToday, latestToday } from "../src/CalendarDate.ts";
 import { decimalsOf, isCurrency } from "../src/Currency.ts";
+import { isOn } from "../src/Sharing/members.ts";
 
 const proving = Prove.report(Account, {
   source: "src/Account/Account.aggregate.ts",
   decisions: [{ decision: AccountOpening, source: "src/Account/AccountOpening.decision.ts" }],
   opaque: [
+    isDistribution,
     earliestToday,
     latestToday,
     decimalsOf,
@@ -22,6 +33,17 @@ const proving = Prove.report(Account, {
     withHeld,
     isClosedIn,
     withClosed,
+    isOn,
+    withParts,
+    leftAfter,
+    madeBy,
+    changeIn,
+    isOwnEnough,
+    partsTaken,
+    earmarkReversal,
+    partOf,
+    makerOf,
+    canReverse,
   ],
 });
 

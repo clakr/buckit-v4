@@ -4,6 +4,7 @@ import { MoneyInRecorded } from "../Account/RecordMoneyIn.command.ts";
 import { MoneyOutRecorded } from "../Account/RecordMoneyOut.command.ts";
 import { Amount } from "../Amount.ts";
 import { entryFields, entryInput } from "../Entry.ts";
+import { PurposeAccess } from "../PurposeAccess.middleware.ts";
 import { Session } from "../Session.middleware.ts";
 import { UserId } from "../User.id.ts";
 import { UserTimeZone } from "../UserTimeZone.middleware.ts";
@@ -41,7 +42,7 @@ export class OutstandingExceeded extends Domain.Rejection(
 export class PayDebt extends Domain.Command(
   "PayDebt",
   {
-    middleware: [Session, UserTimeZone],
+    middleware: [Session, UserTimeZone, PurposeAccess],
     input: {
       debtId: DebtId,
       amount: debtAmountInput,

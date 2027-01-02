@@ -56,6 +56,7 @@ import {
   savings,
   throughAgent,
   tithes,
+  onPurpose,
 } from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
@@ -78,7 +79,13 @@ const freed = new GoalNameFreed({ goalId });
 const abandonedHere = new GoalAbandonedInAccount({ goalId });
 const released = (amount: number) =>
   new EarmarkReleased({ ...entry, goalId, amount, heldAfter: 0, earmarkedAfter: 0, date: today });
-const anaAsks = [...at("2026-01-20T08:00:00Z"), as(ana), throughAgent, noTimeZone] as const;
+const anaAsks = [
+  ...at("2026-01-20T08:00:00Z"),
+  as(ana),
+  throughAgent,
+  noTimeZone,
+  onPurpose,
+] as const;
 const givenHouse = [
   ...given(savings, new AccountOpened(opened)),
   ...givenHouseInSavings,

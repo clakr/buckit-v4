@@ -3,7 +3,8 @@ import * as Effect from "effect/Effect";
 import { Account } from "../Account/Account.aggregate.ts";
 import { EarmarkReleased } from "../Account/EarmarkReleased.event.ts";
 import { heldFor } from "../Account/earmarks.ts";
-import { areSameAccounts, releaseRefusal } from "../Account/usedAccounts.ts";
+import { isOwnEnough, partsTaken } from "../Account/parts.ts";
+import { areSameAccounts, canRelease, whyNotReleased } from "../Account/usedAccounts.ts";
 import { todayFor } from "../CalendarDate.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentTimeZone } from "../CurrentTimeZone.context.ts";
@@ -35,7 +36,7 @@ export class BucketClosing extends Domain.Decision(CloseBucket, {
     const agentId = yield* CurrentAgent;
     if (cmd.ownerId !== userId) return yield* new NotOwner();
     const own = ownBucket(bucket.state, bucket.id, userId);
-    if (own._tag === "BucketNotFound") return yield* own;
+    if (own._tag === "BucketNotFound" || own._tag === "NotOwner") return yield* own;
     // Checked for a closed bucket too: a repeated request is recognised only when it names the same
     // accounts as the first time, and this refusal is how its sender gets them.
     const used = bucket.state._tag === "Uncreated" ? [] : bucket.state.accounts;
@@ -65,12 +66,10 @@ export class BucketClosing extends Domain.Decision(CloseBucket, {
           accountIds: holding.map(({ account }) => account.id),
         });
       }
-      const refusal = releaseRefusal(
-        date,
-        holding.map(({ state }) => state.opened),
-        todayFor(yield* CurrentTimeZone, now),
-      );
-      if (refusal !== undefined) return yield* refusal;
+      const openings = holding.map(({ state }) => state.opened);
+      const today = todayFor(yield* CurrentTimeZone, now);
+      if (!canRelease(date, openings, today))
+        return yield* Effect.fail(whyNotReleased(date, openings, today));
     }
     return [
       ...open.flatMap(({ account, state, held }) => [
@@ -81,6 +80,9 @@ export class BucketClosing extends Domain.Decision(CloseBucket, {
                 new EarmarkReleased({
                   bucketId: bucket.id,
                   amount: held,
+                  ...(isOwnEnough(state, { bucketId: bucket.id }, held, userId, held)
+                    ? {}
+                    : { parts: partsTaken(state, { bucketId: bucket.id }, held, userId, held) }),
                   heldAfter: 0,
                   earmarkedAfter: state.earmarked - held,
                   ...entryOf({ date }, userId, agentId),

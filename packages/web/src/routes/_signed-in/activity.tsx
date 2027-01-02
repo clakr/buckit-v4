@@ -75,7 +75,8 @@ function Activity() {
                 </TableCell>
                 <TableCell>{entry.date !== undefined && shownDate(entry.date)}</TableCell>
                 <TableCell>
-                  {entry.userId === user.id ? "You" : entry.userId}, with {entry.agentName}
+                  {entry.userId === user.id ? "You" : (entry.madeBy?.name ?? entry.userId)}, with{" "}
+                  {entry.agentName}
                 </TableCell>
                 <TableCell>{entry.note}</TableCell>
                 <TableCell>{entry.entryId}</TableCell>

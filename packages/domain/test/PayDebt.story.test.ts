@@ -42,6 +42,7 @@ import {
   startedDebt,
   throughAgent,
   tithes,
+  onPurpose,
 } from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
@@ -57,7 +58,7 @@ const givenDebt = (change: Partial<DebtStarted> = {}) =>
     Story.given(firstDebt, new DebtStarted({ ...startedDebt, ...change })),
   ] as const;
 const givenSavings = given(savings, new AccountOpened(opened));
-const anaAsks = [as(ana), throughAgent, noTimeZone] as const;
+const anaAsks = [as(ana), throughAgent, noTimeZone, onPurpose] as const;
 
 const pay = { debtId: firstDebt.id, amount: 30_000, date };
 const paid = {
@@ -318,6 +319,7 @@ it.effect("nobody can pay, write off or read another user's debt", () =>
     as(ben),
     throughAgent,
     noTimeZone,
+    onPurpose,
     Story.when(new PayDebt(pay)),
     Story.rejected(new DebtNotFound({ debtId: firstDebt.id })),
     Story.when(new WriteOffDebt({ debtId: firstDebt.id, date })),

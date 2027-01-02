@@ -54,6 +54,7 @@ import {
   tithes,
   trip,
   usedIn,
+  onPurpose,
 } from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
@@ -71,7 +72,7 @@ const givenBuckets = [
   ...givenBucket(trip, new BucketCreated({ ...created, name: "Trip" })),
 ] as const;
 const givenAll = [...givenBuckets, ...given(savings, new AccountOpened(opened))] as const;
-const anaAsks = [as(ana), throughAgent, noTimeZone] as const;
+const anaAsks = [as(ana), throughAgent, noTimeZone, onPurpose] as const;
 
 const setAside = {
   ...entry,
@@ -627,6 +628,7 @@ for (const [kind, Command, Recorded, after] of [
       as(ben),
       throughAgent,
       noTimeZone,
+      onPurpose,
       ...[savings.id, cash.id].flatMap((accountId) => [
         Story.when(new Command({ ...request, accountId })),
         Story.rejected(new AccountNotFound({ account: accountId, similar: [] })),

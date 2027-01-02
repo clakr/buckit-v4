@@ -21,6 +21,7 @@ import {
   savings,
   throughAgent,
   noTimeZone,
+  onPurpose,
 } from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
@@ -59,6 +60,7 @@ it.effect("an entry shows its account, user, agent, dates and note", () =>
     as(ana),
     throughAgent,
     noTimeZone,
+    onPurpose,
     Story.when(
       new RecordMoneyOut({
         accountId: savings.id,

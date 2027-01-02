@@ -7,6 +7,19 @@ import { isCurrency } from "../Currency.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentTimeZone } from "../CurrentTimeZone.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
+import { NotOwner } from "../NotOwner.rejection.ts";
+import {
+  isOn,
+  membersField,
+  notShared,
+  sharingFields,
+  withInvitationEnded,
+  withInvited,
+  withJoined,
+  withLeft,
+  withNewOwner,
+} from "../Sharing/members.ts";
+import { sharingEvents } from "../Sharing/sharingEvents.ts";
 import { UnknownCurrency } from "../UnknownCurrency.rejection.ts";
 import { UserId } from "../User.id.ts";
 import { GoalAbandoned } from "./AbandonGoal.command.ts";
@@ -25,21 +38,35 @@ const GoalState = Schema.Union([
   Schema.TaggedStruct("Uncreated", {}),
   Schema.TaggedStruct("Open", {
     ownerId: UserId,
+    ...sharingFields,
     name: Schema.String,
     target: Target,
     deadline: CalendarDate,
     accounts: UsedIn,
   }),
-  Schema.TaggedStruct("Achieved", { ownerId: UserId, accounts: UsedIn }),
-  Schema.TaggedStruct("Abandoned", { ownerId: UserId, accounts: UsedIn }),
+  Schema.TaggedStruct("Achieved", { ownerId: UserId, ...sharingFields, accounts: UsedIn }),
+  Schema.TaggedStruct("Abandoned", { ownerId: UserId, ...membersField, accounts: UsedIn }),
 ]);
 
-/** The user's own goal that can hold money, open or achieved, or why they have none here. */
-export const ownGoal = (goal: typeof GoalState.Type, goalId: GoalId, userId: UserId) => {
-  if (goal._tag === "Uncreated" || goal.ownerId !== userId) {
+/** The goal that the user is on and that can hold money, open or achieved, or why they have none here. */
+export const usableGoal = (goal: typeof GoalState.Type, goalId: GoalId, userId: UserId) => {
+  if (goal._tag === "Uncreated" || !isOn(goal, userId)) {
     return new GoalNotFound({ goal: goalId, similar: [] });
   }
   return goal._tag === "Abandoned" ? new GoalIsAbandoned({ goalId }) : goal;
+};
+
+/** The open goal that the user is on, as its owner or a member, or why they have none here. */
+export const usableOpenGoal = (goal: typeof GoalState.Type, goalId: GoalId, userId: UserId) => {
+  const shared = usableGoal(goal, goalId, userId);
+  return shared._tag === "Achieved" ? new GoalIsAchieved({ goalId }) : shared;
+};
+
+/** The user's own goal that can hold money, open or achieved, or why they have none here. */
+export const ownGoal = (goal: typeof GoalState.Type, goalId: GoalId, userId: UserId) => {
+  const shared = usableGoal(goal, goalId, userId);
+  if (goal._tag === "Uncreated" || shared._tag === "GoalNotFound") return shared;
+  return goal.ownerId === userId ? shared : new NotOwner();
 };
 
 /** The user's own open goal, or why they have none here. */
@@ -54,7 +81,14 @@ export class Goal extends Domain.Aggregate("Goal", {
   state: GoalState,
   initial: { _tag: "Uncreated" },
   commands: [ChangeGoal],
-  events: [GoalCreated, GoalRenamed, GoalUsedInAccount, GoalAchieved, GoalAbandoned],
+  events: [
+    GoalCreated,
+    GoalRenamed,
+    GoalUsedInAccount,
+    GoalAchieved,
+    GoalAbandoned,
+    ...sharingEvents,
+  ],
   keyOf: (cmd) => cmd.goalId,
   decide: {
     ChangeGoal: Effect.fn(function* (state, cmd, { now }) {
@@ -88,6 +122,7 @@ export class Goal extends Domain.Aggregate("Goal", {
       target: e.target,
       deadline: e.deadline,
       accounts: [],
+      ...notShared,
     }),
     GoalRenamed: (s, e) => (s._tag === "Open" ? { ...s, name: e.name } : s),
     GoalChanged: (s, e) =>
@@ -98,12 +133,32 @@ export class Goal extends Domain.Aggregate("Goal", {
         : s,
     GoalAchieved: (s) =>
       s._tag === "Open"
-        ? { _tag: "Achieved" as const, ownerId: s.ownerId, accounts: s.accounts }
+        ? {
+            _tag: "Achieved" as const,
+            ownerId: s.ownerId,
+            members: s.members,
+            invited: s.invited,
+            accounts: s.accounts,
+          }
         : s,
     GoalAbandoned: (s) =>
       s._tag === "Open"
-        ? { _tag: "Abandoned" as const, ownerId: s.ownerId, accounts: s.accounts }
+        ? {
+            _tag: "Abandoned" as const,
+            ownerId: s.ownerId,
+            members: s.members,
+            accounts: s.accounts,
+          }
         : s,
+    MemberInvited: (s, e) => (s._tag === "Open" || s._tag === "Achieved" ? withInvited(s, e) : s),
+    InvitationCancelled: (s, e) =>
+      s._tag === "Open" || s._tag === "Achieved" ? withInvitationEnded(s, e) : s,
+    InvitationDeclined: (s, e) =>
+      s._tag === "Open" || s._tag === "Achieved" ? withInvitationEnded(s, e) : s,
+    MemberJoined: (s, e) => (s._tag === "Open" || s._tag === "Achieved" ? withJoined(s, e) : s),
+    MemberLeft: (s, e) => (s._tag === "Open" || s._tag === "Achieved" ? withLeft(s, e) : s),
+    OwnershipHandedOver: (s, e) =>
+      s._tag === "Open" || s._tag === "Achieved" ? withNewOwner(s, e) : s,
   },
   transitions: {
     AnAchievedGoalStaysAchieved: ({ before, after }) =>

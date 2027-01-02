@@ -6,6 +6,7 @@ import { entryFields } from "../Entry.ts";
 import { GoalIsAbandoned } from "../Goal/GoalIsAbandoned.rejection.ts";
 import { NotOnePurpose } from "../NotOnePurpose.rejection.ts";
 import { purposeFields } from "../Purpose.ts";
+import { PurposeAccess } from "../PurposeAccess.middleware.ts";
 import { Session } from "../Session.middleware.ts";
 import { UserTimeZone } from "../UserTimeZone.middleware.ts";
 import { Covered } from "./covered.ts";
@@ -35,7 +36,7 @@ export class BalanceExceeded extends Domain.Rejection(
 export class RecordMoneyOut extends Domain.Command(
   "RecordMoneyOut",
   {
-    middleware: [Session, UserTimeZone],
+    middleware: [Session, UserTimeZone, PurposeAccess],
     input: {
       ...recordMoneyInput,
       ...purposeFields,
@@ -52,6 +53,6 @@ export class RecordMoneyOut extends Domain.Command(
   },
   {
     description:
-      "Record money that left an account to somewhere outside buckit, such as a purchase. It can name the bucket or goal it was for, which then holds that much less in the account. What that doesn't hold there comes from unallocated funds, as does everything when neither is named, or when it is a closed bucket or an abandoned goal that was never used in this account. What was spent from a goal still counts towards its progress. Money out that exceeds unallocated funds is still recorded, and leaves the account over-earmarked: ask the user which earmarks to release.",
+      "Record money that left an account to somewhere outside buckit, such as a purchase. It can name the bucket or goal it was for, which then holds that much less in the account. What that doesn't hold there comes from unallocated funds, as does everything when neither is named, or when it is a closed bucket or an abandoned goal that was never used in this account. In a shared account, a bucket or goal that the user is on covers it with everything it holds there, first with what the user set aside. What was spent from a goal still counts towards its progress. Money out that exceeds unallocated funds is still recorded, and leaves the account over-earmarked: ask the user which earmarks to release.",
   },
 ) {}

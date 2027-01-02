@@ -10,6 +10,7 @@ import { DebtSide } from "./debtSide.ts";
 import { EarmarkReversal, notTakenBack } from "./earmarks.ts";
 import { EntryId } from "./Entry.id.ts";
 import { EntryIsDistribution } from "./EntryIsDistribution.rejection.ts";
+import { NotMakerOrOwner } from "./NotMakerOrOwner.rejection.ts";
 import { OtherSide } from "./otherSide.ts";
 
 export class EntryReversed extends Domain.Event("EntryReversed", {
@@ -56,7 +57,7 @@ export class EntryIsForDebt extends Domain.Rejection(
   { entryId: EntryId, debtEntryId: EntryId },
   {
     description:
-      "The entry lent, borrowed or paid back money, or reversed that. It is reversed only together with the debt's own entry, whose ID is returned: reverse that one with reverse_debt_entry.",
+      "The entry lent, borrowed or paid back money, or reversed that. It is reversed only together with the debt's own entry, whose ID is returned: reverse that one with reverse_debt_entry. On a shared account, only the user whose debt it is can.",
   },
 ) {}
 
@@ -72,6 +73,7 @@ export class ReverseEntry extends Domain.Command(
     rejects: [
       EntryNotFound,
       AccountIsClosed,
+      NotMakerOrOwner,
       EntryIsTransfer,
       EntryIsForDebt,
       EntryIsDistribution,

@@ -12,10 +12,11 @@ import { Goal } from "../Goal/Goal.aggregate.ts";
 import { GoalUsedInAccount } from "../Goal/GoalUsedInAccount.event.ts";
 import { purposeOf } from "../Purpose.ts";
 import { noteOf, recorded } from "../recorded.ts";
+import { isOn } from "../Sharing/members.ts";
 import { Account, accountFor } from "./Account.aggregate.ts";
 import { EarmarkMoney, MoneyEarmarked, UnallocatedFundsExceeded } from "./EarmarkMoney.command.ts";
 import { heldWith } from "./earmarks.ts";
-import { bucketNamedBy, goalNamedBy, ownOpenPurpose } from "./ownPurpose.ts";
+import { bucketNamedBy, goalNamedBy, usableOpenPurpose } from "./usablePurpose.ts";
 import { isUsedIn } from "./usedAccounts.ts";
 
 export class Earmarking extends Domain.Decision(EarmarkMoney, {
@@ -32,8 +33,8 @@ export class Earmarking extends Domain.Decision(EarmarkMoney, {
     const state = accountFor(account.state, cmd, userId, today);
     if (state._tag !== "Open") return yield* state;
     const purpose = purposeOf(cmd);
-    const owned = ownOpenPurpose({ buckets, goals }, userId);
-    if (owned._tag !== "Open") return yield* owned;
+    const shared = usableOpenPurpose({ buckets, goals }, userId);
+    if (shared._tag !== "Open") return yield* shared;
     const unallocated = state.balance - state.earmarked;
     if (cmd.amount > unallocated) {
       return yield* new UnallocatedFundsExceeded({ unallocated, amount: cmd.amount });
@@ -48,7 +49,7 @@ export class Earmarking extends Domain.Decision(EarmarkMoney, {
           ...entryOf(cmd, userId, agentId),
         }),
       ),
-      ...(isUsedIn(owned.accounts, account.id)
+      ...(isUsedIn(shared.accounts, account.id)
         ? []
         : [
             ...buckets.map((one) => one.record(new BucketUsedInAccount({ accountId: account.id }))),
@@ -71,12 +72,11 @@ export class Earmarking extends Domain.Decision(EarmarkMoney, {
       after.account.balance === before.account.balance &&
       after.account.earmarked === before.account.earmarked + whole(command.amount) &&
       after.account.earmarked <= after.account.balance,
-    AnEarmarkIsForAnOpenBucketOrGoalOfTheUser: Effect.fn(function* ({ before }) {
+    AnEarmarkIsForAnOpenBucketOrGoalThatTheUserIsOn: Effect.fn(function* ({ before }) {
       const userId = yield* CurrentUser;
       const purposes = [...before.buckets, ...before.goals];
       return (
-        purposes.length === 1 &&
-        purposes.every((one) => one._tag === "Open" && one.ownerId === userId)
+        purposes.length === 1 && purposes.every((one) => one._tag === "Open" && isOn(one, userId))
       );
     }),
   },

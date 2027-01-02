@@ -2,9 +2,15 @@ import * as Prove from "@alchemy.run/domain/Prove";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { areExact } from "../src/Account/Account.aggregate.ts";
-import { withAllHeld, withDistributionReversed } from "../src/Account/distributions.ts";
+import { areExact, madeBy, makerOf, canReverse } from "../src/Account/Account.aggregate.ts";
+import {
+  withAllHeld,
+  withDistributionReversed,
+  withAllParts,
+} from "../src/Account/distributions.ts";
+import { leftAfter, changeIn } from "../src/Account/earmarks.ts";
 import { accountIdOf } from "../src/Account/Entry.id.ts";
+import { withParts } from "../src/Account/parts.ts";
 import { withPastEntry, withReversal } from "../src/Account/pastEntries.ts";
 import { DistributionReversal } from "../src/Distribution/DistributionReversal.decision.ts";
 import {
@@ -17,6 +23,7 @@ import {
   paymentOn,
   takenBackFrom,
 } from "../src/Distribution/reversal.ts";
+import { isOn } from "../src/Sharing/members.ts";
 
 it.effect(
   "reversing a distribution always keeps its rules and the account's",
@@ -39,6 +46,14 @@ it.effect(
           paidBy,
           paymentOn,
           takenBackFrom,
+          isOn,
+          withParts,
+          leftAfter,
+          madeBy,
+          changeIn,
+          makerOf,
+          canReverse,
+          withAllParts,
         ],
       });
       const verdicts = [report.schema, ...report.rules.map(({ verdict }) => verdict)];

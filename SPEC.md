@@ -22,14 +22,22 @@
 ### Sharing
 
 - Things are shared one at a time. There is no household.
-- Members can record and earmark. Only the owner can invite, remove members, rename or close.
-- Everyone on an account sees every earmark's amount and who made it. A bucket or goal they are not a member of appears only as private.
-- Members of a bucket or goal see how much each person set aside, but not the name or balance of an account they are not a member of.
-- Sharing is by the other user's email. The invitation appears in buckit. No email is sent.
-- A new member sees the full history of what they joined.
-- When a member leaves an account, their earmarks in it are released. When a member leaves a bucket or goal, what they set aside from accounts that aren't shared with it is released. Past entries stay.
-- An owner must hand over ownership or close the thing before leaving.
-- An earmark can be reduced by the person who made it or by the account's owner.
+- Sharing is by the other user's email. The invitation appears in buckit, where it waits until it is accepted or declined, in the web app or through an agent, or until the owner cancels it. No email is sent.
+- Members can record and earmark. Only the owner can invite, cancel an invitation, remove members, rename, change, achieve, abandon, close or hand over.
+- People who share something, or once did, see each other's name and email address. Anyone else appears by ID only. Only the owner sees who was invited and didn't join.
+- A new member sees the full history of what they joined. Someone who left no longer sees it, nor its history.
+- A shared account counts in full in the totals of everyone on it.
+- Everyone on an account sees every earmark's amount and how much of it each person set aside. A bucket or goal they are not on appears only as private, with its ID, and so does a debt that isn't theirs. Someone else's note is left out when their entry involves anything private.
+- Members of a bucket or goal see how much each person set aside, but not the name or balance of an account they are not on. Its totals and a goal's progress count that money too.
+- Money out can use all that a shared bucket or goal holds in the account. It takes what the user set aside first, and then what the others did, in the order they are kept. For a bucket or goal the user isn't on, it uses only what they set aside themselves.
+- What someone set aside can be released or moved to another purpose only by themselves or by the account's owner. What the owner moves becomes the owner's. A transfer that names a bucket or goal follows the same rule: a member's takes only what they set aside, and what arrives belongs to who made the transfer.
+- An entry is reversed only by the user who made it or by the account's owner. An entry that is part of a debt is reversed only by the owner of the debt. What it took from each person's part goes back to them, unless they left the account: then it stays unallocated.
+- When a member leaves an account, what they set aside in it is released. When a member leaves a bucket or goal, its money stays only in accounts that someone still on it is on too, and is released in the others. There, a reversal gives nothing back to it until money is earmarked for it again. Past entries stay.
+- When the only person who is still on both a bucket and an account leaves the account, what others who had left the bucket set aside for it stays there, private to them, until they or the account's owner release it.
+- Someone who left a bucket or goal is still listed on it, as someone who left, while an account holds money they set aside for it.
+- Closing a shared bucket, or abandoning a shared goal, releases its money in every account, also in those its owner isn't on.
+- An owner must hand over or close the thing before leaving. Handing over is only to a member, happens at once, and makes the old owner a member. It is refused when the new owner already has something of that type with that name. An achieved goal can be shared, but not handed over.
+- Invitations are in the overview only when there are any.
 
 ### Accounts
 
@@ -100,7 +108,7 @@
 - Writes take effect immediately. Buckit has no approval step.
 - Nothing is deleted. A mistake is reversed by a new entry that points to it.
 - Every entry records the user and the agent that made it, the date it happened and the time it was recorded. A note is optional.
-- Every write carries a request ID. Sending the same write again with it records nothing new. An old request ID with different input for the same account, bucket or goal records nothing, and every write except opening an account refuses it. For another account, bucket or goal it is a new write. One gap comes from the framework: it remembers the request IDs of earmarks, earmark moves, distributions, transfers and their reversals, renames and closings apart from those of other writes on an account, so an ID used for one of those and then for money in, for example, records both. It tells an ID of creating or changing a distribution plan apart only when both writes name the same buckets, goals and debts. It also remembers the ID of a transfer on only one of its two accounts, so an ID used for a transfer and then for something else that involves only one of them, such as an earmark move or a transfer with a third account, can record both. The same goes for closing a bucket, or abandoning a goal, that was used in several accounts. For a debt, it tells an ID apart only for writes of the same sort through the same account, or none: an ID used for starting a debt and then for paying it or writing it off, or for a payment without an account and then for one with it, records both. So does one used for a payment through an account and then for another write on that account.
+- Every write carries a request ID. Sending the same write again with it records nothing new. An old request ID with different input for the same account, bucket or goal records nothing, and every write except opening an account refuses it. For another account, bucket or goal it is a new write. One gap comes from the framework: it remembers the request IDs of earmarks, earmark moves, distributions, transfers and their reversals, renames and closings apart from those of other writes on an account, so an ID used for one of those and then for money in, for example, records both. It remembers the IDs of invitations, answers, leaving and handing over apart from those of other writes too, and the ID of leaving a bucket or goal that was used in accounts isn't recognised at all: sending that again answers that nothing was found. It tells an ID of creating or changing a distribution plan apart only when both writes name the same buckets, goals and debts. It also remembers the ID of a transfer on only one of its two accounts, so an ID used for a transfer and then for something else that involves only one of them, such as an earmark move or a transfer with a third account, can record both. The same goes for closing a bucket, or abandoning a goal, that was used in several accounts. For a debt, it tells an ID apart only for writes of the same sort through the same account, or none: an ID used for starting a debt and then for paying it or writing it off, or for a payment without an account and then for one with it, records both. So does one used for a payment through an account and then for another write on that account.
 
 ### MCP tools
 
@@ -144,7 +152,7 @@
 ## Technical choices
 
 - Domain model: Alchemy Domain (`@alchemy.run/domain`), hosted on Cloudflare.
-- Automated tests are domain stories, plus proofs of the rules a decision must always keep. Rules therefore live in the domain model. Sign-in, the MCP layer and hosting stay thin and are checked by hand. Making a distribution is the one decision without a proof: it involves too many things at once for the prover, so only stories cover it.
+- Automated tests are domain stories, plus proofs of the rules a decision must always keep. Rules therefore live in the domain model. Sign-in, the MCP layer and hosting stay thin and are checked by hand. Two decisions have no proof, because they involve too many things at once for the prover: making a distribution and removing a member. Only stories cover them.
 - `pnpm test` runs the stories. `pnpm prove` runs the proofs, or only those named, on a copy of the domain package. It ends any proof that passes a hard limit, 30 minutes unless `--minutes` says otherwise.
 - A pre-commit hook runs `pnpm check` and `pnpm test`. `pnpm install` sets it up. There is no CI.
 - Record IDs are UUIDs made by the sender, so that a retry can send the same one. An entry is the exception: buckit makes its ID from the ID of its account or debt and the entry's place there, and the request ID covers retries.
@@ -153,6 +161,9 @@
 - An account's state keeps the change and date of each of its entries, and what the entry did to a bucket or goal, so that a correction never depends on the copy. Cloudflare stores that state as one value of at most 2 MB, which limits an account to roughly 15,000 entries if they all involve a bucket or goal, and 33,000 to 45,000 if none do. An entry of a transfer also keeps the ID of its other side, and an earmark move keeps a second bucket or goal. Each takes about as much as the first one does. Distributions are kept apart from the other entries, each with what it did to every bucket, goal and debt. An account stored before there were distributions has none.
 - A bucket or goal remembers every account it was ever used in. Closing a bucket or abandoning a goal names exactly those accounts, or is refused with the right ones, so no earmark can stay behind. Each of them then remembers that it has ended, so that a reversal there gives nothing back to it.
 - Only a plan knows its lines, and only an account knows which debts a distribution paid. A distribution by a plan, or a reversal, that names others is refused with the right ones, and the MCP tool then sends those.
+- An account keeps what each person set aside for a purpose only for people other than the user who opened it. The rest is that user's, also after they handed the account over, so an account from before there was sharing needs no change.
+- An account, a bucket and a goal each keep who they are shared with. Two copies, by user and by email address, tell what a user is a member of and which invitations wait for them.
+- What a user may use of a shared bucket or goal is read just before a write, so a member who is removed at that very moment can still use it once.
 - An account keeps what each bucket and goal holds in one map. A bucket's key there is its ID, as in accounts stored before there were goals. A goal's key is its ID after `goal:`.
 - Currencies come from ISO 4217 List One, published by SIX, without funds and codes that have no minor unit. An account records its currency's number of decimals when it opens, so a later change to the list never changes past amounts.
 - MCP is the first interface built. The server speaks protocol version 2026-07-28 only, which both supported agents use.
@@ -160,7 +171,7 @@
 - `pnpm local start [name]` runs `pnpm dev` in the background until `pnpm local stop`, with data of its own for each name, in `.local`. `pnpm mcp <tool> '<JSON>'` calls one of its tools. It can't reach any other server.
 - This repo's `.mcp.json` and `opencode.json` connect Claude Code and OpenCode to the local server.
 - No other site may show a page of buckit inside its own, so that nobody can be tricked into pressing Approve.
-- The web app reads the same queries as agents do, through routes that take only a session. It uses the domain package for types only, so none of the domain model is sent to the browser.
+- The web app reads the same queries as agents do, through routes that take only a session. The one that answers an invitation also takes only requests from buckit's own pages. It uses the domain package for types only, so none of the domain model is sent to the browser.
 - Web: React, client-rendered, with TanStack Router and Query. Every page except sign-in requires a session. Other TanStack libraries are added when a screen needs them.
 - Sign-in: Better Auth with Google, for the web app and as the OAuth server for MCP. Sign-up is invite-only at first. The invite list is checked at every sign-in and every later request, so taking someone off it ends their access at once, for them and for their agents. Only their session ends. Their records and connected agents are kept, so after being invited again they sign in and everything is there, and their agents carry on. A session ends after seven days without use, and can go on for as long as it is used.
 - A session belongs to the web app, which counts as the agent of anything done with one. MCP doesn't accept a session, only an agent's access token.
@@ -185,7 +196,7 @@
 
 ## Web pages
 
-Overview, accounts, buckets, goals, debts, distributions, activity, settings and connected agents.
+Overview, accounts, buckets, goals, debts, distributions, activity, settings, invitations and connected agents.
 
 ## Build order
 

@@ -2,19 +2,12 @@ import type { ActivityLogEntry } from "@buckit/domain/Activity/ActivityLogEntry"
 import type { Unit } from "@buckit/domain/perCurrency";
 import type { ShownSettings } from "@buckit/domain/Settings/shownSettings";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import { read } from "@/lib/read";
 
 type Entry = typeof ActivityLogEntry.Type;
 type SettingsFields = typeof ShownSettings.Type;
 /** Named, so that a page's type can refer to it without the domain's own types. */
 export interface Settings extends SettingsFields {}
-
-const read = async (address: string) => {
-  const response = await fetch(address);
-  // The session ended while the page was open.
-  if (response.status === 401) window.location.assign("/sign-in");
-  if (!response.ok) throw new Error(`${address} answered with ${response.status}`);
-  return response.json();
-};
 
 export const settingsQuery = queryOptions({
   queryKey: ["settings"],
@@ -70,6 +63,12 @@ export const kindNames: Readonly<Record<Entry["kind"], string>> = {
   distributionPlanClosed: "Distribution plan closed",
   homeCurrenciesSet: "Home currencies set",
   timeZoneSet: "Time zone set",
+  memberInvited: "Member invited",
+  invitationCancelled: "Invitation cancelled",
+  invitationDeclined: "Invitation declined",
+  memberJoined: "Member joined",
+  memberLeft: "Member left",
+  ownershipHandedOver: "Ownership handed over",
 };
 
 const money = (
@@ -96,8 +95,24 @@ const change = (before: string | undefined, after: string) =>
 const listed = (currencies: ReadonlyArray<string>) =>
   currencies.length === 0 ? "none" : currencies.join(", ");
 
+/** A private one has no name, because it isn't shared with the user. */
+const nameOf = ({ name }: { readonly name?: string }) => name ?? "private";
+
+const titled = ({ name, goalId }: NonNullable<Entry["earmark"]>) => {
+  const sort = goalId === undefined ? "bucket" : "goal";
+  return name === undefined ? `Private ${sort}` : `${sort === "goal" ? "Goal" : "Bucket"} ${name}`;
+};
+
 const purposeChange = (purpose: NonNullable<Entry["earmark"]>, unit: Unit) =>
-  `${purpose.goalId === undefined ? "Bucket" : "Goal"} ${purpose.name}: ${money(purpose.change, unit, "exceptZero")}`;
+  `${titled(purpose)}: ${money(purpose.change, unit, "exceptZero")}`;
+
+const contactOf = ({
+  contact,
+  debtId,
+}: {
+  readonly contact?: { readonly name: string };
+  readonly debtId: string;
+}) => contact?.name ?? debtId;
 
 type Lines = NonNullable<Entry["lines"]>["after"];
 
@@ -106,8 +121,8 @@ const planLines = ({ earmarks, debts }: Lines, unit: Unit) => {
   const share = ({ amount, percent }: { readonly amount?: number; readonly percent?: number }) =>
     amount === undefined ? `${percent}%` : money(amount, unit);
   return [
-    ...earmarks.map((line) => `${line.name} ${share(line)}`),
-    ...debts.map((line) => `debt with ${line.contact?.name ?? line.debtId} ${share(line)}`),
+    ...earmarks.map((line) => `${nameOf(line)} ${share(line)}`),
+    ...debts.map((line) => `debt with ${contactOf(line)} ${share(line)}`),
   ].join(", ");
 };
 
@@ -134,6 +149,11 @@ export const detailsOf = (entry: Entry): ReadonlyArray<string> => {
   } else if (contact !== undefined) {
     lines.push(contact.name);
   }
+  if (entry.privateDebt) lines.push("Private debt");
+  if (entry.person !== undefined) {
+    const { name: personName, email } = entry.person;
+    lines.push(personName === undefined ? email : `${personName}, ${email}`);
+  }
   if (account !== undefined) {
     if (earmark !== undefined) lines.push(purposeChange(earmark, account));
     if (otherEarmark !== undefined) lines.push(purposeChange(otherEarmark, account));
@@ -143,7 +163,11 @@ export const detailsOf = (entry: Entry): ReadonlyArray<string> => {
       for (const line of distribution.debts) {
         const paid = money(line.amount, account);
         const asked = line.asked === undefined ? "" : ` of ${money(line.asked, account)}`;
-        lines.push(`Debt with ${line.contact?.name ?? line.debtId}: ${paid}${asked}`);
+        lines.push(
+          line.private
+            ? `Private debt: ${paid}${asked}`
+            : `Debt with ${contactOf(line)}: ${paid}${asked}`,
+        );
       }
     }
   }
@@ -151,8 +175,8 @@ export const detailsOf = (entry: Entry): ReadonlyArray<string> => {
     const { currency, decimals } = otherSide;
     lines.push(
       currency === undefined || decimals === undefined
-        ? `Other side: ${otherSide.name}`
-        : `Other side: ${otherSide.name}, ${money(otherSide.amount, { currency, decimals }, sign)}`,
+        ? `Other side: ${nameOf(otherSide)}`
+        : `Other side: ${nameOf(otherSide)}, ${money(otherSide.amount, { currency, decimals }, sign)}`,
     );
   }
   if (reverses !== undefined) lines.push(`Reverses ${reverses}`);

@@ -83,6 +83,16 @@ export const agentNamesOf = async (
   );
 };
 
+/** The users with these IDs, as the people they share something with see them. */
+export const peopleNamed = async (adapter: Adapter, userIds: ReadonlyArray<string>) => {
+  if (userIds.length === 0) return [];
+  const users = await adapter.findMany<{ id: string; name: string; email: string }>({
+    model: "user",
+    where: [{ field: "id", operator: "in", value: [...userIds] }],
+  });
+  return users.map(({ id, name, email }) => ({ userId: UserId.make(id), name, email }));
+};
+
 /** Lets a user see the agents they approved and revoke one. */
 export const connectedAgents = {
   id: "connected-agents",

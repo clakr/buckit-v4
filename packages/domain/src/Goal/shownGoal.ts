@@ -7,10 +7,16 @@ import { Currency } from "../Currency.ts";
 import { conversion, needsRate } from "../ExchangeRate/conversion.ts";
 import type { ExchangeRates } from "../ExchangeRate/ExchangeRates.ts";
 import { perCurrency, sumOf, Total, unitFields } from "../perCurrency.ts";
-import { OwnedGoal } from "./OwnedGoals.view.ts";
+import { purposePeople } from "../Sharing/purposePeople.ts";
+import type { Usable } from "../Sharing/reader.ts";
+import { invitedField, shownInvited, purposePeopleField } from "../Sharing/shownPeople.ts";
+import type { UserId } from "../User.id.ts";
+import { GoalSummaryState } from "./GoalSummary.view.ts";
+
+const { accounts: _, members: __, invited: ___, ...goalFields } = GoalSummaryState.fields;
 
 type Accounts = ReadonlyArray<typeof AccountSummaryState.Type>;
-type Owned = typeof OwnedGoal.Type;
+type Goal = typeof GoalSummaryState.Type;
 
 const GoalTotal = Schema.Struct({
   ...unitFields,
@@ -43,12 +49,15 @@ const Progress = Schema.Union([
 
 /** A goal as a user reads it, with the real amounts beside its progress. */
 export const ShownGoal = Schema.Struct({
-  ...OwnedGoal.fields,
+  ...goalFields,
+  ...purposePeopleField,
+  ...invitedField,
   overdue: Schema.Boolean.annotate({
     description: "Whether the goal is open and its deadline has passed.",
   }),
   totals: Schema.Array(GoalTotal).annotate({
-    description: "The real amounts in each currency.",
+    description:
+      "The real amounts in each currency. For a shared goal, money in accounts that the user isn't on counts here too, and in the progress.",
   }),
   progress: Schema.optionalKey(Progress).annotate({
     description:
@@ -61,10 +70,10 @@ export const ShownGoal = Schema.Struct({
       ...unitFields,
       amount: Amount,
     }),
-  ).annotate({ description: "What the goal holds in each account." }),
+  ).annotate({ description: "What the goal holds in each account that the user is on." }),
 });
 
-const totalsOf = ({ goalId }: Owned, accounts: Accounts) =>
+const totalsOf = ({ goalId }: Goal, accounts: Accounts) =>
   perCurrency(
     accounts.flatMap(({ currency, decimals, earmarks, spent = [] }) => {
       const ofGoal = (one: { readonly goalId?: string }) => one.goalId === goalId;
@@ -84,14 +93,14 @@ const totalsOf = ({ goalId }: Owned, accounts: Accounts) =>
   }));
 
 /** Whether the progress of any of these goals needs an exchange rate. */
-export const goalsNeedRates = (goals: ReadonlyArray<Owned>, accounts: Accounts): boolean =>
+export const goalsNeedRates = (goals: ReadonlyArray<Goal>, accounts: Accounts): boolean =>
   goals.some((goal) => goal.state === "open" && needsRate(totalsOf(goal, accounts), goal.target));
 
 /** Rounded down, unless it is a whole number that converting left a hair below itself. */
 const roundedDown = (amount: number) => Math.floor(amount * (1 + 8 * Number.EPSILON));
 
 const progressOf = (
-  target: Owned["target"],
+  target: Goal["target"],
   totals: ReadonlyArray<typeof GoalTotal.Type>,
   rates: ExchangeRates,
 ): typeof Progress.Type => {
@@ -109,14 +118,19 @@ const progressOf = (
 };
 
 export const shownGoal = (
-  goal: Owned,
-  accounts: Accounts,
+  goal: Goal,
+  { accounts, elsewhere, people }: Pick<Usable, "accounts" | "elsewhere" | "people">,
+  userId: UserId,
   { earliestToday, rates }: { readonly earliestToday: string; readonly rates: ExchangeRates },
 ): typeof ShownGoal.Type => {
-  const totals = totalsOf(goal, accounts);
+  const everywhere = [...accounts, ...elsewhere];
+  const totals = totalsOf(goal, everywhere);
   const open = goal.state === "open";
+  const { accounts: _, members: __, invited: ___, ...shown } = goal;
   return {
-    ...goal,
+    ...shown,
+    ...purposePeople(goal, everywhere, people),
+    ...shownInvited(goal, userId),
     overdue: open && isAfter(earliestToday, goal.deadline),
     totals,
     ...(open ? { progress: progressOf(goal.target, totals, rates) } : {}),
@@ -129,5 +143,5 @@ export const shownGoal = (
 };
 
 /** Whether a goal is still listed: until it is abandoned, or achieved and empty. */
-export const isListed = ({ state, earmarks }: typeof ShownGoal.Type): boolean =>
-  state === "open" || (state === "achieved" && earmarks.length > 0);
+export const isListed = ({ state, totals }: typeof ShownGoal.Type): boolean =>
+  state === "open" || (state === "achieved" && totals.some(({ held }) => held > 0));

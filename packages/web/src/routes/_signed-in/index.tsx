@@ -24,6 +24,9 @@ function Home() {
         <Link to="/activity">Activity log</Link>
       </p>
       <p>
+        <Link to="/invitations">Invitations</Link>
+      </p>
+      <p>
         <Link to="/agents">Connected agents</Link>
       </p>
       <Button disabled={signingOut.isPending} onClick={() => signingOut.mutate()}>

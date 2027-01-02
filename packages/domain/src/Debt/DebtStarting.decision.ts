@@ -7,6 +7,7 @@ import { MoneyInRecorded } from "../Account/RecordMoneyIn.command.ts";
 import { MoneyOutRecorded } from "../Account/RecordMoneyOut.command.ts";
 import { amountRefusal } from "../amountRefusal.ts";
 import { todayFor } from "../CalendarDate.ts";
+import { CanUsePurpose } from "../CanUsePurpose.context.ts";
 import { Contact, ownContact } from "../Contact/Contact.aggregate.ts";
 import { decimalsOf, isCurrency } from "../Currency.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
@@ -58,7 +59,7 @@ export class DebtStarting extends Domain.Decision(StartDebt, {
     const moved = movedThrough(account.state, cmd.account, cmd, {
       debt: unit,
       leaves,
-      userId,
+      spender: { userId, canUsePurpose: yield* CanUsePurpose },
       today,
     });
     if (moved._tag !== "Moved") return yield* moved;

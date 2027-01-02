@@ -1,6 +1,8 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare";
 import { Buckit, BuckitHandlers } from "@buckit/domain/Buckit.model";
+import { PurposeAccessLive } from "@buckit/domain/PurposeAccess.middleware";
+import { UserEmailLive } from "@buckit/domain/UserEmail.middleware";
 import { UserTimeZoneLive } from "@buckit/domain/UserTimeZone.middleware";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -8,6 +10,7 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
 import { Auth } from "./Auth.ts";
+import { AuthPeople } from "./AuthPeople.ts";
 import { BuckitMcp } from "./BuckitMcp.ts";
 import { D1EntryStore } from "./D1EntryStore.ts";
 import { D1HistoryStore } from "./D1HistoryStore.ts";
@@ -19,7 +22,7 @@ import { WebReads } from "./WebReads.ts";
 
 const Rates = FrankfurterRateSource.pipe(Layer.provide(FetchHttpClient.layer));
 
-const BuckitLive = UserTimeZoneLive.pipe(
+const BuckitLive = Layer.mergeAll(UserTimeZoneLive, PurposeAccessLive, UserEmailLive).pipe(
   Layer.provideMerge(Buckit.layer(BuckitHandlers)),
   Layer.provide(
     Layer.mergeAll(
@@ -28,9 +31,10 @@ const BuckitLive = UserTimeZoneLive.pipe(
       D1HistoryStore,
       KvRateStore,
       Rates,
+      AuthPeople,
     ),
   ),
-  Layer.merge(Auth.layer),
+  Layer.provideMerge(Auth.layer),
 );
 
 const AuthRoutes = Layer.unwrap(

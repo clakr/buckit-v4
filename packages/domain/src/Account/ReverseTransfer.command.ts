@@ -9,6 +9,7 @@ import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
 import { notTakenBack } from "./earmarks.ts";
 import { EntryId } from "./Entry.id.ts";
 import { EntryIsDistribution } from "./EntryIsDistribution.rejection.ts";
+import { NotMakerOrOwner } from "./NotMakerOrOwner.rejection.ts";
 import { EntryAlreadyReversed, EntryNotFound, EntryReversed } from "./ReverseEntry.command.ts";
 
 export class NotItsOtherSide extends Domain.Rejection(
@@ -26,6 +27,7 @@ export class ReverseTransfer extends Domain.Command(
     rejects: [
       EntryNotFound,
       AccountIsClosed,
+      NotMakerOrOwner,
       NotItsOtherSide,
       EntryIsDistribution,
       EntryAlreadyReversed,

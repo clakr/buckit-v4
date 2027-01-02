@@ -56,6 +56,7 @@ import {
   throughAgent,
   tithes,
   trip,
+  onPurpose,
 } from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
@@ -67,7 +68,7 @@ const inDebt = (place: number) => EntryId.make(`${firstDebt.id}:${place}`);
 const clock = Story.clock("2026-01-20T08:00:00Z");
 const givenCarla = givenContact(carla, new ContactCreated(createdContact));
 const givenSavings = given(savings, new AccountOpened(opened));
-const anaAsks = [as(ana), throughAgent, noTimeZone] as const;
+const anaAsks = [as(ana), throughAgent, noTimeZone, onPurpose] as const;
 
 const start = {
   debtId: firstDebt.id,
@@ -365,6 +366,7 @@ it.effect("a debt is with one of the user's own contacts", () =>
     as(ben),
     throughAgent,
     noTimeZone,
+    onPurpose,
     Story.when(new StartDebt(start)),
     Story.rejected(new ContactNotFound({ contact: carla.id, similar: [] })),
     Story.then(firstDebt),

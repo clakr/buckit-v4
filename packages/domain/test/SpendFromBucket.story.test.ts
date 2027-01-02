@@ -41,6 +41,7 @@ import {
   noTimeZone,
   tithes,
   trip,
+  onPurpose,
 } from "./fixtures.ts";
 
 const story = Story.make(Buckit, { layer: handlers });
@@ -75,7 +76,7 @@ const givenEarmarks = [
     }),
   ),
 ] as const;
-const anaAsks = [as(ana), throughAgent, noTimeZone] as const;
+const anaAsks = [as(ana), throughAgent, noTimeZone, onPurpose] as const;
 
 /** 20,000 of what tithes held was spent. */
 const spent = new MoneyOutRecorded({

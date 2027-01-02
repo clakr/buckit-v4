@@ -6,6 +6,7 @@ import { BucketId } from "../Bucket/Bucket.id.ts";
 import { BucketIsClosed } from "../Bucket/BucketIsClosed.rejection.ts";
 import { GoalId } from "../Goal/Goal.id.ts";
 import { GoalIsAbandoned } from "../Goal/GoalIsAbandoned.rejection.ts";
+import { sumOf } from "../perCurrency.ts";
 import {
   type Purpose,
   purposeFields,
@@ -14,6 +15,8 @@ import {
   purposeOf,
   purposeWithKey,
 } from "../Purpose.ts";
+import type { UserId } from "../User.id.ts";
+import { partsBy, partsField, partsReversed } from "./parts.ts";
 
 /** What each bucket and goal holds in one account. One that holds nothing there is left out. */
 export const Earmarks = Schema.HashMap(PurposeKey, Amount);
@@ -36,6 +39,12 @@ export const withClosed = (closed: typeof ClosedPurposes.Type, purpose: Purpose)
   purposeKey(purpose),
 ];
 
+/** What nobody on the account is on any more, after an entry. Setting money aside takes it off. */
+export const leftAfter = (
+  left: typeof ClosedPurposes.Type,
+  changed: Purpose & { readonly change: number },
+) => (changed.change > 0 ? left.filter((key) => key !== purposeKey(changed)) : left);
+
 /** Why nothing can be taken from this purpose in the account, if its bucket is closed or its goal abandoned. */
 export const closedRefusal = (closed: typeof ClosedPurposes.Type, purpose: Purpose) => {
   if (!isClosedIn(closed, purpose)) return undefined;
@@ -55,21 +64,32 @@ export const earmarkedFields = {
 };
 
 /** What an entry did to what a bucket or goal holds: above zero when it set money aside. */
-export const EarmarkChange = Schema.Struct({ ...purposeFields, change: Amount });
+export const EarmarkChange = Schema.Struct({ ...purposeFields, change: Amount, ...partsField });
 
 /** That change as an account remembers it: for exactly one bucket or one goal. */
 export const PastChange = Schema.Union([
-  Schema.Struct({ bucketId: BucketId, change: Amount }),
-  Schema.Struct({ goalId: GoalId, change: Amount }),
+  Schema.Struct({ bucketId: BucketId, change: Amount, ...partsField }),
+  Schema.Struct({ goalId: GoalId, change: Amount, ...partsField }),
 ]);
+
+/** A change that may say that it has no parts of others, where a stored one leaves them out. */
+export type GivenChange = Omit<typeof EarmarkChange.Type, "parts"> & {
+  readonly parts?: (typeof EarmarkChange.Type)["parts"] | undefined;
+};
+
+/** Whose parts of an earmark were changed, when it is said. */
+export const changedParts = ({ parts }: Pick<GivenChange, "parts">) =>
+  parts === undefined ? {} : { parts };
 
 export const changeIn = ({
   bucketId,
   goalId,
   change,
-}: typeof EarmarkChange.Type): typeof PastChange.Type => {
-  if (goalId !== undefined) return { goalId, change };
-  if (bucketId !== undefined) return { bucketId, change };
+  ...rest
+}: GivenChange): typeof PastChange.Type => {
+  const changed = { change, ...changedParts(rest) };
+  if (goalId !== undefined) return { goalId, ...changed };
+  if (bucketId !== undefined) return { bucketId, ...changed };
   throw new Error("An earmark is for a bucket or a goal");
 };
 
@@ -110,24 +130,43 @@ export const outcomeOf = (
 ) => ({
   ...purposeOf(changed),
   change: changed.change,
+  ...changedParts(changed),
   heldAfter: heldWith(account.earmarks, changed),
   earmarkedAfter: account.earmarked + changed.change,
 });
 
 /**
  * What reversing a change to a bucket or goal does to it: what the change took goes back in full,
- * and of what it added, only what is still held is taken back. One that has ended gets nothing back.
+ * and of what it added, only what is still held is taken back. One that has ended, or that nobody on the account
+ * is on any more, gets nothing back.
+ * Each user's part is reversed by itself, so nobody's is taken for someone else's.
  */
 export const reversalOf = (
-  account: { readonly earmarks: Earmarks; readonly closedBuckets: typeof ClosedPurposes.Type },
+  account: Parameters<typeof partsReversed>[0] & {
+    readonly earmarks: Earmarks;
+    readonly closedBuckets: typeof ClosedPurposes.Type;
+    readonly left: typeof ClosedPurposes.Type;
+  },
   changed: typeof EarmarkChange.Type,
+  { madeBy, reversedBy }: { readonly madeBy: UserId; readonly reversedBy: UserId },
 ) => {
   const wanted = 0 - changed.change;
   const held = heldFor(account.earmarks, changed);
-  const reversed = isClosedIn(account.closedBuckets, changed) ? 0 : Math.max(wanted, 0 - held);
+  const parts =
+    isClosedIn(account.closedBuckets, changed) || isClosedIn(account.left, changed)
+      ? []
+      : partsReversed(
+          account,
+          changed,
+          held,
+          changed.parts ?? [{ userId: madeBy, change: changed.change }],
+        );
+  const reversed = sumOf(parts.map(({ change }) => change));
   return {
     ...purposeOf(changed),
     change: reversed,
+    isOwn: partsBy(parts, reversedBy).parts === undefined,
+    parts: parts.filter(({ change }) => change !== 0),
     notTakenBack: Math.max(reversed - wanted, 0),
     heldAfter: held + reversed,
   };

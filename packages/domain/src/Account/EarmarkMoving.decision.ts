@@ -11,13 +11,16 @@ import { entryOf } from "../Entry.ts";
 import { Goal } from "../Goal/Goal.aggregate.ts";
 import { GoalUsedInAccount } from "../Goal/GoalUsedInAccount.event.ts";
 import { NotOnePurpose } from "../NotOnePurpose.rejection.ts";
+import { NotOwner } from "../NotOwner.rejection.ts";
 import { isNoPurpose, isSamePurpose, isTwoPurposes, purposeOf } from "../Purpose.ts";
 import { noteOf, recorded } from "../recorded.ts";
+import { isOn } from "../Sharing/members.ts";
 import { Account, accountFor } from "./Account.aggregate.ts";
 import { closedRefusal, heldFor, heldWith } from "./earmarks.ts";
 import { EarmarkMoved, MoveEarmark, SamePurpose } from "./MoveEarmark.command.ts";
-import { bucketNamedBy, goalNamedBy, ownOpenPurpose } from "./ownPurpose.ts";
+import { partOfUser } from "./parts.ts";
 import { EarmarkExceeded } from "./ReleaseEarmark.command.ts";
+import { bucketNamedBy, goalNamedBy, usableOpenPurpose } from "./usablePurpose.ts";
 import { isUsedIn } from "./usedAccounts.ts";
 
 const fromOf = ({ fromBucketId, fromGoalId }: MoveEarmark) =>
@@ -41,15 +44,19 @@ export class EarmarkMoving extends Domain.Decision(MoveEarmark, {
     if (state._tag !== "Open") return yield* state;
     const from = fromOf(cmd);
     const to = toOf(cmd);
-    const owned = ownOpenPurpose({ buckets: toBuckets, goals: toGoals }, userId);
-    if (owned._tag !== "Open") return yield* owned;
+    const shared = usableOpenPurpose({ buckets: toBuckets, goals: toGoals }, userId);
+    if (shared._tag !== "Open") return yield* shared;
     if (isNoPurpose(from) || isTwoPurposes(from)) return yield* new NotOnePurpose();
     if (isSamePurpose(from, to)) return yield* new SamePurpose();
     const closed = closedRefusal(state.closedBuckets, from);
     if (closed !== undefined) return yield* closed;
+    const setAsideBy = cmd.setAsideBy ?? userId;
+    if (setAsideBy !== userId && state.ownerId !== userId) return yield* new NotOwner();
     const held = heldFor(state.earmarks, from);
-    if (cmd.amount > held) {
-      return yield* new EarmarkExceeded({ ...from, held, amount: cmd.amount });
+    // The proof doesn't look inside the part, but has to see that it is never more than is held.
+    const part = Math.min(partOfUser(state, from, held, setAsideBy), held);
+    if (cmd.amount > part) {
+      return yield* new EarmarkExceeded({ ...from, held: part, amount: cmd.amount });
     }
     return [
       account.record(
@@ -58,6 +65,9 @@ export class EarmarkMoving extends Domain.Decision(MoveEarmark, {
           from: {
             ...from,
             heldAfter: heldWith(state.earmarks, { ...from, change: 0 - whole(cmd.amount) }),
+            ...(setAsideBy === userId
+              ? {}
+              : { parts: [{ userId: setAsideBy, change: 0 - whole(cmd.amount) }] }),
           },
           to: {
             ...to,
@@ -66,7 +76,7 @@ export class EarmarkMoving extends Domain.Decision(MoveEarmark, {
           ...entryOf(cmd, userId, agentId),
         }),
       ),
-      ...(isUsedIn(owned.accounts, account.id)
+      ...(isUsedIn(shared.accounts, account.id)
         ? []
         : [
             ...toBuckets.map((one) =>
@@ -86,6 +96,7 @@ export class EarmarkMoving extends Domain.Decision(MoveEarmark, {
         ...(from.goalId === undefined ? {} : { fromGoalId: from.goalId }),
         ...(to.bucketId === undefined ? {} : { toBucketId: to.bucketId }),
         ...(to.goalId === undefined ? {} : { toGoalId: to.goalId }),
+        ...(from.parts?.[0] === undefined ? {} : { setAsideBy: from.parts[0].userId }),
         amount,
         date,
         ...noteOf(moved),
@@ -102,10 +113,10 @@ export class EarmarkMoving extends Domain.Decision(MoveEarmark, {
       before.account._tag === "Open" &&
       !isSamePurpose(fromOf(command), toOf(command)) &&
       whole(command.amount) <= heldFor(before.account.earmarks, fromOf(command)),
-    AnEarmarkMovesToAnOpenBucketOrGoalOfTheUser: Effect.fn(function* ({ before }) {
+    AnEarmarkMovesToAnOpenBucketOrGoalThatTheUserIsOn: Effect.fn(function* ({ before }) {
       const userId = yield* CurrentUser;
       const to = [...before.toBuckets, ...before.toGoals];
-      return to.length === 1 && to.every((one) => one._tag === "Open" && one.ownerId === userId);
+      return to.length === 1 && to.every((one) => one._tag === "Open" && isOn(one, userId));
     }),
   },
 }) {}

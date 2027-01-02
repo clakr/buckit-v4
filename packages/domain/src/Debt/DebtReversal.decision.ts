@@ -1,6 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
-import { Account, ownEntry, reversalOn } from "../Account/Account.aggregate.ts";
+import { Account, reversibleEntry, reversalOn } from "../Account/Account.aggregate.ts";
 import { accountIdOf, entryId, placeOf } from "../Account/Entry.id.ts";
 import { otherSideOn } from "../Account/otherSide.ts";
 import { pastEntry } from "../Account/pastEntries.ts";
@@ -66,10 +66,10 @@ export class DebtReversal extends Domain.Decision(ReverseDebtEntry, {
     if (account === undefined || accountEntryId === undefined) {
       return [debt.record(new DebtEntryReversed(reversed))];
     }
-    const found = ownEntry(account.state, account.id, accountEntryId, userId);
+    const found = reversibleEntry(account.state, account.id, accountEntryId, userId);
     if (found._tag !== "Found") return yield* found;
     if (found.entry.debtEntryId !== cmd.entryId) return yield* differs;
-    const onAccount = reversalOn(found.account, found.entry);
+    const onAccount = reversalOn(found.account, found.entry, userId);
     if (onAccount._tag !== "Reversed") return yield* onAccount;
     return [
       debt.record(

@@ -8,6 +8,7 @@ import { EarmarkMoney } from "@buckit/domain/Account/EarmarkMoney.command";
 import { accountIdOf, type EntryId } from "@buckit/domain/Account/Entry.id";
 import { EntryList, entryPageSize } from "@buckit/domain/Account/EntryList.query";
 import { AccountEntry } from "@buckit/domain/Account/EntryStore";
+import { HandOverAccount } from "@buckit/domain/Account/HandOverAccount.command";
 import { MoveEarmark } from "@buckit/domain/Account/MoveEarmark.command";
 import { OpenAccount } from "@buckit/domain/Account/OpenAccount.command";
 import { ReconcileAccount } from "@buckit/domain/Account/ReconcileAccount.command";
@@ -27,6 +28,7 @@ import { BucketList } from "@buckit/domain/Bucket/BucketList.query";
 import { BucketNotFound } from "@buckit/domain/Bucket/BucketNotFound.rejection";
 import { CloseBucket } from "@buckit/domain/Bucket/CloseBucket.command";
 import { CreateBucket } from "@buckit/domain/Bucket/CreateBucket.command";
+import { HandOverBucket } from "@buckit/domain/Bucket/HandOverBucket.command";
 import { RenameBucket } from "@buckit/domain/Bucket/RenameBucket.command";
 import { ShownBucket } from "@buckit/domain/Bucket/shownBucket";
 import { BuckitApi } from "@buckit/domain/BuckitApi.api";
@@ -56,6 +58,7 @@ import { DistributionPlanList } from "@buckit/domain/DistributionPlan/Distributi
 import { DistributionPlanNotFound } from "@buckit/domain/DistributionPlan/DistributionPlanNotFound.rejection";
 import { RenameDistributionPlan } from "@buckit/domain/DistributionPlan/RenameDistributionPlan.command";
 import { ShownDistributionPlan } from "@buckit/domain/DistributionPlan/shownDistributionPlan";
+import { emailKey } from "@buckit/domain/Email";
 import { AbandonGoal } from "@buckit/domain/Goal/AbandonGoal.command";
 import { AchieveGoal } from "@buckit/domain/Goal/AchieveGoal.command";
 import { ChangeGoal } from "@buckit/domain/Goal/ChangeGoal.command";
@@ -64,13 +67,23 @@ import type { GoalId } from "@buckit/domain/Goal/Goal.id";
 import { GoalDetails } from "@buckit/domain/Goal/GoalDetails.query";
 import { GoalList } from "@buckit/domain/Goal/GoalList.query";
 import { GoalNotFound } from "@buckit/domain/Goal/GoalNotFound.rejection";
+import { HandOverGoal } from "@buckit/domain/Goal/HandOverGoal.command";
 import { RenameGoal } from "@buckit/domain/Goal/RenameGoal.command";
 import { ShownGoal } from "@buckit/domain/Goal/shownGoal";
 import { Overview } from "@buckit/domain/Overview/Overview.query";
-import { type Purpose, purposeOf } from "@buckit/domain/Purpose";
+import { isSamePurpose, type Purpose, purposeOf } from "@buckit/domain/Purpose";
 import { SetHomeCurrencies } from "@buckit/domain/Settings/SetHomeCurrencies.command";
 import { SetTimeZone } from "@buckit/domain/Settings/SetTimeZone.command";
 import { ShownSettings } from "@buckit/domain/Settings/shownSettings";
+import { AnswerInvitation } from "@buckit/domain/Sharing/AnswerInvitation.command";
+import { CancelInvitation } from "@buckit/domain/Sharing/CancelInvitation.command";
+import { InvitationList } from "@buckit/domain/Sharing/InvitationList.query";
+import { InviteMember } from "@buckit/domain/Sharing/InviteMember.command";
+import { NotOneThing } from "@buckit/domain/Sharing/NotOneThing.rejection";
+import { ShownInvitation } from "@buckit/domain/Sharing/pendingInvitations";
+import { RemoveMember } from "@buckit/domain/Sharing/RemoveMember.command";
+import { type SharedThing, sharedThingOf } from "@buckit/domain/Sharing/sharedThing";
+import { UserId } from "@buckit/domain/User.id";
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -203,6 +216,27 @@ const pageOf = ({ take, cursor }: { readonly take?: number; readonly cursor?: st
   ...(cursor === undefined ? {} : { after: cursor }),
 });
 
+const userIdInput = UserId.annotate({
+  description: "The person's user ID. The people of a shared thing are listed wherever it is read.",
+});
+
+/** What is shared. The tool is refused unless it gets exactly one. */
+const sharedThingInput = {
+  accountId: Schema.optionalKey(accountIdInput),
+  bucketId: Schema.optionalKey(bucketIdInput),
+  goalId: Schema.optionalKey(goalIdInput),
+};
+
+const sharedThingNow =
+  "Answers with the account, bucket or goal as it now stands. After a ConsistencyTimeout it is already recorded: send the same request again to see it.";
+
+/** The one of the three that was asked about, unless the user can't see it. */
+const sharedThingAnswer = Schema.Struct({
+  account: Schema.optionalKey(ShownAccount),
+  bucket: Schema.optionalKey(ShownBucket),
+  goal: Schema.optionalKey(ShownGoal),
+});
+
 /** A tool that only reads. */
 const readTool = <
   const Name extends string,
@@ -267,9 +301,10 @@ const accountTool = <const Name extends string, Amounts extends Schema.Struct.Fi
   );
 
 /** A tool that changes what a bucket or goal holds in an account. */
-const earmarkTool = <const Name extends string>(
+const earmarkTool = <const Name extends string, Extra extends Schema.Struct.Fields>(
   name: Name,
   command: typeof EarmarkMoney | typeof ReleaseEarmark,
+  extra: Extra,
 ) =>
   writeTool(
     name,
@@ -277,6 +312,7 @@ const earmarkTool = <const Name extends string>(
     {
       accountId: accountIdInput,
       ...purposeInput,
+      ...extra,
       amount: command.fields.amount,
       date: command.fields.date,
       note: command.fields.note,
@@ -357,8 +393,10 @@ const tools = Toolkit.make(
     CreateBucket.rejects,
     ShownBucket,
   ),
-  earmarkTool("earmark_money", EarmarkMoney),
-  earmarkTool("release_earmark", ReleaseEarmark),
+  earmarkTool("earmark_money", EarmarkMoney, {}),
+  earmarkTool("release_earmark", ReleaseEarmark, {
+    setAsideBy: ReleaseEarmark.fields.setAsideBy,
+  }),
   writeTool(
     "move_earmark",
     `${MoveEarmark.annotations.description} ${accountNow}`,
@@ -368,11 +406,12 @@ const tools = Toolkit.make(
       fromGoalId: Schema.optionalKey(goalIdInput),
       toBucketId: Schema.optionalKey(bucketIdInput),
       toGoalId: Schema.optionalKey(goalIdInput),
+      setAsideBy: MoveEarmark.fields.setAsideBy,
       amount: MoveEarmark.fields.amount,
       date: MoveEarmark.fields.date,
       note: MoveEarmark.fields.note,
     },
-    [...MoveEarmark.rejects, AccountNotFound],
+    [...MoveEarmark.rejects, AccountNotFound, BucketNotFound, GoalNotFound],
     ShownAccount,
   ),
   writeTool(
@@ -599,6 +638,53 @@ const tools = Toolkit.make(
     success: Schema.Struct({ plans: Schema.Array(ShownDistributionPlan) }),
     failure: Domain.ConsistencyTimeout,
   }),
+  writeTool(
+    "invite_member",
+    `${InviteMember.annotations.description} ${sharedThingNow}`,
+    { ...sharedThingInput, email: InviteMember.fields.email },
+    InviteMember.rejects,
+    sharedThingAnswer,
+  ),
+  writeTool(
+    "cancel_invitation",
+    `${CancelInvitation.annotations.description} ${sharedThingNow}`,
+    { ...sharedThingInput, email: CancelInvitation.fields.email },
+    CancelInvitation.rejects,
+    sharedThingAnswer,
+  ),
+  readTool("list_invitations", {
+    description: InvitationList.annotations.description,
+    success: Schema.Struct({ invitations: Schema.Array(ShownInvitation) }),
+    failure: Domain.ConsistencyTimeout,
+  }),
+  writeTool(
+    "answer_invitation",
+    `${AnswerInvitation.annotations.description} ${sharedThingNow} After declining, it answers with nothing.`,
+    { ...sharedThingInput, accept: AnswerInvitation.fields.accept },
+    AnswerInvitation.rejects,
+    sharedThingAnswer,
+  ),
+  writeTool(
+    "remove_member",
+    `${RemoveMember.annotations.description} This tool is for the owner. Ask the user before you remove someone. ${sharedThingNow}`,
+    { ...sharedThingInput, memberId: userIdInput, date: RemoveMember.fields.date },
+    RemoveMember.rejects,
+    sharedThingAnswer,
+  ).annotate(Tool.Destructive, true),
+  writeTool(
+    "leave_shared",
+    `Leave an account, bucket or goal that someone else shares with the user. Ask the user first: to come back, they need a new invitation. What they set aside in an account they leave is released. When they leave a bucket or goal, the money in it stays only in accounts that someone still on it is on too, and is released in the others. They no longer see it or its history.`,
+    { ...sharedThingInput, date: RemoveMember.fields.date },
+    RemoveMember.rejects,
+    Schema.Struct({ left: Schema.Literal(true) }),
+  ).annotate(Tool.Destructive, true),
+  writeTool(
+    "hand_over",
+    `Make a member the owner of one of the user's own, shared accounts, buckets or goals. It happens at once, and the user stays a member, who can then leave. Only the new owner can hand it back, so ask the user first. ${sharedThingNow}`,
+    { ...sharedThingInput, newOwnerId: userIdInput },
+    [NotOneThing, ...HandOverAccount.rejects, ...HandOverBucket.rejects, ...HandOverGoal.rejects],
+    sharedThingAnswer,
+  ).annotate(Tool.Destructive, true),
   readTool("list_entries", {
     description: EntryList.annotations.description,
     parameters: Schema.Struct({
@@ -726,15 +812,15 @@ const bucketAfter = Effect.fn(function* (
   );
 });
 
-/** The user's account with this ID. A name finds nothing, because it can move to another account. */
-const ownAccount = Effect.fn(function* (client: BuckitClient, accountId: AccountId) {
+/** The account with this ID that the user is on. A name finds nothing, because it can move to another account. */
+const usableAccount = Effect.fn(function* (client: BuckitClient, accountId: AccountId) {
   const accounts = yield* client.AccountList({ includeClosed: true });
   const account = accounts.find((one) => one.accountId === accountId);
   return account ?? (yield* new AccountNotFound({ account: accountId, similar: [] }));
 });
 
-/** The user's bucket with this ID, and never one with this name. */
-const ownBucket = Effect.fn(function* (client: BuckitClient, bucketId: BucketId) {
+/** The bucket with this ID that the user is on, and never one with this name. */
+const usableBucket = Effect.fn(function* (client: BuckitClient, bucketId: BucketId) {
   const buckets = yield* client.BucketList({ includeClosed: true });
   const bucket = buckets.find((one) => one.bucketId === bucketId);
   return bucket ?? (yield* new BucketNotFound({ bucket: bucketId, similar: [] }));
@@ -751,8 +837,8 @@ const goalAfter = Effect.fn(function* (
   );
 });
 
-/** The user's goal with this ID, and never one with this name. */
-const ownGoal = Effect.fn(function* (client: BuckitClient, goalId: GoalId) {
+/** The goal with this ID that the user is on, and never one with this name. */
+const usableGoal = Effect.fn(function* (client: BuckitClient, goalId: GoalId) {
   const goals = yield* client.GoalList({ includeEnded: true });
   const goal = goals.find((one) => one.goalId === goalId);
   return goal ?? (yield* new GoalNotFound({ goal: goalId, similar: [] }));
@@ -807,6 +893,28 @@ const ownPlan = Effect.fn(function* (client: BuckitClient, planId: DistributionP
   return plan ?? (yield* new DistributionPlanNotFound({ planId }));
 });
 
+/** The shared thing after a write, as far as the user can still see it. */
+const sharedThingAfter = Effect.fn(function* (
+  client: BuckitClient,
+  { accountId, bucketId, goalId }: SharedThing,
+  receipt: Commits,
+) {
+  const atLeast = { atLeast: reached(receipt) };
+  if (accountId !== undefined) {
+    const accounts = yield* client.AccountList({ includeClosed: true }, atLeast);
+    const account = accounts.find((one) => one.accountId === accountId);
+    return account === undefined ? {} : { account };
+  }
+  if (bucketId !== undefined) {
+    const buckets = yield* client.BucketList({ includeClosed: true }, atLeast);
+    const bucket = buckets.find((one) => one.bucketId === bucketId);
+    return bucket === undefined ? {} : { bucket };
+  }
+  const goals = yield* client.GoalList({ includeEnded: true }, atLeast);
+  const goal = goals.find((one) => one.goalId === goalId);
+  return goal === undefined ? {} : { goal };
+});
+
 /** What was asked of an account for a debt, as the reply tells it. */
 const accountAsked = (
   amount: number,
@@ -822,8 +930,49 @@ const accountAsked = (
 
 /** Refuses a bucket or a goal that the user doesn't have. */
 const checkPurpose = Effect.fn(function* (client: BuckitClient, { bucketId, goalId }: Purpose) {
-  if (bucketId !== undefined) yield* ownBucket(client, bucketId);
-  if (goalId !== undefined) yield* ownGoal(client, goalId);
+  if (bucketId !== undefined) yield* usableBucket(client, bucketId);
+  if (goalId !== undefined) yield* usableGoal(client, goalId);
+});
+
+/**
+ * Refuses a bucket or a goal to take an earmark from that neither the user nor the account knows. An
+ * account's people see that it holds money for a private one, and its owner can take that.
+ */
+const checkEarmarked = Effect.fn(function* (
+  client: BuckitClient,
+  accountId: AccountId,
+  purpose: Purpose,
+) {
+  const { earmarks } = yield* usableAccount(client, accountId);
+  if (!earmarks.some((earmark) => isSamePurpose(earmark, purpose))) {
+    yield* checkPurpose(client, purpose);
+  }
+});
+
+/**
+ * Refuses a bucket or a goal to spend from, unless the user is on it or has set money aside for it in
+ * the account themselves, as someone who left it can have.
+ */
+const checkSpendable = Effect.fn(function* (
+  client: BuckitClient,
+  accountId: AccountId,
+  purpose: Purpose,
+) {
+  const { userId } = yield* SignIn;
+  const { earmarks } = yield* usableAccount(client, accountId);
+  const held = earmarks.find((earmark) => isSamePurpose(earmark, purpose));
+  const isOwn =
+    held !== undefined && (held.setAsideBy ?? [{ userId }]).some((part) => part.userId === userId);
+  if (!isOwn) yield* checkPurpose(client, purpose);
+});
+
+/** A part that is the user's own anyway isn't recorded as someone else's, so it isn't asked either. */
+const unlessOwnPart = <Input extends { readonly setAsideBy?: UserId }>(
+  { setAsideBy, ...input }: Input,
+  userId: UserId,
+) => ({
+  ...input,
+  ...(setAsideBy === undefined || setAsideBy === userId ? {} : { setAsideBy }),
 });
 
 /**
@@ -855,12 +1004,34 @@ const ToolsLive = tools.toLayer(
       Effect.fn(
         function* (args: Args) {
           const client = yield* buckit;
-          yield* ownAccount(client, args.accountId);
+          yield* usableAccount(client, args.accountId);
           return yield* accountAfter(client, args.accountId, yield* record(client, args));
         },
         inProcess,
         Effect.scoped,
       );
+    const removeMember = Effect.fn(function* (
+      client: BuckitClient,
+      requestId: string,
+      input: Omit<Parameters<BuckitClient["RemoveMember"]>[0], "accountIds">,
+    ) {
+      let accountIds: ReadonlyArray<AccountId> = [];
+      // Only the bucket or goal knows every account it was used in, and it answers with them.
+      while (true) {
+        const answer = yield* client
+          .RemoveMember({ ...input, accountIds }, { commandId: requestId })
+          .pipe(Effect.catchTag("LeavingAccountsDiffer", (used) => Effect.succeed(used)));
+        if ("accountIds" in answer) {
+          accountIds = answer.accountIds;
+          continue;
+        }
+        // A date that wasn't needed isn't recorded, so there is nothing to hold it against.
+        const { date, ...asked } = input;
+        const dated = date === undefined || !("date" in answer.reply.input) ? {} : { date };
+        yield* unlessReused(requestId, "RemoveMember", { ...asked, ...dated }, answer);
+        return answer;
+      }
+    });
     return tools.of({
       read_overview: Effect.fn(
         function* () {
@@ -915,8 +1086,7 @@ const ToolsLive = tools.toLayer(
       record_money_out: Effect.fn(
         function* ({ requestId, ...input }) {
           const client = yield* buckit;
-          yield* ownAccount(client, input.accountId);
-          yield* checkPurpose(client, input);
+          yield* checkSpendable(client, input.accountId, purposeOf(input));
           const receipt = yield* client.RecordMoneyOut(input, { commandId: requestId });
           return { ...(yield* accountAfter(client, input.accountId, receipt)), ...receipt.reply };
         },
@@ -926,8 +1096,8 @@ const ToolsLive = tools.toLayer(
       transfer_money: Effect.fn(
         function* ({ requestId, ...asked }) {
           const client = yield* buckit;
-          yield* ownAccount(client, asked.fromAccountId);
-          yield* ownAccount(client, asked.toAccountId);
+          yield* usableAccount(client, asked.fromAccountId);
+          yield* usableAccount(client, asked.toAccountId);
           yield* checkPurpose(client, asked);
           const receipt = yield* client.TransferMoney(asked, { commandId: requestId });
           yield* unlessReused(
@@ -1016,14 +1186,16 @@ const ToolsLive = tools.toLayer(
       ),
       release_earmark: onAccount((client, { requestId, ...input }) =>
         Effect.gen(function* () {
-          yield* checkPurpose(client, input);
+          yield* checkEarmarked(client, input.accountId, purposeOf(input));
           return yield* client.ReleaseEarmark(input, { commandId: requestId });
         }),
       ),
-      move_earmark: onAccount((client, { requestId, accountId, ...asked }) =>
+      move_earmark: onAccount((client, { requestId, accountId, ...input }) =>
         Effect.gen(function* () {
+          const asked = unlessOwnPart(input, (yield* SignIn).userId);
           const { fromBucketId, fromGoalId, toBucketId, toGoalId } = asked;
-          yield* checkPurpose(client, purposeOf({ bucketId: fromBucketId, goalId: fromGoalId }));
+          const from = purposeOf({ bucketId: fromBucketId, goalId: fromGoalId });
+          yield* checkEarmarked(client, accountId, from);
           yield* checkPurpose(client, purposeOf({ bucketId: toBucketId, goalId: toGoalId }));
           const receipt = yield* client.MoveEarmark(
             { ...asked, accountId },
@@ -1037,7 +1209,7 @@ const ToolsLive = tools.toLayer(
         function* ({ requestId, bucketId, name }) {
           const { userId } = yield* SignIn;
           const client = yield* buckit;
-          const { name: currentName } = yield* ownBucket(client, bucketId);
+          const { name: currentName } = yield* usableBucket(client, bucketId);
           const receipt = yield* client.RenameBucket(
             { bucketId, ownerId: userId, currentName, name },
             { commandId: requestId },
@@ -1052,7 +1224,7 @@ const ToolsLive = tools.toLayer(
         function* ({ requestId, bucketId, ...input }) {
           const { userId } = yield* SignIn;
           const client = yield* buckit;
-          const { name: currentName } = yield* ownBucket(client, bucketId);
+          const { name: currentName } = yield* usableBucket(client, bucketId);
           let accountIds: ReadonlyArray<AccountId> = [];
           // Only the bucket knows every account it was used in, and it answers with them.
           while (true) {
@@ -1115,7 +1287,7 @@ const ToolsLive = tools.toLayer(
         function* ({ requestId, goalId, name }) {
           const { userId } = yield* SignIn;
           const client = yield* buckit;
-          const { name: currentName } = yield* ownGoal(client, goalId);
+          const { name: currentName } = yield* usableGoal(client, goalId);
           const receipt = yield* client.RenameGoal(
             { goalId, ownerId: userId, currentName, name },
             { commandId: requestId },
@@ -1139,7 +1311,7 @@ const ToolsLive = tools.toLayer(
         function* ({ requestId, goalId }) {
           const { userId } = yield* SignIn;
           const client = yield* buckit;
-          const { name: currentName } = yield* ownGoal(client, goalId);
+          const { name: currentName } = yield* usableGoal(client, goalId);
           const receipt = yield* client.AchieveGoal(
             { goalId, ownerId: userId, currentName },
             { commandId: requestId },
@@ -1154,7 +1326,7 @@ const ToolsLive = tools.toLayer(
         function* ({ requestId, goalId, ...input }) {
           const { userId } = yield* SignIn;
           const client = yield* buckit;
-          const { name: currentName } = yield* ownGoal(client, goalId);
+          const { name: currentName } = yield* usableGoal(client, goalId);
           let accountIds: ReadonlyArray<AccountId> = [];
           // Only the goal knows every account it was used in, and it answers with them.
           while (true) {
@@ -1240,7 +1412,9 @@ const ToolsLive = tools.toLayer(
         function* ({ requestId, ...input }) {
           const client = yield* buckit;
           const { account, ...asked } = input;
-          if (account !== undefined) yield* checkPurpose(client, account);
+          if (account !== undefined) {
+            yield* checkSpendable(client, account.accountId, purposeOf(account));
+          }
           const receipt = yield* client.StartDebt(input, { commandId: requestId });
           yield* unlessReused(
             requestId,
@@ -1259,7 +1433,9 @@ const ToolsLive = tools.toLayer(
         function* ({ requestId, ...input }) {
           const client = yield* buckit;
           const { account, ...asked } = input;
-          if (account !== undefined) yield* checkPurpose(client, account);
+          if (account !== undefined) {
+            yield* checkSpendable(client, account.accountId, purposeOf(account));
+          }
           const receipt = yield* client.PayDebt(input, { commandId: requestId });
           yield* unlessReused(
             requestId,
@@ -1325,7 +1501,7 @@ const ToolsLive = tools.toLayer(
       distribute_money: Effect.fn(
         function* ({ requestId, earmarks, debts, ...input }) {
           const client = yield* buckit;
-          yield* ownAccount(client, input.accountId);
+          yield* usableAccount(client, input.accountId);
           const given = { earmarks: earmarks ?? [], debts: debts ?? [] };
           const isByPlanAlone = input.planId !== undefined && linesText(given) === "";
           const distribute = (lines: typeof given) =>
@@ -1444,6 +1620,100 @@ const ToolsLive = tools.toLayer(
         inProcess,
         Effect.scoped,
       ),
+      invite_member: Effect.fn(
+        function* ({ requestId, ...input }) {
+          const client = yield* buckit;
+          const receipt = yield* client.InviteMember(input, { commandId: requestId });
+          const asked = { ...input, email: emailKey(input.email) };
+          yield* unlessReused(requestId, "InviteMember", asked, receipt);
+          return yield* sharedThingAfter(client, input, receipt);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      cancel_invitation: Effect.fn(
+        function* ({ requestId, ...input }) {
+          const client = yield* buckit;
+          const receipt = yield* client.CancelInvitation(input, { commandId: requestId });
+          const asked = { ...input, email: emailKey(input.email) };
+          yield* unlessReused(requestId, "CancelInvitation", asked, receipt);
+          return yield* sharedThingAfter(client, input, receipt);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      list_invitations: Effect.fn(
+        function* () {
+          const client = yield* buckit;
+          return { invitations: yield* client.InvitationList({}) };
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      answer_invitation: Effect.fn(
+        function* ({ requestId, ...input }) {
+          const client = yield* buckit;
+          const receipt = yield* client.AnswerInvitation(input, { commandId: requestId });
+          const asked = { ...input, accept: String(input.accept) };
+          yield* unlessReused(requestId, "AnswerInvitation", asked, receipt);
+          return yield* sharedThingAfter(client, input, receipt);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      remove_member: Effect.fn(
+        function* ({ requestId, ...input }) {
+          const client = yield* buckit;
+          const receipt = yield* removeMember(client, requestId, input);
+          return yield* sharedThingAfter(client, input, receipt);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      leave_shared: Effect.fn(
+        function* ({ requestId, ...input }) {
+          const { userId } = yield* SignIn;
+          const client = yield* buckit;
+          const receipt = yield* removeMember(client, requestId, { ...input, memberId: userId });
+          // Nothing is left to show, but a list waits until it can't be found any more.
+          yield* client.AccountList({}, { atLeast: reached(receipt) });
+          return { left: true as const };
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      hand_over: Effect.fn(
+        function* ({ requestId, newOwnerId, ...thing }) {
+          const { userId: ownerId } = yield* SignIn;
+          const client = yield* buckit;
+          const { accountId, bucketId, goalId } = thing;
+          if (Object.keys(sharedThingOf(thing)).length !== 1) return yield* new NotOneThing();
+          const to = { ownerId, newOwnerId };
+          const options = { commandId: requestId };
+          if (accountId !== undefined) {
+            const { name: currentName } = yield* usableAccount(client, accountId);
+            const asked = { ...to, accountId, currentName };
+            const receipt = yield* client.HandOverAccount(asked, options);
+            yield* unlessReused(requestId, "HandOverAccount", { newOwnerId }, receipt);
+            return yield* sharedThingAfter(client, thing, receipt);
+          }
+          if (bucketId !== undefined) {
+            const { name: currentName } = yield* usableBucket(client, bucketId);
+            const asked = { ...to, bucketId, currentName };
+            const receipt = yield* client.HandOverBucket(asked, options);
+            yield* unlessReused(requestId, "HandOverBucket", { newOwnerId }, receipt);
+            return yield* sharedThingAfter(client, thing, receipt);
+          }
+          if (goalId === undefined) return yield* new NotOneThing();
+          const { name: currentName } = yield* usableGoal(client, goalId);
+          const asked = { ...to, goalId, currentName };
+          const receipt = yield* client.HandOverGoal(asked, options);
+          yield* unlessReused(requestId, "HandOverGoal", { newOwnerId }, receipt);
+          return yield* sharedThingAfter(client, thing, receipt);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
       list_entries: Effect.fn(
         function* ({ account, ...page }) {
           const client = yield* buckit;
@@ -1464,7 +1734,7 @@ const ToolsLive = tools.toLayer(
         function* ({ requestId, accountId, name }) {
           const { userId } = yield* SignIn;
           const client = yield* buckit;
-          const { name: currentName } = yield* ownAccount(client, accountId);
+          const { name: currentName } = yield* usableAccount(client, accountId);
           const receipt = yield* client.RenameAccount(
             { accountId, ownerId: userId, currentName, name },
             { commandId: requestId },
@@ -1479,7 +1749,7 @@ const ToolsLive = tools.toLayer(
         function* ({ requestId, accountId }) {
           const { userId } = yield* SignIn;
           const client = yield* buckit;
-          const { name: currentName } = yield* ownAccount(client, accountId);
+          const { name: currentName } = yield* usableAccount(client, accountId);
           const receipt = yield* client.CloseAccount(
             { accountId, ownerId: userId, currentName },
             { commandId: requestId },

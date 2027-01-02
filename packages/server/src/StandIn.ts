@@ -8,9 +8,14 @@ const standInBinding = "STAND_IN";
 /** Lets the stand-in user in. Only a server run by `alchemy dev` gets it, never a deployed one. */
 export const standInEnv = { [standInBinding]: "allowed" };
 
+const userId = UserId.make("stand-in-user");
+
+/** The stand-in never signs in, so nothing else says who they are. */
+export const standInPerson = { userId, name: "Stand-in", email: "stand-in@example.com" };
+
 /** One fixed user and agent for every request without an access token, where they are allowed. */
 export const standIn = Effect.map(Cloudflare.WorkerEnvironment, (env: Record<string, unknown>) =>
   env[standInBinding] === "allowed"
-    ? { userId: UserId.make("stand-in-user"), agentId: AgentId.make("stand-in-agent") }
+    ? { userId, agentId: AgentId.make("stand-in-agent") }
     : undefined,
 );

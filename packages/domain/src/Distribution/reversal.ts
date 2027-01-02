@@ -43,8 +43,15 @@ export const outstandingWithoutPayment = (
 ): number => (state._tag === "Started" ? state.outstanding : 0) + paymentOn(past, id, "amount");
 
 /** What reversing the distribution takes back from each bucket and goal, as far as it is held. */
-export const takenBackFrom = (account: Parameters<typeof reversalOf>[0], { earmarks }: Past) =>
-  earmarks.map((changed) => reversalOf(account, changed));
+export const takenBackFrom = (
+  account: Parameters<typeof reversalOf>[0],
+  { earmarks }: Past,
+  by: Parameters<typeof reversalOf>[2],
+) =>
+  earmarks.map((changed) => {
+    const { isOwn, parts, ...reversed } = reversalOf(account, changed, by);
+    return { ...reversed, ...(isOwn ? {} : { parts }) };
+  });
 
 export const earmarkedAfterReversal = (
   earmarked: number,

@@ -1,9 +1,16 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
-import { Account, areExact, ownAccount } from "../Account/Account.aggregate.ts";
+import {
+  Account,
+  areExact,
+  canReverse,
+  makerOf,
+  usableAccount,
+} from "../Account/Account.aggregate.ts";
 import { BalanceTooLarge } from "../Account/BalanceTooLarge.rejection.ts";
 import { pastDistribution } from "../Account/distributions.ts";
 import { accountIdOf, entryId, placeOf } from "../Account/Entry.id.ts";
+import { NotMakerOrOwner } from "../Account/NotMakerOrOwner.rejection.ts";
 import { pastEntry } from "../Account/pastEntries.ts";
 import { EntryAlreadyReversed, EntryNotFound } from "../Account/ReverseEntry.command.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
@@ -38,7 +45,7 @@ export class DistributionReversal extends Domain.Decision(ReverseDistribution, {
   decide: Effect.fn(function* ({ account, debts }, cmd) {
     const userId = yield* CurrentUser;
     const agentId = yield* CurrentAgent;
-    const state = ownAccount(account.state, account.id, userId);
+    const state = usableAccount(account.state, account.id, userId);
     if (state._tag === "AccountIsClosed") return yield* state;
     const notFound = new EntryNotFound({ entryId: cmd.entryId });
     if (state._tag !== "Open") return yield* notFound;
@@ -47,6 +54,9 @@ export class DistributionReversal extends Domain.Decision(ReverseDistribution, {
       const isOther =
         past !== undefined || pastEntry(state.entries, placeOf(cmd.entryId)) !== undefined;
       return yield* isOther ? new EntryNotDistribution({ entryId: cmd.entryId }) : notFound;
+    }
+    if (!canReverse(state, past, userId)) {
+      return yield* new NotMakerOrOwner({ entryId: cmd.entryId });
     }
     if (past.reversedBy !== undefined) {
       return yield* new EntryAlreadyReversed({
@@ -59,13 +69,18 @@ export class DistributionReversal extends Domain.Decision(ReverseDistribution, {
     const differs = new DistributionDebtsDiffer({ debtIds: debtsPaidBy(past) });
     if (!isPaidOnExactly(past, debts)) return yield* differs;
     for (const debt of debts) {
-      if (ownDebt(debt.state, debt.id, userId)._tag !== "Started") return yield* differs;
+      if (ownDebt(debt.state, debt.id, userId)._tag !== "Started") {
+        return yield* new NotMakerOrOwner({ entryId: cmd.entryId });
+      }
       if (outstandingWithoutPayment(debt, past) < 0) return yield* differs;
     }
 
     const change = paidBy(past);
     const balanceAfter = balanceWithoutPayments(state.balance, past);
-    const earmarks = takenBackFrom(state, past);
+    const earmarks = takenBackFrom(state, past, {
+      madeBy: makerOf(state, past),
+      reversedBy: userId,
+    });
     const earmarkedAfter = earmarkedAfterReversal(state.earmarked, earmarks);
     if (!areExact(balanceAfter, earmarkedAfter)) {
       return yield* new BalanceTooLarge({ balance: state.balance, amount: change });
