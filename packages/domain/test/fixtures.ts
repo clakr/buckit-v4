@@ -31,6 +31,12 @@ import { CurrentTimeZone } from "../src/CurrentTimeZone.context.ts";
 import { CurrentUser } from "../src/CurrentUser.context.ts";
 import { Debt } from "../src/Debt/Debt.aggregate.ts";
 import { DebtId } from "../src/Debt/Debt.id.ts";
+import type { DistributionPlanCreated } from "../src/DistributionPlan/CreateDistributionPlan.command.ts";
+import { DistributionPlan } from "../src/DistributionPlan/DistributionPlan.aggregate.ts";
+import { DistributionPlanId } from "../src/DistributionPlan/DistributionPlan.id.ts";
+import { DistributionPlanNameClaim } from "../src/DistributionPlan/DistributionPlanNameClaim.aggregate.ts";
+import { planNameClaimId } from "../src/DistributionPlan/DistributionPlanNameClaim.id.ts";
+import { DistributionPlanNameClaimed } from "../src/DistributionPlan/DistributionPlanNameClaimed.event.ts";
 import { CreateGoal, GoalCreated } from "../src/Goal/CreateGoal.command.ts";
 import { Goal } from "../src/Goal/Goal.aggregate.ts";
 import { GoalId } from "../src/Goal/Goal.id.ts";
@@ -243,6 +249,54 @@ export const listedDebt = {
   contact: { contactId: carla.id, name: "Carla" },
   settled: false,
 } as const;
+
+export const payday = DistributionPlan.ref(
+  DistributionPlanId.make("0b0e7a52-5d0c-4c53-9a53-0d6f6f0f7f01"),
+);
+
+/** Of any PHP amount, 10% for tithes, PHP 1,000.00 for the house and PHP 200.00 to Carla. */
+export const createdPlan = {
+  planId: payday.id,
+  ownerId: ana,
+  name: "Payday",
+  currency: Currency.make("PHP"),
+  decimals: 2,
+  earmarks: [
+    { bucketId: tithes.id, percent: 10 },
+    { goalId: house.id, amount: 100_000 },
+  ],
+  debts: [{ debtId: firstDebt.id, amount: 20_000 }],
+  userId: ana,
+  agentId: agent,
+} as const;
+
+/** How that plan reads. */
+export const listedPlan = {
+  planId: payday.id,
+  name: "Payday",
+  currency: createdPlan.currency,
+  decimals: 2,
+  earmarks: [
+    { bucketId: tithes.id, percent: 10, name: "Tithes" },
+    { goalId: house.id, amount: 100_000, name: "House" },
+  ],
+  debts: [
+    { debtId: firstDebt.id, amount: 20_000, contact: { contactId: carla.id, name: "Carla" } },
+  ],
+  closed: false,
+} as const;
+
+export const planNameOf = (owner: UserId, name: string) =>
+  DistributionPlanNameClaim.ref(planNameClaimId(owner, name));
+
+export const givenPlan = (plan: typeof payday, event: DistributionPlanCreated) =>
+  [
+    Story.given(plan, event),
+    Story.given(
+      planNameOf(event.ownerId, event.name),
+      new DistributionPlanNameClaimed({ planId: plan.id }),
+    ),
+  ] as const;
 
 const savingsTithes = {
   bucketId: tithes.id,

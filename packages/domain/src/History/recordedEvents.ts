@@ -27,6 +27,14 @@ import { DebtPaid } from "../Debt/PayDebt.command.ts";
 import { DebtEntryReversed } from "../Debt/ReverseDebtEntry.command.ts";
 import { DebtStarted } from "../Debt/StartDebt.command.ts";
 import { DebtWrittenOff } from "../Debt/WriteOffDebt.command.ts";
+import { MoneyDistributed } from "../Distribution/DistributeMoney.command.ts";
+import { DistributionReversed } from "../Distribution/ReverseDistribution.command.ts";
+import { DistributionPlanChanged } from "../DistributionPlan/ChangeDistributionPlan.command.ts";
+import { DistributionPlanClosed } from "../DistributionPlan/CloseDistributionPlan.command.ts";
+import { DistributionPlanCreated } from "../DistributionPlan/CreateDistributionPlan.command.ts";
+import { DistributionPlanNameClaimed } from "../DistributionPlan/DistributionPlanNameClaimed.event.ts";
+import { DistributionPlanNameFreed } from "../DistributionPlan/DistributionPlanNameFreed.event.ts";
+import { DistributionPlanRenamed } from "../DistributionPlan/RenameDistributionPlan.command.ts";
 import { GoalAbandoned } from "../Goal/AbandonGoal.command.ts";
 import { GoalAchieved } from "../Goal/AchieveGoal.command.ts";
 import { GoalChanged } from "../Goal/ChangeGoal.command.ts";
@@ -57,6 +65,8 @@ export const recordedEvents = {
     GoalAbandonedInAccount,
     TransferSent,
     TransferReceived,
+    MoneyDistributed,
+    DistributionReversed,
   ],
   AccountNameClaim: [AccountNameClaimed, AccountNameFreed],
   Bucket: [BucketCreated, BucketRenamed, BucketUsedInAccount, BucketClosed],
@@ -66,6 +76,13 @@ export const recordedEvents = {
   Contact: [ContactCreated, ContactRenamed],
   ContactNameClaim: [ContactNameClaimed, ContactNameFreed],
   Debt: [DebtStarted, DebtPaid, DebtWrittenOff, DebtEntryReversed],
+  DistributionPlan: [
+    DistributionPlanCreated,
+    DistributionPlanRenamed,
+    DistributionPlanChanged,
+    DistributionPlanClosed,
+  ],
+  DistributionPlanNameClaim: [DistributionPlanNameClaimed, DistributionPlanNameFreed],
   Settings: [HomeCurrencySet, HomeCurrenciesSet, TimeZoneSet],
 } as const;
 
@@ -79,6 +96,8 @@ const allEvents = [
   ...recordedEvents.Contact,
   ...recordedEvents.ContactNameClaim,
   ...recordedEvents.Debt,
+  ...recordedEvents.DistributionPlan,
+  ...recordedEvents.DistributionPlanNameClaim,
   ...recordedEvents.Settings,
 ] as const;
 

@@ -9,6 +9,8 @@ import { BucketNameClaim } from "../Bucket/BucketNameClaim.aggregate.ts";
 import { Contact } from "../Contact/Contact.aggregate.ts";
 import { ContactNameClaim } from "../Contact/ContactNameClaim.aggregate.ts";
 import { Debt } from "../Debt/Debt.aggregate.ts";
+import { DistributionPlan } from "../DistributionPlan/DistributionPlan.aggregate.ts";
+import { DistributionPlanNameClaim } from "../DistributionPlan/DistributionPlanNameClaim.aggregate.ts";
 import { Goal } from "../Goal/Goal.aggregate.ts";
 import { GoalNameClaim } from "../Goal/GoalNameClaim.aggregate.ts";
 import { Settings } from "../Settings/Settings.aggregate.ts";
@@ -69,6 +71,21 @@ export class DebtHistory extends Domain.Projection("DebtHistory", {
   on: recordedEvents.Debt,
 }) {}
 
+export class DistributionPlanHistory extends Domain.Projection("DistributionPlanHistory", {
+  from: [DistributionPlan],
+  key: DistributionPlan,
+  on: recordedEvents.DistributionPlan,
+}) {}
+
+export class DistributionPlanNameClaimHistory extends Domain.Projection(
+  "DistributionPlanNameClaimHistory",
+  {
+    from: [DistributionPlanNameClaim],
+    key: DistributionPlanNameClaim,
+    on: recordedEvents.DistributionPlanNameClaim,
+  },
+) {}
+
 export class SettingsHistory extends Domain.Projection("SettingsHistory", {
   from: [Settings],
   key: Settings,
@@ -86,6 +103,8 @@ export const histories = [
   ContactHistory,
   ContactNameClaimHistory,
   DebtHistory,
+  DistributionPlanHistory,
+  DistributionPlanNameClaimHistory,
   SettingsHistory,
 ] as const;
 
@@ -117,5 +136,7 @@ export const HistoryLive = Layer.mergeAll(
   ContactHistory.toLayer(toStore),
   ContactNameClaimHistory.toLayer(toStore),
   DebtHistory.toLayer(toStore),
+  DistributionPlanHistory.toLayer(toStore),
+  DistributionPlanNameClaimHistory.toLayer(toStore),
   SettingsHistory.toLayer(toStore),
 );

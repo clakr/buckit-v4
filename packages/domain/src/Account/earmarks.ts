@@ -17,7 +17,7 @@ import {
 
 /** What each bucket and goal holds in one account. One that holds nothing there is left out. */
 export const Earmarks = Schema.HashMap(PurposeKey, Amount);
-type Earmarks = typeof Earmarks.Type;
+export type Earmarks = typeof Earmarks.Type;
 
 /** What one bucket or goal holds in an account. */
 export const HeldEarmark = Schema.Struct({ ...purposeFields, amount: Amount });

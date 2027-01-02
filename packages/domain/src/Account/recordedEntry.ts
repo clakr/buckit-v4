@@ -1,3 +1,5 @@
+import { MoneyDistributed } from "../Distribution/DistributeMoney.command.ts";
+import { DistributionReversed } from "../Distribution/ReverseDistribution.command.ts";
 import { purposeOf } from "../Purpose.ts";
 import type { AccountId } from "./Account.id.ts";
 import type { DebtSide } from "./debtSide.ts";
@@ -26,6 +28,8 @@ export const entryEvents = [
   MoneyEarmarked,
   EarmarkReleased,
   EarmarkMoved,
+  MoneyDistributed,
+  DistributionReversed,
 ] as const;
 
 type EntryEvent = InstanceType<(typeof entryEvents)[number]>;
@@ -99,6 +103,26 @@ const whatItRecords = (event: EntryEvent) => {
         amount: event.amount,
         earmark: { ...purposeOf(event.to), change: event.amount },
         otherEarmark: { ...purposeOf(event.from), change: 0 - event.amount },
+      } as const;
+    case "MoneyDistributed":
+      return {
+        kind: "distribution",
+        amount: event.amount,
+        distribution: {
+          ...(event.planId === undefined ? {} : { planId: event.planId }),
+          earmarks: event.earmarks.map(({ amount, heldAfter: _, ...line }) => ({
+            ...line,
+            change: amount,
+          })),
+          debts: event.debts,
+        },
+      } as const;
+    case "DistributionReversed":
+      return {
+        kind: "reversal",
+        amount: event.change,
+        reverses: event.reverses,
+        distribution: { earmarks: event.earmarks.map(changeOf), debts: event.debts },
       } as const;
   }
 };

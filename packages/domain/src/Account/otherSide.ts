@@ -9,7 +9,7 @@ export const OtherSide = Schema.Struct({
   entryId: EntryId,
   amount: Amount.annotate({
     description:
-      "That entry's own amount, in the smallest unit of its account's currency. Between currencies, the two amounts give the rate.",
+      "That entry's own amount, in the smallest unit of its account's currency. Between currencies, the two amounts give the rate. When the other side is a distribution, it is only what that paid on this debt.",
   }),
 });
 

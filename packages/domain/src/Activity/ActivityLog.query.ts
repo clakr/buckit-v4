@@ -10,6 +10,11 @@ import { OwnedContacts, sortedContacts } from "../Contact/OwnedContacts.view.ts"
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { Debt } from "../Debt/Debt.aggregate.ts";
 import { debtsByDate, OwnedDebts } from "../Debt/OwnedDebts.view.ts";
+import { DistributionPlan } from "../DistributionPlan/DistributionPlan.aggregate.ts";
+import {
+  OwnedDistributionPlans,
+  sortedPlans,
+} from "../DistributionPlan/OwnedDistributionPlans.view.ts";
 import { Goal } from "../Goal/Goal.aggregate.ts";
 import { OwnedGoals, sortedGoals } from "../Goal/OwnedGoals.view.ts";
 import {
@@ -17,6 +22,7 @@ import {
   BucketHistory,
   ContactHistory,
   DebtHistory,
+  DistributionPlanHistory,
   GoalHistory,
   SettingsHistory,
 } from "../History/History.projection.ts";
@@ -40,18 +46,20 @@ export class ActivityLog extends Domain.Query(
       OwnedGoals,
       OwnedContacts,
       OwnedDebts,
+      OwnedDistributionPlans,
       AccountHistory,
       BucketHistory,
       GoalHistory,
       ContactHistory,
       DebtHistory,
+      DistributionPlanHistory,
       SettingsHistory,
     ],
     rejects: [InvalidCursor],
   },
   {
     description:
-      "Every accepted change to the user's accounts, buckets, goals, contacts, debts and settings, the one recorded last first: what changed, the user and the agent that made it, the date it happened and when it was recorded. Closed accounts and buckets, and achieved and abandoned goals, are included. A transfer shows as two entries, one for each account, and so does part of a debt that went through an account: one for the debt and one for the account. Refused attempts, and connecting or revoking agents, aren't in it.",
+      "Every accepted change to the user's accounts, buckets, goals, contacts, debts, distribution plans and settings, the one recorded last first: what changed, the user and the agent that made it, the date it happened and when it was recorded. Closed accounts and buckets, and achieved and abandoned goals, are included. A transfer shows as two entries, one for each account, and so does part of a debt that went through an account: one for the debt and one for the account. A distribution is one entry of its account, and one more for each debt it paid on. Refused attempts, and connecting or revoking agents, aren't in it.",
   },
 ) {}
 
@@ -75,6 +83,7 @@ export const ActivityLogLive = ActivityLog.toLayer(
     const ownedGoals = yield* OwnedGoals;
     const ownedContacts = yield* OwnedContacts;
     const ownedDebts = yield* OwnedDebts;
+    const ownedPlans = yield* OwnedDistributionPlans;
     const { newestFirst, ofKinds } = yield* HistoryStore;
     return Effect.fn(function* (_, { after, take }) {
       const userId = yield* CurrentUser;
@@ -87,12 +96,14 @@ export const ActivityLogLive = ActivityLog.toLayer(
       const goals = sortedGoals(yield* ownedGoals.get(userId).pipe(Effect.orDie));
       const contacts = sortedContacts(yield* ownedContacts.get(userId).pipe(Effect.orDie));
       const debts = debtsByDate(yield* ownedDebts.get(userId).pipe(Effect.orDie));
+      const plans = sortedPlans(yield* ownedPlans.get(userId).pipe(Effect.orDie));
       const visible = [
         ...accounts.map(({ accountId }) => streamOf(Account.ref(accountId))),
         ...buckets.map(({ bucketId }) => streamOf(Bucket.ref(bucketId))),
         ...goals.map(({ goalId }) => streamOf(Goal.ref(goalId))),
         ...contacts.map(({ contactId }) => streamOf(Contact.ref(contactId))),
         ...debts.map(({ debtId }) => streamOf(Debt.ref(debtId))),
+        ...plans.map(({ planId }) => streamOf(DistributionPlan.ref(planId))),
         streamOf(Settings.ref(userId)),
       ];
       const stored = yield* newestFirst(visible, internalKinds, position, take + 1);
@@ -109,7 +120,8 @@ export const ActivityLogLive = ActivityLog.toLayer(
       return {
         entries: page.flatMap(
           (past) =>
-            shownLogEntry(past, { accounts, buckets, goals, contacts, debts, earlier }) ?? [],
+            shownLogEntry(past, { accounts, buckets, goals, contacts, debts, plans, earlier }) ??
+            [],
         ),
         cursor: stored.length > take && last !== undefined ? cursorAt(last) : null,
       };

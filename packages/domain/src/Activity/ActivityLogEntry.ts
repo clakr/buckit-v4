@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import { EntryId } from "../Account/Entry.id.ts";
-import { AccountEntry, entryKinds } from "../Account/EntryStore.ts";
+import { AccountEntry, DistributionChange, entryKinds } from "../Account/EntryStore.ts";
 import { NamedAccount } from "../Account/NamedAccount.ts";
 import { NamedOtherSide } from "../Account/namedOtherSide.ts";
 import { AgentId } from "../Agent.id.ts";
@@ -12,6 +12,9 @@ import { Currency } from "../Currency.ts";
 import { DebtId } from "../Debt/Debt.id.ts";
 import { debtEntryKinds } from "../Debt/debtEntry.ts";
 import { Direction } from "../Debt/debtFields.ts";
+import { DistributedPayment } from "../Distribution/lines.ts";
+import { DistributionPlanId } from "../DistributionPlan/DistributionPlan.id.ts";
+import { NamedLines } from "../DistributionPlan/shownDistributionPlan.ts";
 import { NamedGoal } from "../Goal/NamedGoal.ts";
 import { Target } from "../Goal/target.ts";
 import { NamedPurpose } from "../namedPurpose.ts";
@@ -39,6 +42,10 @@ export const ActivityLogEntry = Schema.Struct({
     "contactCreated",
     "contactRenamed",
     ...debtEntryKinds,
+    "distributionPlanCreated",
+    "distributionPlanRenamed",
+    "distributionPlanChanged",
+    "distributionPlanClosed",
     "homeCurrenciesSet",
     "timeZoneSet",
   ]).annotate({ description: "What changed. An account opens with its openingBalance." }),
@@ -85,6 +92,37 @@ export const ActivityLogEntry = Schema.Struct({
   ).annotate({
     description:
       "The debt that the entry is part of. For an entry of the debt itself, amounts are in its currency. For one on an account, this also has the debt's own entry and its amount. The log shows that one by itself too.",
+  }),
+  distribution: Schema.optionalKey(
+    Schema.Struct({
+      earmarks: Schema.Array(
+        Schema.Struct({
+          ...DistributionChange.fields,
+          name: Schema.String,
+        }),
+      ),
+      debts: Schema.Array(
+        Schema.Struct({
+          ...DistributedPayment.fields,
+          contact: Schema.optionalKey(NamedContact),
+        }),
+      ),
+    }),
+  ).annotate({
+    description:
+      "For a distribution or the reversal of one, what it did to buckets, goals and debts. The log shows each payment on a debt by itself too.",
+  }),
+  plan: Schema.optionalKey(
+    Schema.Struct({ planId: DistributionPlanId, name: Schema.String, ...unitFields }),
+  ).annotate({
+    description:
+      "The distribution plan that was created, renamed, changed or closed, or that a distribution used, with the name it has now.",
+  }),
+  lines: Schema.optionalKey(
+    Schema.Struct({ before: Schema.NullOr(NamedLines), after: NamedLines }),
+  ).annotate({
+    description:
+      "For a new or a changed distribution plan, its lines before, null for a new one, and after. Amounts are in the plan's currency.",
   }),
   reverses,
   name: Schema.optionalKey(Schema.Struct({ before: Schema.String, after: Schema.String })).annotate(

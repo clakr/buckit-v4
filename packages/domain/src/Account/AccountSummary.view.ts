@@ -74,6 +74,17 @@ const withMovement = (
   return otherEarmark === undefined ? changed : withEarmark(changed, otherEarmark);
 };
 
+const withDistribution = (
+  account: Summary | null,
+  {
+    balanceAfter,
+    earmarks,
+  }: {
+    readonly balanceAfter: number;
+    readonly earmarks: ReadonlyArray<Purpose & { readonly heldAfter: number }>;
+  },
+) => earmarks.reduce(withEarmark, withBalance(account, balanceAfter));
+
 export class AccountSummary extends Domain.View("AccountSummary", {
   from: [Account],
   key: Account,
@@ -103,6 +114,8 @@ export class AccountSummary extends Domain.View("AccountSummary", {
         : withSpending(withMovement(account, e), e),
     MoneyEarmarked: (account, e) => withEarmark(account, e),
     EarmarkReleased: (account, e) => withEarmark(account, e),
+    MoneyDistributed: (account, e) => withDistribution(account, e),
+    DistributionReversed: (account, e) => withDistribution(account, e),
     EarmarkMoved: (account, e) => withEarmark(withEarmark(account, e.from), e.to),
   },
 }) {}

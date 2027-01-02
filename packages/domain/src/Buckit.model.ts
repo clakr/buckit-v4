@@ -37,6 +37,19 @@ import { DebtPaying } from "./Debt/DebtPaying.decision.ts";
 import { DebtReversal } from "./Debt/DebtReversal.decision.ts";
 import { DebtStarting } from "./Debt/DebtStarting.decision.ts";
 import { OwnedDebts } from "./Debt/OwnedDebts.view.ts";
+import { Distributing } from "./Distribution/Distributing.decision.ts";
+import { DistributionReversal } from "./Distribution/DistributionReversal.decision.ts";
+import { DistributionPlan } from "./DistributionPlan/DistributionPlan.aggregate.ts";
+import { DistributionPlanChanging } from "./DistributionPlan/DistributionPlanChanging.decision.ts";
+import { DistributionPlanClosing } from "./DistributionPlan/DistributionPlanClosing.decision.ts";
+import { DistributionPlanCreation } from "./DistributionPlan/DistributionPlanCreation.decision.ts";
+import {
+  DistributionPlanList,
+  DistributionPlanListLive,
+} from "./DistributionPlan/DistributionPlanList.query.ts";
+import { DistributionPlanNameClaim } from "./DistributionPlan/DistributionPlanNameClaim.aggregate.ts";
+import { DistributionPlanRenaming } from "./DistributionPlan/DistributionPlanRenaming.decision.ts";
+import { OwnedDistributionPlans } from "./DistributionPlan/OwnedDistributionPlans.view.ts";
 import { Goal } from "./Goal/Goal.aggregate.ts";
 import { GoalAbandoning } from "./Goal/GoalAbandoning.decision.ts";
 import { GoalAchieving } from "./Goal/GoalAchieving.decision.ts";
@@ -62,6 +75,8 @@ export const recording = [
   Contact,
   ContactNameClaim,
   Debt,
+  DistributionPlan,
+  DistributionPlanNameClaim,
   Settings,
 ] as const;
 
@@ -83,12 +98,26 @@ export class Buckit extends Domain.Model("Buckit", {
     DebtStarting,
     DebtPaying,
     DebtReversal,
+    DistributionPlanCreation,
+    DistributionPlanRenaming,
+    DistributionPlanChanging,
+    DistributionPlanClosing,
+    Distributing,
+    DistributionReversal,
     Earmarking,
     EarmarkMoving,
     Transferring,
     TransferReversal,
   ],
-  views: [AccountSummary, OwnedAccounts, OwnedBuckets, OwnedGoals, OwnedContacts, OwnedDebts],
+  views: [
+    AccountSummary,
+    OwnedAccounts,
+    OwnedBuckets,
+    OwnedGoals,
+    OwnedContacts,
+    OwnedDebts,
+    OwnedDistributionPlans,
+  ],
   projections: [EntryIndex, ...histories],
   queries: [
     AccountDetails,
@@ -102,6 +131,7 @@ export class Buckit extends Domain.Model("Buckit", {
     ContactList,
     DebtDetails,
     DebtList,
+    DistributionPlanList,
     Overview,
     SettingsDetails,
   ],
@@ -120,6 +150,7 @@ export const BuckitHandlers = Layer.mergeAll(
   ContactListLive,
   DebtDetailsLive,
   DebtListLive,
+  DistributionPlanListLive,
   HistoryLive,
   OverviewLive,
   SettingsDetailsLive,

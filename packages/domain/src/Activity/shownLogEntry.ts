@@ -3,13 +3,15 @@ import type { DebtSide } from "../Account/debtSide.ts";
 import type { EarmarkChange } from "../Account/earmarks.ts";
 import { namedOtherSide } from "../Account/namedOtherSide.ts";
 import { recordedEntry } from "../Account/recordedEntry.ts";
-import type { NamedContact } from "../Contact/NamedContact.ts";
 import { shownDebtEntry } from "../Debt/debtEntry.ts";
 import type { OwnedDebt } from "../Debt/OwnedDebts.view.ts";
 import { contactNamed } from "../Debt/shownDebt.ts";
+import type { Lines } from "../Distribution/lines.ts";
+import type { OwnedDistributionPlan } from "../DistributionPlan/OwnedDistributionPlans.view.ts";
+import { type LineNames, namedLines } from "../DistributionPlan/shownDistributionPlan.ts";
 import { isSameTarget } from "../Goal/target.ts";
 import type { PastEvent } from "../History/recordedEvents.ts";
-import { namedPurpose, type OwnPurposes } from "../namedPurpose.ts";
+import { namedPurpose } from "../namedPurpose.ts";
 import type { ActivityLogEntry } from "./ActivityLogEntry.ts";
 
 type Event = PastEvent["event"];
@@ -29,6 +31,8 @@ export const internalKinds = [
   "GoalAbandonedInAccount",
   "ContactNameClaimed",
   "ContactNameFreed",
+  "DistributionPlanNameClaimed",
+  "DistributionPlanNameFreed",
 ] as const satisfies ReadonlyArray<Kind>;
 
 const isInternal = (
@@ -41,6 +45,8 @@ const replaced: { readonly [K in Kind]?: ReadonlyArray<Kind> } = {
   BucketRenamed: ["BucketCreated", "BucketRenamed"],
   GoalRenamed: ["GoalCreated", "GoalRenamed"],
   ContactRenamed: ["ContactCreated", "ContactRenamed"],
+  DistributionPlanRenamed: ["DistributionPlanCreated", "DistributionPlanRenamed"],
+  DistributionPlanChanged: ["DistributionPlanCreated", "DistributionPlanChanged"],
   GoalChanged: ["GoalCreated", "GoalChanged"],
   HomeCurrencySet: ["HomeCurrencySet", "HomeCurrenciesSet"],
   HomeCurrenciesSet: ["HomeCurrencySet", "HomeCurrenciesSet"],
@@ -57,6 +63,12 @@ const nameIn = (event: Event | undefined) =>
 const aimIn = (event: Event | undefined) =>
   event?._tag === "GoalCreated" || event?._tag === "GoalChanged" ? event : undefined;
 
+/** The lines of a plan after an event, or nothing when it was only just created. */
+const linesIn = (event: Event | undefined): Lines | undefined =>
+  event?._tag === "DistributionPlanCreated" || event?._tag === "DistributionPlanChanged"
+    ? { earmarks: event.earmarks, debts: event.debts }
+    : undefined;
+
 const homeCurrenciesIn = (event: Event | undefined) => {
   if (event?._tag === "HomeCurrencySet") return [event.currency];
   return event?._tag === "HomeCurrenciesSet"
@@ -64,10 +76,9 @@ const homeCurrenciesIn = (event: Event | undefined) => {
     : [];
 };
 
-interface Known extends OwnPurposes {
+interface Known extends LineNames {
   readonly accounts: ReadonlyArray<typeof AccountSummaryState.Type>;
-  readonly contacts: ReadonlyArray<typeof NamedContact.Type>;
-  readonly debts: ReadonlyArray<typeof OwnedDebt.Type>;
+  readonly plans: ReadonlyArray<typeof OwnedDistributionPlan.Type>;
   /** The events that hold what others replaced, each thing's own in order. */
   readonly earlier: ReadonlyArray<PastEvent>;
 }
@@ -75,8 +86,9 @@ interface Known extends OwnPurposes {
 /** A recorded event as the activity log shows it, or nothing for one that is internal. */
 export const shownLogEntry = (
   past: PastEvent,
-  { accounts, buckets, goals, contacts, debts, earlier }: Known,
+  { accounts, plans, earlier, ...names }: Known,
 ): typeof ActivityLogEntry.Type | undefined => {
+  const { buckets, goals, contacts, debts } = names;
   const { stream, place, recordedAt, event } = past;
   const id = stream.slice(stream.indexOf("/") + 1);
   const before = earlier.findLast(
@@ -125,6 +137,13 @@ export const shownLogEntry = (
     ...namedPurpose(earmark, { buckets, goals }),
     change: earmark.change,
   });
+
+  const planNamed = (planId: string | undefined) => {
+    const own = plans.find((one) => one.planId === planId);
+    if (own === undefined) return {};
+    const { name, currency, decimals } = own;
+    return { plan: { planId: own.planId, name, currency, decimals } };
+  };
 
   if (isInternal(event)) return undefined;
   const by = { recordedAt, userId: event.userId, agentId: event.agentId };
@@ -192,6 +211,31 @@ export const shownLogEntry = (
       const shown = shownDebtEntry(past, ownDebt.debtId, accounts);
       return shown && { ...shown, ...debtAndContact(ownDebt) };
     }
+    case "DistributionPlanCreated":
+    case "DistributionPlanChanged": {
+      const was = linesIn(before);
+      return {
+        kind:
+          event._tag === "DistributionPlanCreated"
+            ? "distributionPlanCreated"
+            : "distributionPlanChanged",
+        ...planNamed(id),
+        lines: {
+          before: was === undefined ? null : namedLines(was, names),
+          after: namedLines(event, names),
+        },
+        ...by,
+      };
+    }
+    case "DistributionPlanRenamed":
+      return {
+        kind: "distributionPlanRenamed",
+        ...planNamed(id),
+        name: { before: nameIn(before) ?? id, after: event.name },
+        ...by,
+      };
+    case "DistributionPlanClosed":
+      return { kind: "distributionPlanClosed", ...planNamed(id), ...by };
     case "HomeCurrencySet":
     case "HomeCurrenciesSet":
       return {
@@ -210,11 +254,12 @@ export const shownLogEntry = (
       };
   }
   if (ownAccount === undefined) return undefined;
-  const { accountId, earmark, otherEarmark, otherSide, debt, ...entry } = recordedEntry(event, {
-    accountId: ownAccount.accountId,
-    place,
-    recordedAt,
-  });
+  const { accountId, earmark, otherEarmark, otherSide, debt, distribution, ...entry } =
+    recordedEntry(event, {
+      accountId: ownAccount.accountId,
+      place,
+      recordedAt,
+    });
   return {
     ...entry,
     ...account,
@@ -225,5 +270,11 @@ export const shownLogEntry = (
       debts.find((one) => one.debtId === debt?.debtId),
       debt,
     ),
+    ...(distribution === undefined
+      ? {}
+      : {
+          ...planNamed(distribution.planId),
+          distribution: namedLines(distribution, names),
+        }),
   };
 };

@@ -177,7 +177,7 @@ Found on 2027-01-01 on a throwaway server with made-up users, since removed. It 
 - It went from 2.0.0-beta.88 to the preview build of Alchemy's `main` of that day, 533 commits later. Every overview, account, bucket and entry read back identical. Old entries and transfers could be reversed, an old bucket spent from and closed, a taken name was still refused, and a retry recorded nothing new.
 - Then the model changed: a new required field in two views, with their `version` raised, and a new optional field in an account's state. The deployment worked the views out again from the whole history in 20 seconds. The new field was right for every account and nothing else changed.
 - beta.88 was the newest release. buckit doesn't run on beta.87, which lacks features it uses. Preview builds install from `https://pkg.alchemy.run/<package>/branch:main`.
-- The next release needs two changes in buckit. Several instances under one name in `reads` must be declared as `Schema.Array(Account)`, in `BucketClosing`, and since goals also in `GoalAbandoning`, `Earmarking`, `EarmarkMoving` and `Transferring`, and since debts in `DebtStarting`, `DebtPaying` and `DebtReversal`. And `transitions` can no longer read the current user, so the rules about who did something must read it from the events. The test left those rules out.
+- The next release needs two changes in buckit. Several instances under one name in `reads` must be declared as `Schema.Array(Account)`, in `BucketClosing`, and since goals also in `GoalAbandoning`, `Earmarking`, `EarmarkMoving` and `Transferring`, since debts in `DebtStarting`, `DebtPaying` and `DebtReversal`, and since distributions in `Distributing`, `DistributionReversal`, `DistributionPlanCreation` and `DistributionPlanChanging`. And `transitions` can no longer read the current user, so the rules about who did something must read it from the events. The test left those rules out.
 - Not covered: a real amount of history, a deployment while something is being recorded, and going back to an older version.
 
 ## From changing a setting that was already recorded
@@ -206,3 +206,13 @@ Found on 2027-01-01 while building *Track debts*, on 2.0.0-beta.88.
 - Money out of an account is one function for purchases, lending and payments. The prover can't subtract a number that an `opaque` lookup returned from inside such a function, and says "not supported". `Math.trunc` around it doesn't help, so the two debt proofs look up what a bucket or goal holds, which makes them slow.
 - The framework tells a reused command ID apart only among writes that read the same records. Starting, paying and writing off one debt with one ID records all three. `SPEC.md` has the details.
 - A new optional field in the entries an account remembers needed no change to stored accounts.
+
+## From splitting money with distributions
+
+Found on 2027-01-02 while building *Split money with distributions*, on 2.0.0-beta.88.
+
+- The prover has to see how a refusal is made, or be given it through `Effect.fail`. It can't compare what an `opaque` function returned with `undefined`. So `areLines` says whether there is a refusal and `whyNotLines` gives it, and both are `opaque`.
+- It starts by guessing what an `opaque` function answers. It then runs the real one and corrects the guess, but only when everything the function was given is a plain value. Otherwise the report says "read wrongly" though nothing is wrong.
+- `keyOf` can take its lists from an `opaque` function. The things read are then unknown, which saves all their cases, but the decision can't look at them or record on them. Creating and changing a plan only ask about them, so that works there.
+- Making a distribution couldn't be proved. Two lines for buckets or goals, two for debts, a plan and money in multiply to tens of thousands of cases, and the limit is 4,096. Its lists can't be hidden, because it records on what it read. The stories cover it instead.
+- A receipt is kept on the first thing that is read, by kind and then ID. For a distribution that is always the account, so a retry is recognised after its plan was changed to other buckets. On the local server that held 12 times out of 12.

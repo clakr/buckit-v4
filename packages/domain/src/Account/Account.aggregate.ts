@@ -11,6 +11,8 @@ import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentTimeZone } from "../CurrentTimeZone.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { DatePassed } from "../DatePassed.rejection.ts";
+import { type DistributeMoney, MoneyDistributed } from "../Distribution/DistributeMoney.command.ts";
+import { DistributionReversed } from "../Distribution/ReverseDistribution.command.ts";
 import { entryOf, entryRefusal, type EntryRequest, noteRefusal } from "../Entry.ts";
 import { GoalAbandonedInAccount } from "../Goal/GoalAbandonedInAccount.event.ts";
 import { InexactAmount } from "../InexactAmount.rejection.ts";
@@ -26,6 +28,14 @@ import { AccountClosed } from "./CloseAccount.command.ts";
 import { coveredFrom } from "./covered.ts";
 import { DateBeforeOpening } from "./DateBeforeOpening.rejection.ts";
 import type { DebtSide } from "./debtSide.ts";
+import {
+  PastDistributions,
+  pastDistribution,
+  pastDistributionOf,
+  withAllHeld,
+  withDistribution,
+  withDistributionReversed,
+} from "./distributions.ts";
 import { EarmarkMoney, MoneyEarmarked } from "./EarmarkMoney.command.ts";
 import { EarmarkReleased } from "./EarmarkReleased.event.ts";
 import {
@@ -42,6 +52,7 @@ import {
   withHeld,
 } from "./earmarks.ts";
 import { accountIdOf, type EntryId, entryId, placeOf } from "./Entry.id.ts";
+import { EntryIsDistribution } from "./EntryIsDistribution.rejection.ts";
 import { EarmarkMoved, type MoveEarmark } from "./MoveEarmark.command.ts";
 import { AccountOpened } from "./OpenAccount.command.ts";
 import {
@@ -79,6 +90,8 @@ const Open = Schema.TaggedStruct("Open", {
   /** Abandoned goals too. Stored accounts have it under this name. */
   closedBuckets: ClosedPurposes,
   entries: PastEntries,
+  /** Missing in accounts stored before there were distributions. */
+  distributions: Schema.optionalKey(PastDistributions),
 });
 
 const AccountState = Schema.Union([
@@ -110,12 +123,19 @@ export const ownEntry = (
   if (account._tag === "AccountIsClosed") return account;
   if (account._tag !== "Open") return new EntryNotFound({ entryId: id });
   const entry = pastEntry(account.entries, placeOf(id));
-  return entry === undefined
+  if (entry !== undefined) return { _tag: "Found" as const, account, entry };
+  return pastDistribution(account.distributions, placeOf(id)) === undefined
     ? new EntryNotFound({ entryId: id })
-    : { _tag: "Found" as const, account, entry };
+    : new EntryIsDistribution({ entryId: id });
 };
 
-type MovesMoney = RecordMoneyIn | RecordMoneyOut | EarmarkMoney | ReleaseEarmark | MoveEarmark;
+type MovesMoney =
+  | RecordMoneyIn
+  | RecordMoneyOut
+  | EarmarkMoney
+  | ReleaseEarmark
+  | MoveEarmark
+  | DistributeMoney;
 
 /** Why an entry can't have the date and note it was asked for. */
 export const accountEntryRefusal = (opened: string, cmd: EntryRequest, today: Today) => {
@@ -309,6 +329,8 @@ export class Account extends Domain.Aggregate("Account", {
     GoalAbandonedInAccount,
     TransferSent,
     TransferReceived,
+    MoneyDistributed,
+    DistributionReversed,
   ],
   keyOf: (cmd) => (cmd._tag === "ReverseEntry" ? accountIdOf(cmd.entryId) : cmd.accountId),
   decide: {
@@ -479,6 +501,30 @@ export class Account extends Domain.Aggregate("Account", {
       const earmark = changeIn({ ...purposeOf(e), change: 0 - whole(e.amount) });
       return withEntry(withEarmark(s, e), seq, { change: 0, date: e.date, earmark }, s.balance);
     },
+    MoneyDistributed: (s, e, { seq }) =>
+      s._tag === "Open"
+        ? {
+            ...s,
+            balance: e.balanceAfter,
+            earmarked: e.earmarkedAfter,
+            earmarks: withAllHeld(s.earmarks, e.earmarks),
+            distributions: withDistribution(s.distributions, String(seq), pastDistributionOf(e)),
+          }
+        : s,
+    DistributionReversed: (s, e, { seq }) =>
+      s._tag === "Open"
+        ? {
+            ...s,
+            balance: e.balanceAfter,
+            earmarked: e.earmarkedAfter,
+            earmarks: withAllHeld(s.earmarks, e.earmarks),
+            distributions: withDistributionReversed(
+              s.distributions,
+              placeOf(e.reverses),
+              String(seq),
+            ),
+          }
+        : s,
     BucketClosedInAccount: (s, e) =>
       s._tag === "Open" ? { ...s, closedBuckets: withClosed(s.closedBuckets, e) } : s,
     GoalAbandonedInAccount: (s, e) =>

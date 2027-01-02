@@ -63,6 +63,11 @@ export const kindNames: Readonly<Record<Entry["kind"], string>> = {
   debtPaid: "Debt paid",
   debtWrittenOff: "Debt written off",
   debtEntryReversed: "Debt entry reversed",
+  distribution: "Distribution",
+  distributionPlanCreated: "Distribution plan created",
+  distributionPlanRenamed: "Distribution plan renamed",
+  distributionPlanChanged: "Distribution plan changed",
+  distributionPlanClosed: "Distribution plan closed",
   homeCurrenciesSet: "Home currencies set",
   timeZoneSet: "Time zone set",
 };
@@ -94,12 +99,25 @@ const listed = (currencies: ReadonlyArray<string>) =>
 const purposeChange = (purpose: NonNullable<Entry["earmark"]>, unit: Unit) =>
   `${purpose.goalId === undefined ? "Bucket" : "Goal"} ${purpose.name}: ${money(purpose.change, unit, "exceptZero")}`;
 
+type Lines = NonNullable<Entry["lines"]>["after"];
+
+/** What a plan gives each bucket, goal and debt. */
+const planLines = ({ earmarks, debts }: Lines, unit: Unit) => {
+  const share = ({ amount, percent }: { readonly amount?: number; readonly percent?: number }) =>
+    amount === undefined ? `${percent}%` : money(amount, unit);
+  return [
+    ...earmarks.map((line) => `${line.name} ${share(line)}`),
+    ...debts.map((line) => `debt with ${line.contact?.name ?? line.debtId} ${share(line)}`),
+  ].join(", ");
+};
+
 /** What an entry did and to what, a line for each part of it. */
 export const detailsOf = (entry: Entry): ReadonlyArray<string> => {
   const { kind, account, amount, earmark, otherEarmark, otherSide, reverses } = entry;
   const { contact, debt, name, target, deadline, homeCurrencies, timeZone } = entry;
+  const { distribution, plan } = entry;
   const lines: Array<string> = [];
-  const thing = account ?? entry.bucket ?? entry.goal;
+  const thing = account ?? plan ?? entry.bucket ?? entry.goal;
   // Only these can go either way.
   const isSigned = kind === "reversal" || kind === "reconciliation" || kind === "debtEntryReversed";
   const sign = isSigned ? "exceptZero" : "auto";
@@ -119,6 +137,15 @@ export const detailsOf = (entry: Entry): ReadonlyArray<string> => {
   if (account !== undefined) {
     if (earmark !== undefined) lines.push(purposeChange(earmark, account));
     if (otherEarmark !== undefined) lines.push(purposeChange(otherEarmark, account));
+    if (distribution !== undefined) {
+      if (plan !== undefined) lines.push(`Plan ${plan.name}`);
+      for (const line of distribution.earmarks) lines.push(purposeChange(line, account));
+      for (const line of distribution.debts) {
+        const paid = money(line.amount, account);
+        const asked = line.asked === undefined ? "" : ` of ${money(line.asked, account)}`;
+        lines.push(`Debt with ${line.contact?.name ?? line.debtId}: ${paid}${asked}`);
+      }
+    }
   }
   if (otherSide !== undefined) {
     const { currency, decimals } = otherSide;
@@ -135,6 +162,11 @@ export const detailsOf = (entry: Entry): ReadonlyArray<string> => {
     lines.push(
       `Target: ${change(before === null ? undefined : money(before.amount, before), money(after.amount, after))}`,
     );
+  }
+  if (entry.lines !== undefined && plan !== undefined) {
+    const { before, after } = entry.lines;
+    if (before !== null) lines.push(`Before: ${planLines(before, plan)}`);
+    lines.push(`Lines: ${planLines(after, plan)}`);
   }
   if (deadline !== undefined) {
     const { before, after } = deadline;

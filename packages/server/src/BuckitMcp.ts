@@ -45,6 +45,17 @@ import { ReverseDebtEntry } from "@buckit/domain/Debt/ReverseDebtEntry.command";
 import { ShownDebt } from "@buckit/domain/Debt/shownDebt";
 import { StartDebt } from "@buckit/domain/Debt/StartDebt.command";
 import { WriteOffDebt } from "@buckit/domain/Debt/WriteOffDebt.command";
+import { DistributeMoney } from "@buckit/domain/Distribution/DistributeMoney.command";
+import { linesText } from "@buckit/domain/Distribution/lines";
+import { ReverseDistribution } from "@buckit/domain/Distribution/ReverseDistribution.command";
+import { ChangeDistributionPlan } from "@buckit/domain/DistributionPlan/ChangeDistributionPlan.command";
+import { CloseDistributionPlan } from "@buckit/domain/DistributionPlan/CloseDistributionPlan.command";
+import { CreateDistributionPlan } from "@buckit/domain/DistributionPlan/CreateDistributionPlan.command";
+import type { DistributionPlanId } from "@buckit/domain/DistributionPlan/DistributionPlan.id";
+import { DistributionPlanList } from "@buckit/domain/DistributionPlan/DistributionPlanList.query";
+import { DistributionPlanNotFound } from "@buckit/domain/DistributionPlan/DistributionPlanNotFound.rejection";
+import { RenameDistributionPlan } from "@buckit/domain/DistributionPlan/RenameDistributionPlan.command";
+import { ShownDistributionPlan } from "@buckit/domain/DistributionPlan/shownDistributionPlan";
 import { AbandonGoal } from "@buckit/domain/Goal/AbandonGoal.command";
 import { AchieveGoal } from "@buckit/domain/Goal/AchieveGoal.command";
 import { ChangeGoal } from "@buckit/domain/Goal/ChangeGoal.command";
@@ -98,6 +109,7 @@ const { _tag: _, ...reverseEntryInput } = ReverseEntry.fields;
 const { _tag: __, ownerId: ___, ...createBucketInput } = CreateBucket.fields;
 const { _tag: ____, ownerId: _____, ...createGoalInput } = CreateGoal.fields;
 const { _tag: ______, ownerId: _______, ...createContactInput } = CreateContact.fields;
+const { _tag: ________, ownerId: _________, ...createPlanInput } = CreateDistributionPlan.fields;
 const { amount, amountArrived, date, note } = TransferMoney.fields;
 
 const accountIdInput = CloseAccount.fields.accountId.annotate({
@@ -137,6 +149,10 @@ const throughAccountInput = ({
     }),
   ).annotate({ ...annotations });
 
+const planIdInput = CloseDistributionPlan.fields.planId.annotate({
+  description: "The plan's ID, never its name. read_overview and list_distribution_plans show it.",
+});
+
 const settingsNow =
   "Ask the user which one they want: never guess it. Answers with the settings as they now stand.";
 
@@ -154,6 +170,9 @@ const contactNow =
 
 const debtNow =
   "Answers with the debt as it now stands, and with the account when it went through one. After a ConsistencyTimeout it is already recorded: send the same request again to see them.";
+
+const planNow =
+  "Answers with the plan as it now stands. After a ConsistencyTimeout it is already recorded: send the same request again to see it.";
 
 const debtAnswer = Schema.Struct({
   debt: ShownDebt,
@@ -510,6 +529,76 @@ const tools = Toolkit.make(
     success: DebtDetails.definition.success,
     failure: Schema.Union([...rejectsOf(DebtDetails), Domain.ConsistencyTimeout]),
   }),
+  writeTool(
+    "distribute_money",
+    `${DistributeMoney.annotations.description} ${accountNow}`,
+    {
+      accountId: accountIdInput,
+      amount: DistributeMoney.fields.amount,
+      recordMoneyIn: DistributeMoney.fields.recordMoneyIn,
+      planId: Schema.optionalKey(planIdInput).annotate({
+        description:
+          "The ID of the saved plan to use, never its name. read_overview and list_distribution_plans show it. Its lines are used as they are, so leave earmarks and debts out.",
+      }),
+      earmarks: Schema.optionalKey(DistributeMoney.fields.earmarks).annotate({
+        description:
+          "Without a plan: what to set aside, a line for each bucket or goal, by its ID.",
+      }),
+      debts: Schema.optionalKey(DistributeMoney.fields.debts).annotate({
+        description:
+          "Without a plan: what to pay back, a line for each debt that the user owes, in the account's own currency. Each is a real payment.",
+      }),
+      date: DistributeMoney.fields.date,
+      note: DistributeMoney.fields.note,
+    },
+    DistributeMoney.rejects,
+    Schema.Struct({ account: ShownAccount, distributed: DistributeMoney.reply.fields.distributed }),
+  ),
+  writeTool(
+    "reverse_distribution",
+    `${ReverseDistribution.annotations.description} ${accountNow}`,
+    { entryId: ReverseDistribution.fields.entryId, note: ReverseDistribution.fields.note },
+    ReverseDistribution.rejects,
+    Schema.Struct({ account: ShownAccount, earmarks: ReverseDistribution.reply.fields.earmarks }),
+  ),
+  writeTool(
+    "create_distribution_plan",
+    `${CreateDistributionPlan.annotations.description} ${planNow}`,
+    createPlanInput,
+    CreateDistributionPlan.rejects,
+    ShownDistributionPlan,
+  ),
+  writeTool(
+    "rename_distribution_plan",
+    `${RenameDistributionPlan.annotations.description} ${planNow}`,
+    { planId: planIdInput, name: RenameDistributionPlan.fields.name },
+    RenameDistributionPlan.rejects,
+    ShownDistributionPlan,
+  ),
+  writeTool(
+    "change_distribution_plan",
+    `${ChangeDistributionPlan.annotations.description} ${planNow}`,
+    {
+      planId: planIdInput,
+      earmarks: ChangeDistributionPlan.fields.earmarks,
+      debts: ChangeDistributionPlan.fields.debts,
+    },
+    ChangeDistributionPlan.rejects,
+    ShownDistributionPlan,
+  ),
+  writeTool(
+    "close_distribution_plan",
+    `${CloseDistributionPlan.annotations.description} ${planNow}`,
+    { planId: planIdInput },
+    CloseDistributionPlan.rejects,
+    ShownDistributionPlan,
+  ).annotate(Tool.Destructive, true),
+  readTool("list_distribution_plans", {
+    description: DistributionPlanList.annotations.description,
+    parameters: Schema.Struct(inputOf(DistributionPlanList)),
+    success: Schema.Struct({ plans: Schema.Array(ShownDistributionPlan) }),
+    failure: Domain.ConsistencyTimeout,
+  }),
   readTool("list_entries", {
     description: EntryList.annotations.description,
     parameters: Schema.Struct({
@@ -695,6 +784,27 @@ const debtAfter = Effect.fn(function* (
   );
   if (accountId === undefined) return { debt };
   return { debt, account: yield* accountAfter(client, accountId, receipt) };
+});
+
+const planAfter = Effect.fn(function* (
+  client: BuckitClient,
+  planId: DistributionPlanId,
+  receipt: Commits,
+) {
+  const plans = yield* client.DistributionPlanList(
+    { includeClosed: true },
+    { atLeast: reached(receipt) },
+  );
+  return yield* Effect.fromNullishOr(plans.find((plan) => plan.planId === planId)).pipe(
+    Effect.orDie,
+  );
+});
+
+/** The user's plan with this ID, and never one with this name. */
+const ownPlan = Effect.fn(function* (client: BuckitClient, planId: DistributionPlanId) {
+  const plans = yield* client.DistributionPlanList({ includeClosed: true });
+  const plan = plans.find((one) => one.planId === planId);
+  return plan ?? (yield* new DistributionPlanNotFound({ planId }));
 });
 
 /** What was asked of an account for a debt, as the reply tells it. */
@@ -1208,6 +1318,128 @@ const ToolsLive = tools.toLayer(
         function* (input) {
           const client = yield* buckit;
           return yield* client.DebtDetails(input);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      distribute_money: Effect.fn(
+        function* ({ requestId, earmarks, debts, ...input }) {
+          const client = yield* buckit;
+          yield* ownAccount(client, input.accountId);
+          const given = { earmarks: earmarks ?? [], debts: debts ?? [] };
+          const isByPlanAlone = input.planId !== undefined && linesText(given) === "";
+          const distribute = (lines: typeof given) =>
+            client.DistributeMoney({ ...input, ...lines }, { commandId: requestId });
+          // Only the plan knows its lines, and it answers with them.
+          const receipt = yield* distribute(given).pipe(
+            Effect.catchTag("PlanLinesDiffer", (differ) =>
+              isByPlanAlone ? distribute(differ) : Effect.fail(differ),
+            ),
+          );
+          const { accountId, recordMoneyIn, ...asked } = input;
+          yield* unlessReused(
+            requestId,
+            "DistributeMoney",
+            {
+              ...asked,
+              recordMoneyIn: String(recordMoneyIn),
+              ...(input.planId === undefined ? { lines: linesText(given) } : {}),
+            },
+            receipt,
+          );
+          const { distributed } = receipt.reply;
+          return {
+            account: yield* accountAfter(client, accountId, receipt),
+            ...(distributed === undefined ? {} : { distributed }),
+          };
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      reverse_distribution: Effect.fn(
+        function* ({ requestId, ...asked }) {
+          const client = yield* buckit;
+          const reverse = (debtIds: ReadonlyArray<DebtId>) =>
+            client.ReverseDistribution({ ...asked, debtIds }, { commandId: requestId });
+          // Only the account knows which debts it paid on, and it answers with them.
+          const receipt = yield* reverse([]).pipe(
+            Effect.catchTag("DistributionDebtsDiffer", ({ debtIds }) => reverse(debtIds)),
+          );
+          yield* unlessReused(requestId, "ReverseDistribution", asked, receipt);
+          const { earmarks } = receipt.reply;
+          return {
+            account: yield* accountAfter(client, accountIdOf(asked.entryId), receipt),
+            ...(earmarks === undefined ? {} : { earmarks }),
+          };
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      create_distribution_plan: Effect.fn(
+        function* ({ requestId, ...input }) {
+          const { userId } = yield* SignIn;
+          const client = yield* buckit;
+          const receipt = yield* client.CreateDistributionPlan(
+            { ...input, ownerId: userId },
+            { commandId: requestId },
+          );
+          const { planId, name, currency } = input;
+          yield* unlessReused(
+            requestId,
+            "CreateDistributionPlan",
+            { planId, ownerId: userId, name, currency, lines: linesText(input) },
+            receipt,
+          );
+          return yield* planAfter(client, input.planId, receipt);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      rename_distribution_plan: Effect.fn(
+        function* ({ requestId, planId, name }) {
+          const { userId } = yield* SignIn;
+          const client = yield* buckit;
+          const { name: currentName } = yield* ownPlan(client, planId);
+          const receipt = yield* client.RenameDistributionPlan(
+            { planId, ownerId: userId, currentName, name },
+            { commandId: requestId },
+          );
+          yield* unlessReused(requestId, "RenameDistributionPlan", { name }, receipt);
+          return yield* planAfter(client, planId, receipt);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      change_distribution_plan: Effect.fn(
+        function* ({ requestId, ...input }) {
+          const client = yield* buckit;
+          const receipt = yield* client.ChangeDistributionPlan(input, { commandId: requestId });
+          const asked = { planId: input.planId, lines: linesText(input) };
+          yield* unlessReused(requestId, "ChangeDistributionPlan", asked, receipt);
+          return yield* planAfter(client, input.planId, receipt);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      close_distribution_plan: Effect.fn(
+        function* ({ requestId, planId }) {
+          const { userId } = yield* SignIn;
+          const client = yield* buckit;
+          const { name: currentName } = yield* ownPlan(client, planId);
+          const receipt = yield* client.CloseDistributionPlan(
+            { planId, ownerId: userId, currentName },
+            { commandId: requestId },
+          );
+          yield* unlessReused(requestId, "CloseDistributionPlan", {}, receipt);
+          return yield* planAfter(client, planId, receipt);
+        },
+        inProcess,
+        Effect.scoped,
+      ),
+      list_distribution_plans: Effect.fn(
+        function* (input) {
+          const client = yield* buckit;
+          return { plans: yield* client.DistributionPlanList(input) };
         },
         inProcess,
         Effect.scoped,

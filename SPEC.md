@@ -85,17 +85,22 @@
 
 - Bucket and goal lines create earmarks. Debt lines record real payments.
 - All lines succeed or none do. The remainder stays unallocated.
-- Lines that exceed the amount are refused.
-- Reversing a distribution reverses all its lines.
-- A plan has one currency and applies only to money in that currency.
-- Percentages are of the full amount, not of what is left.
+- A distribution splits money that arrives with it, which is then also recorded as money in, or money that is already in the account. The sender always says which.
+- A line is a fixed amount or a percentage. Percentages are of the full amount, not of what is left, have two decimals at most, and come to an amount that is rounded down.
+- A bucket, goal or debt has one line at most. Lines that exceed the amount, or the account's unallocated funds, are refused.
+- A debt line is only for a debt the user owes, in the account's own currency. Any other debt is paid by itself.
+- A plan pays no more than what is outstanding on a debt and skips a settled one. What it would have paid stays unallocated, and the agent is told. A plan that is left with nothing to do that way is refused, so the money in is then recorded by itself. Lines given for one distribution are refused instead when they pay too much.
+- A plan that names a closed bucket or an ended goal is refused as a whole until it is changed.
+- Reversing a distribution reverses all its lines, never one of them, and is final. The money in that came with it stays, unallocated. What a bucket or goal no longer holds can't be taken back, and the agent is told.
+- A plan has one currency, which can't be changed, and applies only to money in that currency. Changing a plan replaces all its lines.
+- A plan can't be saved with a closed bucket, an ended goal or a settled debt.
 
 ### Agent writes
 
 - Writes take effect immediately. Buckit has no approval step.
 - Nothing is deleted. A mistake is reversed by a new entry that points to it.
 - Every entry records the user and the agent that made it, the date it happened and the time it was recorded. A note is optional.
-- Every write carries a request ID. Sending the same write again with it records nothing new. An old request ID with different input for the same account, bucket or goal records nothing, and every write except opening an account refuses it. For another account, bucket or goal it is a new write. One gap comes from the framework: it remembers the request IDs of earmarks, earmark moves, transfers and their reversals, renames and closings apart from those of other writes on an account, so an ID used for one of those and then for money in, for example, records both. It also remembers the ID of a transfer on only one of its two accounts, so an ID used for a transfer and then for something else that involves only one of them, such as an earmark move or a transfer with a third account, can record both. The same goes for closing a bucket, or abandoning a goal, that was used in several accounts. For a debt, it tells an ID apart only for writes of the same sort through the same account, or none: an ID used for starting a debt and then for paying it or writing it off, or for a payment without an account and then for one with it, records both. So does one used for a payment through an account and then for another write on that account.
+- Every write carries a request ID. Sending the same write again with it records nothing new. An old request ID with different input for the same account, bucket or goal records nothing, and every write except opening an account refuses it. For another account, bucket or goal it is a new write. One gap comes from the framework: it remembers the request IDs of earmarks, earmark moves, distributions, transfers and their reversals, renames and closings apart from those of other writes on an account, so an ID used for one of those and then for money in, for example, records both. It tells an ID of creating or changing a distribution plan apart only when both writes name the same buckets, goals and debts. It also remembers the ID of a transfer on only one of its two accounts, so an ID used for a transfer and then for something else that involves only one of them, such as an earmark move or a transfer with a third account, can record both. The same goes for closing a bucket, or abandoning a goal, that was used in several accounts. For a debt, it tells an ID apart only for writes of the same sort through the same account, or none: an ID used for starting a debt and then for paying it or writing it off, or for a payment without an account and then for one with it, records both. So does one used for a payment through an account and then for another write on that account.
 
 ### MCP tools
 
@@ -104,15 +109,16 @@
 - A tool that writes takes only IDs. A name can be changed or taken over by something newer, so an ID is the only sure way to say which account, bucket or goal is meant. A tool that reads accepts a name or an ID, and every answer shows the ID.
 - Lists leave closed things out unless they are asked for.
 - A tool that changes earmarks takes the ID of a bucket or of a goal, never both.
+- No tool lists distributions by themselves. An account's entries and the activity log show them with their lines.
 
 ### Activity log
 
 - It holds every accepted change: money movements, earmarks, debts, distributions, reversals, sharing, renames and closures. Refused attempts are left out.
 - Connecting and revoking agents aren't in it.
-- Each entry shows what changed, the user, the agent, when it happened and when it was recorded. A rename, a change of settings or a changed target or deadline also shows what was there before.
-- It is read newest first, by when things were recorded. Renames, closures, new buckets, new contacts, settings and changes to goals themselves have no other date.
-- A change that records several entries shows each of them. A transfer is two, one for each account. Part of a debt that went through an account is two as well, one for the debt and one for the account.
-- Accounts, buckets, goals and contacts show the name they have now.
+- Each entry shows what changed, the user, the agent, when it happened and when it was recorded. A rename, a change of settings or a changed target, deadline or plan also shows what was there before.
+- It is read newest first, by when things were recorded. Renames, closures, new buckets, new contacts, new and changed distribution plans, settings and changes to goals themselves have no other date.
+- A change that records several entries shows each of them. A transfer is two, one for each account. Part of a debt that went through an account is two as well, one for the debt and one for the account. A distribution is one entry with all its lines, next to one for each debt it paid and one for the money in that came with it.
+- Accounts, buckets, goals, contacts and distribution plans show the name they have now.
 - Users see their own activity and everyone's activity on things shared with them. Private names stay hidden.
 - It is readable through MCP and the web app.
 - The web app shows the newest 50 entries, and 50 older ones each time the user asks for more. Times are in the user's time zone, or the browser's until they set one. An agent is shown by its name, also after it was revoked, or by its ID when it has none.
@@ -127,6 +133,7 @@
 - A currency's real total is the balance of all open accounts in it, and how much of that is unallocated. An account whose unallocated funds are below zero lowers the unallocated total. Accounts whose currency had another number of decimals when they opened get a total of their own.
 - The overview lists debts with something outstanding, and what the user owes and is owed in each currency. Debts are never part of the real or estimated totals, which are only what the accounts hold.
 - The overview gives each open bucket's totals per currency only. Each account in it already says which buckets and goals it holds money for. A goal also gets its target, deadline and progress.
+- The overview lists open distribution plans with their lines.
 
 ### Exchange rates
 
@@ -137,14 +144,15 @@
 ## Technical choices
 
 - Domain model: Alchemy Domain (`@alchemy.run/domain`), hosted on Cloudflare.
-- Automated tests are domain stories, plus proofs of the rules a decision must always keep. Rules therefore live in the domain model. Sign-in, the MCP layer and hosting stay thin and are checked by hand.
+- Automated tests are domain stories, plus proofs of the rules a decision must always keep. Rules therefore live in the domain model. Sign-in, the MCP layer and hosting stay thin and are checked by hand. Making a distribution is the one decision without a proof: it involves too many things at once for the prover, so only stories cover it.
 - `pnpm test` runs the stories. `pnpm prove` runs the proofs, or only those named, on a copy of the domain package. It ends any proof that passes a hard limit, 30 minutes unless `--minutes` says otherwise.
 - A pre-commit hook runs `pnpm check` and `pnpm test`. `pnpm install` sets it up. There is no CI.
 - Record IDs are UUIDs made by the sender, so that a retry can send the same one. An entry is the exception: buckit makes its ID from the ID of its account or debt and the entry's place there, and the request ID covers retries.
 - Entries are copied from the recorded history into a D1 database, which can sort them by the date they happened. The history stays the source: the copy can be rebuilt from it. A write tool answers once the copy has the new entry.
 - The activity log is read from the copy of the recorded history that backups use, so it also holds what was recorded before the log existed. What buckit records for itself, such as name claims, is left out. A change that reaches the copy late, while someone reads the log page by page, can be missing from their later pages. Reading from the start shows it.
-- An account's state keeps the change and date of each of its entries, and what the entry did to a bucket or goal, so that a correction never depends on the copy. Cloudflare stores that state as one value of at most 2 MB, which limits an account to roughly 15,000 entries if they all involve a bucket or goal, and 33,000 to 45,000 if none do. An entry of a transfer also keeps the ID of its other side, and an earmark move keeps a second bucket or goal. Each takes about as much as the first one does.
+- An account's state keeps the change and date of each of its entries, and what the entry did to a bucket or goal, so that a correction never depends on the copy. Cloudflare stores that state as one value of at most 2 MB, which limits an account to roughly 15,000 entries if they all involve a bucket or goal, and 33,000 to 45,000 if none do. An entry of a transfer also keeps the ID of its other side, and an earmark move keeps a second bucket or goal. Each takes about as much as the first one does. Distributions are kept apart from the other entries, each with what it did to every bucket, goal and debt. An account stored before there were distributions has none.
 - A bucket or goal remembers every account it was ever used in. Closing a bucket or abandoning a goal names exactly those accounts, or is refused with the right ones, so no earmark can stay behind. Each of them then remembers that it has ended, so that a reversal there gives nothing back to it.
+- Only a plan knows its lines, and only an account knows which debts a distribution paid. A distribution by a plan, or a reversal, that names others is refused with the right ones, and the MCP tool then sends those.
 - An account keeps what each bucket and goal holds in one map. A bucket's key there is its ID, as in accounts stored before there were goals. A goal's key is its ID after `goal:`.
 - Currencies come from ISO 4217 List One, published by SIX, without funds and codes that have no minor unit. An account records its currency's number of decimals when it opens, so a later change to the list never changes past amounts.
 - MCP is the first interface built. The server speaks protocol version 2026-07-28 only, which both supported agents use.

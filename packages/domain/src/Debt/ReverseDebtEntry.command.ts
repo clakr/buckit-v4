@@ -4,6 +4,7 @@ import { AccountIsClosed } from "../Account/AccountIsClosed.rejection.ts";
 import { BalanceTooLarge } from "../Account/BalanceTooLarge.rejection.ts";
 import { notTakenBack } from "../Account/earmarks.ts";
 import { EntryId } from "../Account/Entry.id.ts";
+import { EntryIsDistribution } from "../Account/EntryIsDistribution.rejection.ts";
 import { OtherSide } from "../Account/otherSide.ts";
 import {
   EntryAlreadyReversed,
@@ -61,6 +62,7 @@ export class ReverseDebtEntry extends Domain.Command(
     rejects: [
       EntryNotFound,
       AccountEntryDiffers,
+      EntryIsDistribution,
       EntryAlreadyReversed,
       NoteTooLong,
       LaterEntriesRemain,

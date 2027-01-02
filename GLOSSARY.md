@@ -15,7 +15,7 @@ The email addresses of the people who may sign in to buckit.
 _Avoid_: Allowlist, whitelist, waitlist
 
 **Owner**:
-The one user an account, bucket, goal, contact, debt or settings belong to.
+The one user an account, bucket, goal, contact, debt, distribution plan or settings belong to.
 _Avoid_: Admin, creator
 
 **Member**:
@@ -65,11 +65,11 @@ One place that holds money a person owns, in exactly one currency, such as a ban
 _Avoid_: Wallet, bank, login, credit card
 
 **Closed**:
-The state of an account or bucket that is no longer used. It is final. Its history stays, and its name can be used again.
+The state of an account, bucket or distribution plan that is no longer used. It is final. Its history stays, and its name can be used again.
 _Avoid_: Deleted, archived, inactive
 
 **Name Claim**:
-The hold an open account, bucket or goal, or a contact, has on its name, so that no other one of the same type and owner can use it.
+The hold an open account, bucket, goal or distribution plan, or a contact, has on its name, so that no other one of the same type and owner can use it.
 _Avoid_: Name lock, name reservation
 
 **Money In**:
@@ -85,7 +85,7 @@ Money moved from one account to another account in buckit.
 _Avoid_: Money in, money out
 
 **Other Side**:
-For one of two entries recorded together, on both accounts of a transfer or on a debt and an account, the other entry. Neither is reversed without the other.
+For one of two entries recorded together, on both accounts of a transfer or on a debt and an account, the other entry. For each debt that a distribution paid, it is the distribution. Neither is reversed without the other.
 _Avoid_: Counterpart, matching entry
 
 **Balance**:
@@ -120,7 +120,7 @@ The history of every accepted change a user is allowed to see.
 _Avoid_: Audit log, statement, feed
 
 **Overview**:
-Where a user stands now: their settings, their open accounts and buckets, their goals and debts, the totals per currency and the estimated totals.
+Where a user stands now: their settings, their open accounts and buckets, their goals, debts and distribution plans, the totals per currency and the estimated totals.
 _Avoid_: Dashboard, summary, net worth
 
 **Estimated Total**:
@@ -218,9 +218,17 @@ _Avoid_: Forgiveness, cancellation
 ### Splitting money
 
 **Distribution**:
-One act of splitting a specific amount of money across buckets, goals and debts.
+One act of splitting a specific amount of money in one account across buckets, goals and debts. It is one entry of that account.
 _Avoid_: Allocation, split, budget
 
+**Line**:
+One part of a distribution or a distribution plan: how much goes to one bucket, goal or debt, as a fixed amount or a percentage.
+_Avoid_: Item, rule, share
+
+**Remainder**:
+What no line of a distribution takes. It stays in unallocated funds.
+_Avoid_: Rest, leftover, change
+
 **Distribution Plan**:
-A saved set of rules for making distributions. Changing it never changes past distributions.
+A saved set of lines for making distributions. Changing it never changes past distributions.
 _Avoid_: Template, budget, distribution

@@ -2,6 +2,8 @@ import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Amount } from "../Amount.ts";
+import { DistributedPayment, percentTaken } from "../Distribution/lines.ts";
+import { DistributionPlanId } from "../DistributionPlan/DistributionPlan.id.ts";
 import { entryFields } from "../Entry.ts";
 import type { Runtime } from "../Runtime.ts";
 import { AccountId } from "./Account.id.ts";
@@ -21,7 +23,23 @@ export const entryKinds = [
   "earmark",
   "release",
   "earmarkMove",
+  "distribution",
 ] as const;
+
+/** What a distribution, or the reversal of one, did to one bucket or goal. */
+export const DistributionChange = Schema.Struct({
+  ...EarmarkChange.fields,
+  percent: percentTaken,
+});
+
+/** What a distribution did, or what reversing it took back. */
+export const DistributionLines = Schema.Struct({
+  planId: Schema.optionalKey(DistributionPlanId).annotate({
+    description: "The plan it used. Left out when its lines were given just for it.",
+  }),
+  earmarks: Schema.Array(DistributionChange),
+  debts: Schema.Array(DistributedPayment),
+});
 
 export const AccountEntry = Schema.Struct({
   entryId: EntryId,
@@ -29,7 +47,7 @@ export const AccountEntry = Schema.Struct({
   kind: Schema.Literals(entryKinds),
   amount: Amount.annotate({
     description:
-      "In the currency's smallest unit. For a reversal or a reconciliation, it is above zero when it raised the balance and below when it lowered it. An earmark, a release or an earmark move leaves the balance alone.",
+      "In the currency's smallest unit. For a reversal or a reconciliation, it is above zero when it raised the balance and below when it lowered it. An earmark, a release or an earmark move leaves the balance alone. For a distribution, it is the full amount that was split: only its payments on debts left the account.",
   }),
   earmark: Schema.optionalKey(EarmarkChange).annotate({
     description:
@@ -45,6 +63,10 @@ export const AccountEntry = Schema.Struct({
   debt: Schema.optionalKey(DebtSide).annotate({
     description:
       "For money lent, borrowed or paid back, or the reversal of that, the debt and its own entry. Reverse it with reverse_debt_entry.",
+  }),
+  distribution: Schema.optionalKey(DistributionLines).annotate({
+    description:
+      "For a distribution or the reversal of one, what it did to buckets, goals and debts. Reverse it with reverse_distribution.",
   }),
   reverses: Schema.optionalKey(EntryId).annotate({
     description: "The ID of the entry that a reversal cancels.",

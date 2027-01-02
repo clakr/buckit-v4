@@ -9,6 +9,7 @@ import { BalanceTooLarge } from "./BalanceTooLarge.rejection.ts";
 import { DebtSide } from "./debtSide.ts";
 import { EarmarkReversal, notTakenBack } from "./earmarks.ts";
 import { EntryId } from "./Entry.id.ts";
+import { EntryIsDistribution } from "./EntryIsDistribution.rejection.ts";
 import { OtherSide } from "./otherSide.ts";
 
 export class EntryReversed extends Domain.Event("EntryReversed", {
@@ -73,6 +74,7 @@ export class ReverseEntry extends Domain.Command(
       AccountIsClosed,
       EntryIsTransfer,
       EntryIsForDebt,
+      EntryIsDistribution,
       EntryAlreadyReversed,
       NoteTooLong,
       BalanceTooLarge,

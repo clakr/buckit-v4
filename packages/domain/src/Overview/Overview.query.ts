@@ -11,6 +11,14 @@ import { OwnedContacts, sortedContacts } from "../Contact/OwnedContacts.view.ts"
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { debtsByDate, OwnedDebts } from "../Debt/OwnedDebts.view.ts";
 import { OwedTotals, owedTotals, ShownDebt, shownDebts } from "../Debt/shownDebt.ts";
+import {
+  OwnedDistributionPlans,
+  sortedPlans,
+} from "../DistributionPlan/OwnedDistributionPlans.view.ts";
+import {
+  ShownDistributionPlan,
+  shownDistributionPlan,
+} from "../DistributionPlan/shownDistributionPlan.ts";
 import { latestRates } from "../ExchangeRate/latestRates.ts";
 import { goalReader } from "../Goal/goalReader.ts";
 import { OwnedGoals, sortedGoals } from "../Goal/OwnedGoals.view.ts";
@@ -47,6 +55,9 @@ export class Overview extends Domain.Query(
       ),
       goals: Schema.Array(Schema.Struct(goalFields)),
       debts: Schema.Array(ShownDebt),
+      distributionPlans: Schema.Array(ShownDistributionPlan).annotate({
+        description: "How the user usually splits money. distribute_money applies one.",
+      }),
       debtTotals: OwedTotals.annotate({
         description:
           "What is outstanding on all debts in each currency. It isn't part of any other total: those are only what the accounts hold.",
@@ -55,7 +66,7 @@ export class Overview extends Domain.Query(
   },
   {
     description:
-      "Where the user stands: their settings with today's date, the real totals per currency, one estimated total in each of their home currencies, every open account with its balance, its earmarks and its unallocated funds, every open bucket with what it holds per currency, every open goal with its target, its deadline and its progress, and every debt with something outstanding. Closed accounts and buckets, abandoned goals and settled debts are left out. An achieved goal is there while it holds money.",
+      "Where the user stands: their settings with today's date, the real totals per currency, one estimated total in each of their home currencies, every open account with its balance, its earmarks and its unallocated funds, every open bucket with what it holds per currency, every open goal with its target, its deadline and its progress, every debt with something outstanding, and every open distribution plan with its lines. Closed accounts, buckets and plans, abandoned goals and settled debts are left out. An achieved goal is there while it holds money.",
   },
 ) {}
 
@@ -66,6 +77,7 @@ export const OverviewLive = Overview.toLayer(
     const ownedGoals = yield* OwnedGoals;
     const ownedContacts = yield* OwnedContacts;
     const ownedDebts = yield* OwnedDebts;
+    const ownedPlans = yield* OwnedDistributionPlans;
     const readGoals = yield* goalReader;
     const settings = yield* Settings;
     const rates = yield* latestRates;
@@ -76,6 +88,7 @@ export const OverviewLive = Overview.toLayer(
       const goals = sortedGoals(yield* ownedGoals.get(userId).pipe(Effect.orDie));
       const contacts = sortedContacts(yield* ownedContacts.get(userId).pipe(Effect.orDie));
       const debts = debtsByDate(yield* ownedDebts.get(userId).pipe(Effect.orDie));
+      const plans = sortedPlans(yield* ownedPlans.get(userId).pipe(Effect.orDie));
       const openAccounts = accounts.filter(({ closed }) => !closed);
       const own = yield* settings.get(userId);
       const homeCurrencies = homeCurrenciesOf(own);
@@ -104,6 +117,9 @@ export const OverviewLive = Overview.toLayer(
           .filter(isListed)
           .map(({ ownerId: _, earmarks: __, ...goal }) => goal),
         debts: shownDebts(debts, contacts).filter(({ settled }) => !settled),
+        distributionPlans: plans
+          .filter(({ closed }) => !closed)
+          .map((plan) => shownDistributionPlan(plan, { buckets, goals, contacts, debts })),
         debtTotals: owedTotals(debts),
       };
     });
