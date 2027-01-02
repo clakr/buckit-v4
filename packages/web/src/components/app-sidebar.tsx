@@ -13,10 +13,10 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { type User, UserMenu } from "@/components/user-menu";
+import { type User, UserMenu, UserMenuLoading } from "@/components/user-menu";
 import { type Page, pages, useCurrentPage } from "@/lib/pages";
 
-export function AppSidebar({ user }: { readonly user: User }) {
+export function AppSidebar({ user }: { readonly user?: User }) {
   const { setOpenMobile } = useSidebar();
   return (
     <Sidebar className="top-(--header-height) h-[calc(100svh-var(--header-height))]!">
@@ -41,9 +41,7 @@ export function AppSidebar({ user }: { readonly user: User }) {
         <PageLinks label="Sharing and agents" pages={pages.sharing} />
         <PageLinks pages={pages.secondary} size="sm" className="mt-auto" />
       </SidebarContent>
-      <SidebarFooter>
-        <UserMenu user={user} />
-      </SidebarFooter>
+      <SidebarFooter>{user ? <UserMenu user={user} /> : <UserMenuLoading />}</SidebarFooter>
     </Sidebar>
   );
 }
@@ -60,7 +58,7 @@ function PageLinks({
   readonly className?: string;
 }) {
   const { setOpenMobile } = useSidebar();
-  const current = useCurrentPage();
+  const { page: current } = useCurrentPage();
   return (
     <SidebarGroup className={className}>
       {label !== undefined && <SidebarGroupLabel>{label}</SidebarGroupLabel>}

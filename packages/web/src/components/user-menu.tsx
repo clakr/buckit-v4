@@ -1,5 +1,5 @@
 import { IconLogout, IconSelector } from "@tabler/icons-react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -14,6 +14,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
 import { signOut } from "@/lib/auth";
 
 export interface User {
@@ -24,13 +25,14 @@ export interface User {
 
 export function UserMenu({ user }: { readonly user: User }) {
   const { isMobile } = useSidebar();
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const signingOut = useMutation({
     mutationFn: signOut,
+    // The reload leaves nothing of this user for the next one. Leaving for the sign-in page
+    // directly would keep this page in the browser, for its Back button.
     onSuccess: async () => {
       await navigate({ to: "/sign-in" });
-      queryClient.clear();
+      window.location.reload();
     },
   });
   return (
@@ -70,5 +72,17 @@ export function UserMenu({ user }: { readonly user: User }) {
         {signingOut.isError && <p role="alert">You are still signed in. Try again.</p>}
       </SidebarMenuItem>
     </SidebarMenu>
+  );
+}
+
+export function UserMenuLoading() {
+  return (
+    <div className="flex h-12 items-center gap-2 p-2">
+      <Skeleton className="size-8 rounded-full" />
+      <div className="grid flex-1 gap-1">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-3 w-32" />
+      </div>
+    </div>
   );
 }

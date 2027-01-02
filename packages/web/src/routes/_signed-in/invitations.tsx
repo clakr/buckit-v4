@@ -13,7 +13,8 @@ function Invitations() {
   const { data: invitations } = useSuspenseQuery(invitationsQuery);
   const answer = useMutation({
     mutationFn: answerInvitation,
-    onSettled: () => queryClient.invalidateQueries(invitationsQuery),
+    // What is shared now also belongs on the other pages.
+    onSettled: () => queryClient.invalidateQueries(),
   });
 
   return (

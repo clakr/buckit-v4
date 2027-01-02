@@ -10,7 +10,7 @@ import {
   IconSettings,
   IconTarget,
 } from "@tabler/icons-react";
-import { linkOptions, useMatchRoute } from "@tanstack/react-router";
+import { linkOptions, useLocation } from "@tanstack/react-router";
 
 const overview = [
   { name: "Overview", icon: IconLayoutDashboard, link: linkOptions({ to: "/" }) },
@@ -39,8 +39,14 @@ export const pages = { overview, money, sharing, secondary };
 const allPages = [...overview, ...money, ...sharing, ...secondary];
 export type Page = (typeof allPages)[number];
 
-/** The page that is open, or the one whose list leads to it. */
-export const useCurrentPage = (): Page | undefined => {
-  const matchRoute = useMatchRoute();
-  return allPages.find(({ link }) => matchRoute({ ...link, fuzzy: link.to !== "/" }) !== false);
+/**
+ * The page that the address belongs to, already while it loads, and whether the address is
+ * that of one thing in the page's list.
+ */
+export const useCurrentPage = (): { readonly page?: Page; readonly isDetail: boolean } => {
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const page = allPages.find(
+    ({ link: { to } }) => pathname === to || (to !== "/" && pathname.startsWith(`${to}/`)),
+  );
+  return { page, isDetail: page !== undefined && pathname !== page.link.to };
 };

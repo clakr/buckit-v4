@@ -1,4 +1,4 @@
-import { isMatch, Link, useMatches, useMatchRoute } from "@tanstack/react-router";
+import { isMatch, Link, useLocation, useMatches } from "@tanstack/react-router";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -23,10 +23,12 @@ export function SiteHeader() {
 }
 
 function Breadcrumbs() {
-  const page = useCurrentPage();
-  const matchRoute = useMatchRoute();
-  const opened = useMatches().find((match) => isMatch(match, "loaderData.crumb"))?.loaderData
-    ?.crumb;
+  const { page, isDetail } = useCurrentPage();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  // While a page loads, the matches are those of the page before it, or hold what it last loaded.
+  const opened = useMatches()
+    .filter((match) => match.pathname === pathname && match.status === "success")
+    .find((match) => isMatch(match, "loaderData.crumb"))?.loaderData?.crumb;
   if (!page) return null;
   return (
     <>
@@ -37,12 +39,12 @@ function Breadcrumbs() {
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
-            {matchRoute(page.link) !== false ? (
-              <BreadcrumbPage>{page.name}</BreadcrumbPage>
-            ) : (
+            {isDetail ? (
               <BreadcrumbLink render={<Link {...page.link} activeOptions={{ exact: true }} />}>
                 {page.name}
               </BreadcrumbLink>
+            ) : (
+              <BreadcrumbPage>{page.name}</BreadcrumbPage>
             )}
           </BreadcrumbItem>
           {opened !== undefined && (
