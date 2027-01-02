@@ -1,6 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
-import { whole } from "../Amount.ts";
 import { amountRefusal } from "../amountRefusal.ts";
 import { Bucket } from "../Bucket/Bucket.aggregate.ts";
 import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
@@ -87,17 +86,17 @@ export class Transferring extends Domain.Decision(TransferMoney, {
     const taken = earmarked
       ? {
           earmark: {
-            ...outcomeOf(sender, { ...purpose, change: 0 - whole(cmd.amount) }),
-            ...(isOwnEnough(sender, purpose, held, userId, whole(cmd.amount))
+            ...outcomeOf(sender, { ...purpose, change: 0 - cmd.amount }),
+            ...(isOwnEnough(sender, purpose, held, userId, cmd.amount)
               ? {}
-              : { parts: partsTaken(sender, purpose, held, userId, whole(cmd.amount)) }),
+              : { parts: partsTaken(sender, purpose, held, userId, cmd.amount) }),
           },
         }
       : {};
     const added = earmarked
-      ? { earmark: outcomeOf(receiver, { ...purpose, change: whole(amountArrived) }) }
+      ? { earmark: outcomeOf(receiver, { ...purpose, change: amountArrived }) }
       : {};
-    const receiverBalance = receiver.balance + whole(amountArrived);
+    const receiverBalance = receiver.balance + amountArrived;
     if (!areExact(receiverBalance, added.earmark?.earmarkedAfter ?? receiver.earmarked)) {
       return yield* new BalanceTooLarge({ balance: receiver.balance, amount: amountArrived });
     }
@@ -106,7 +105,7 @@ export class Transferring extends Domain.Decision(TransferMoney, {
       from.record(
         new TransferSent({
           amount: cmd.amount,
-          balanceAfter: sender.balance - whole(cmd.amount),
+          balanceAfter: sender.balance - cmd.amount,
           otherSide: otherSideOn(to, amountArrived),
           ...taken,
           ...entry,
@@ -144,40 +143,5 @@ export class Transferring extends Domain.Decision(TransferMoney, {
         ...noteOf(sent),
       },
     };
-  },
-  transitions: {
-    ATransferTakesFromOneAccountWhatItNamesAndNeverOverdraws: ({ before, after, command }) =>
-      before.from._tag === "Open" &&
-      after.from._tag === "Open" &&
-      after.from.balance === before.from.balance - whole(command.amount) &&
-      after.from.balance < before.from.balance &&
-      after.from.balance >= 0,
-    ATransferAddsToTheOtherAccountWhatArrived: ({ before, after, command }) =>
-      before.to._tag === "Open" &&
-      after.to._tag === "Open" &&
-      after.to.balance > before.to.balance &&
-      after.to.balance === before.to.balance + whole(command.amountArrived ?? command.amount),
-    WithinOneCurrencyATransferCreatesNoMoney: ({ before, after }) =>
-      before.from._tag === "Open" &&
-      before.to._tag === "Open" &&
-      after.from._tag === "Open" &&
-      after.to._tag === "Open" &&
-      (!countAlike(before.from, before.to) ||
-        after.from.balance + after.to.balance === before.from.balance + before.to.balance),
-    ATransferMovesEarmarksOnlyForThePurposeItNames: ({ before, after, command }) => {
-      if (before.from._tag !== "Open" || before.to._tag !== "Open") return false;
-      if (after.from._tag !== "Open" || after.to._tag !== "Open") return false;
-      const named = !isNoPurpose(purposeOf(command));
-      const left = named ? whole(command.amount) : 0;
-      const arrived = named ? whole(command.amountArrived ?? command.amount) : 0;
-      return (
-        after.from.earmarked === before.from.earmarked - left &&
-        after.to.earmarked === before.to.earmarked + arrived
-      );
-    },
-    ATransferNeverTakesMoreThanItsPurposeHolds: ({ before, command }) =>
-      isNoPurpose(purposeOf(command)) ||
-      (before.from._tag === "Open" &&
-        whole(command.amount) <= heldFor(before.from.earmarks, purposeOf(command))),
   },
 }) {}

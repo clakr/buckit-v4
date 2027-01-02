@@ -2,6 +2,8 @@
 
 All checked on 2026-12-30 against `@alchemy.run/domain` 2.0.0-beta.88, in `clakr/buckit-v4@12fd430` unless noted.
 
+Buckit had proofs until 2027-01-02, when they were removed for taking far too long. What is said below about the prover is only a record: nothing here has to be written for it any more.
+
 ## Confirmed
 
 - The generated MCP tools have no command ID, so a retry could record something twice. Buckit needs its own required request ID.

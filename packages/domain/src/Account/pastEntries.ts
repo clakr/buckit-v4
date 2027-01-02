@@ -25,8 +25,7 @@ export const PastEntry = Schema.Struct({
 });
 
 /**
- * What an account remembers of its entries, by place. The place is text, because the
- * prover can follow it out of an entry ID only as text. An account's state is stored as one value of
+ * What an account remembers of its entries, by place. An account's state is stored as one value of
  * at most 2 MB, so this holds only what a reversal needs.
  */
 export const PastEntries = Schema.HashMap(Schema.String, PastEntry);

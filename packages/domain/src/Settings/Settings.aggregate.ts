@@ -76,21 +76,4 @@ export class Settings extends Domain.Aggregate("Settings", {
     }),
     TimeZoneSet: (settings, { timeZone }) => ({ ...settings, timeZone }),
   },
-  transitions: {
-    HomeCurrenciesAreSetAsAskedAndAlone: ({ before, after, command }) =>
-      command._tag !== "SetHomeCurrencies" ||
-      (sameCurrencies(
-        homeCurrenciesOf(after),
-        unitsOf(command.homeCurrencies.filter(isCurrency)),
-      ) &&
-        after.timeZone === before.timeZone),
-    ATimeZoneIsSetAsAskedAndAlone: ({ before, after, command }) =>
-      command._tag !== "SetTimeZone" ||
-      (after.timeZone === command.timeZone &&
-        after.homeCurrency === before.homeCurrency &&
-        after.homeCurrencies === before.homeCurrencies),
-    SettingsChangeOnlyForTheirOwner: Effect.fn(function* ({ command }) {
-      return command.ownerId === (yield* CurrentUser);
-    }),
-  },
 }) {}

@@ -1,6 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
-import { whole } from "../Amount.ts";
 import { Bucket } from "../Bucket/Bucket.aggregate.ts";
 import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
 import { todayFor } from "../CalendarDate.ts";
@@ -14,7 +13,6 @@ import { NotOnePurpose } from "../NotOnePurpose.rejection.ts";
 import { NotOwner } from "../NotOwner.rejection.ts";
 import { isNoPurpose, isSamePurpose, isTwoPurposes, purposeOf } from "../Purpose.ts";
 import { noteOf, recorded } from "../recorded.ts";
-import { isOn } from "../Sharing/members.ts";
 import { Account, accountFor } from "./Account.aggregate.ts";
 import { closedRefusal, heldFor, heldWith } from "./earmarks.ts";
 import { EarmarkMoved, MoveEarmark, SamePurpose } from "./MoveEarmark.command.ts";
@@ -53,8 +51,7 @@ export class EarmarkMoving extends Domain.Decision(MoveEarmark, {
     const setAsideBy = cmd.setAsideBy ?? userId;
     if (setAsideBy !== userId && state.ownerId !== userId) return yield* new NotOwner();
     const held = heldFor(state.earmarks, from);
-    // The proof doesn't look inside the part, but has to see that it is never more than is held.
-    const part = Math.min(partOfUser(state, from, held, setAsideBy), held);
+    const part = partOfUser(state, from, held, setAsideBy);
     if (cmd.amount > part) {
       return yield* new EarmarkExceeded({ ...from, held: part, amount: cmd.amount });
     }
@@ -64,14 +61,14 @@ export class EarmarkMoving extends Domain.Decision(MoveEarmark, {
           amount: cmd.amount,
           from: {
             ...from,
-            heldAfter: heldWith(state.earmarks, { ...from, change: 0 - whole(cmd.amount) }),
+            heldAfter: heldWith(state.earmarks, { ...from, change: 0 - cmd.amount }),
             ...(setAsideBy === userId
               ? {}
-              : { parts: [{ userId: setAsideBy, change: 0 - whole(cmd.amount) }] }),
+              : { parts: [{ userId: setAsideBy, change: 0 - cmd.amount }] }),
           },
           to: {
             ...to,
-            heldAfter: heldWith(state.earmarks, { ...to, change: whole(cmd.amount) }),
+            heldAfter: heldWith(state.earmarks, { ...to, change: cmd.amount }),
           },
           ...entryOf(cmd, userId, agentId),
         }),
@@ -102,21 +99,5 @@ export class EarmarkMoving extends Domain.Decision(MoveEarmark, {
         ...noteOf(moved),
       },
     };
-  },
-  transitions: {
-    AMoveChangesNeitherTheBalanceNorWhatIsEarmarked: ({ before, after }) =>
-      before.account._tag === "Open" &&
-      after.account._tag === "Open" &&
-      after.account.balance === before.account.balance &&
-      after.account.earmarked === before.account.earmarked,
-    AMoveNeverTakesMoreThanIsHeld: ({ before, command }) =>
-      before.account._tag === "Open" &&
-      !isSamePurpose(fromOf(command), toOf(command)) &&
-      whole(command.amount) <= heldFor(before.account.earmarks, fromOf(command)),
-    AnEarmarkMovesToAnOpenBucketOrGoalThatTheUserIsOn: Effect.fn(function* ({ before }) {
-      const userId = yield* CurrentUser;
-      const to = [...before.toBuckets, ...before.toGoals];
-      return to.length === 1 && to.every((one) => one._tag === "Open" && isOn(one, userId));
-    }),
   },
 }) {}

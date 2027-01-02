@@ -31,7 +31,7 @@ export const heldEarmarks = (earmarks: Earmarks): ReadonlyArray<typeof HeldEarma
 /** The closed buckets and abandoned goals that an account ever held money for. */
 export const ClosedPurposes = Schema.Array(PurposeKey);
 
-export const isClosedIn = (closed: typeof ClosedPurposes.Type, purpose: Purpose): boolean =>
+const isClosedIn = (closed: typeof ClosedPurposes.Type, purpose: Purpose): boolean =>
   closed.includes(purposeKey(purpose));
 
 export const withClosed = (closed: typeof ClosedPurposes.Type, purpose: Purpose) => [

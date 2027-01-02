@@ -57,15 +57,4 @@ export class BucketHandingOver extends Domain.Decision(HandOverBucket, {
     const { ownerId } = recorded(events, "OwnershipHandedOver");
     return { command: "HandOverBucket", input: { newOwnerId: ownerId } };
   },
-  transitions: {
-    OnlyTheOwnerHandsOver: Effect.fn(function* ({ before }) {
-      return before.bucket._tag === "Open" && before.bucket.ownerId === (yield* CurrentUser);
-    }),
-    TheNewOwnerHasItsNameClaimed: ({ after, command }) =>
-      after.bucket._tag === "Open" &&
-      after.bucket.ownerId === command.newOwnerId &&
-      after.claim._tag === "Free" &&
-      after.newClaim._tag === "Claimed" &&
-      after.newClaim.bucketId === command.bucketId,
-  },
 }) {}

@@ -4,9 +4,6 @@ import type { ownDebt } from "../Debt/Debt.aggregate.ts";
 import type { DebtId } from "../Debt/Debt.id.ts";
 import { sumOf } from "../perCurrency.ts";
 
-// Each of these is a function of its own, because the prover takes what they return over without
-// looking inside. Together in the decision, they would give it too many cases.
-
 type Past = Extract<typeof PastDistribution.Type, { readonly _tag: "Distribution" }>;
 
 export const debtsPaidBy = ({ debts }: Past): ReadonlyArray<DebtId> =>

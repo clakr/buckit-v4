@@ -5,7 +5,7 @@ import { EarmarkReleased } from "../Account/EarmarkReleased.event.ts";
 import { heldEarmarks, heldFor } from "../Account/earmarks.ts";
 import { partOfUser, partsBy, partsTaken } from "../Account/parts.ts";
 import { PurposeLeftInAccount } from "../Account/PurposeLeftInAccount.event.ts";
-import { areSameAccounts, canRelease, whyNotReleased } from "../Account/usedAccounts.ts";
+import { areSameAccounts, releaseRefusal } from "../Account/usedAccounts.ts";
 import { Bucket } from "../Bucket/Bucket.aggregate.ts";
 import { todayFor } from "../CalendarDate.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
@@ -97,8 +97,8 @@ export class MemberRemoving extends Domain.Decision(RemoveMember, {
       }
       const openings = releasing.map(({ state }) => state.opened);
       const today = todayFor(yield* CurrentTimeZone, now);
-      if (!canRelease(date, openings, today))
-        return yield* Effect.fail(whyNotReleased(date, openings, today));
+      const refusal = releaseRefusal(date, openings, today);
+      if (refusal !== undefined) return yield* refusal;
     }
     const left = new MemberLeft({
       ...sharedThingOf(cmd),
@@ -146,18 +146,5 @@ export class MemberRemoving extends Domain.Decision(RemoveMember, {
         ...(released === undefined ? {} : { date: released.date }),
       },
     };
-  },
-  transitions: {
-    OnlyTheOwnerRemovesSomeoneElse: Effect.fn(function* ({ before, command }) {
-      const userId = yield* CurrentUser;
-      const things = [
-        ...(command.accountId === undefined ? [] : before.accounts),
-        ...before.buckets,
-        ...before.goals,
-      ];
-      return things.every(
-        (one) => command.memberId === userId || ("ownerId" in one && one.ownerId === userId),
-      );
-    }),
   },
 }) {}

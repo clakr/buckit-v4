@@ -51,11 +51,4 @@ export class GoalRenaming extends Domain.Decision(RenameGoal, {
     const { name } = recorded(events, "GoalRenamed");
     return { command: "RenameGoal", input: { name } };
   },
-  transitions: {
-    ARenamedGoalHasItsNameClaimed: ({ after, command }) =>
-      after.goal._tag === "Open" &&
-      after.goal.name === command.name &&
-      after.newClaim._tag === "Claimed" &&
-      after.newClaim.goalId === command.goalId,
-  },
 }) {}

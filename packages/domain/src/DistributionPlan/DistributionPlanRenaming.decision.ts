@@ -58,11 +58,4 @@ export class DistributionPlanRenaming extends Domain.Decision(RenameDistribution
     const { name } = recorded(events, "DistributionPlanRenamed");
     return { command: "RenameDistributionPlan", input: { name } };
   },
-  transitions: {
-    ARenamedDistributionPlanHasItsNameClaimed: ({ after, command }) =>
-      after.plan._tag === "Open" &&
-      after.plan.name === command.name &&
-      after.newClaim._tag === "Claimed" &&
-      after.newClaim.planId === command.planId,
-  },
 }) {}

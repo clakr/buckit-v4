@@ -13,7 +13,6 @@
     "local": "node scripts/local.ts",
     "mcp": "node scripts/mcp.ts",
     "prepare": "git config core.hooksPath .githooks || true",
-    "prove": "node scripts/prove.ts",
     "restore:dev": "pnpm build && node packages/server/scripts/restore.ts dev",
     "test": "pnpm -r test"
   },

@@ -14,7 +14,7 @@ export interface LineNames extends UsablePurposes {
 }
 
 /** The contact that a debt is with, or that the debt is someone else's. */
-export const contactOfDebt = (debtId: DebtId, { debts, contacts }: LineNames) => {
+const contactOfDebt = (debtId: DebtId, { debts, contacts }: LineNames) => {
   const debt = debts.find((one) => one.debtId === debtId);
   return debt === undefined
     ? { private: true as const }

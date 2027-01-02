@@ -5,9 +5,8 @@ import { CurrentUser } from "../CurrentUser.context.ts";
 import { entryOf, noteRefusal } from "../Entry.ts";
 import { noteOf, recorded } from "../recorded.ts";
 import { Account, reversibleEntry, reversalOn } from "./Account.aggregate.ts";
-import { accountIdOf, entryId, placeOf } from "./Entry.id.ts";
+import { accountIdOf, entryId } from "./Entry.id.ts";
 import { otherSideOn } from "./otherSide.ts";
-import { pastEntry } from "./pastEntries.ts";
 import { EntryAlreadyReversed, EntryReversed } from "./ReverseEntry.command.ts";
 import { NotItsOtherSide, ReverseTransfer } from "./ReverseTransfer.command.ts";
 
@@ -69,21 +68,5 @@ export class TransferReversal extends Domain.Decision(ReverseTransfer, {
       notTakenBack: one.earmark?.notTakenBack ?? 0,
       otherNotTakenBack: other.earmark?.notTakenBack ?? 0,
     };
-  },
-  transitions: {
-    ATransferIsReversedOnBothAccounts: ({ before, after, command }) => {
-      if (before.one._tag !== "Open" || before.other._tag !== "Open") return false;
-      if (after.one._tag !== "Open" || after.other._tag !== "Open") return false;
-      const oneEntry = pastEntry(before.one.entries, placeOf(command.entryId));
-      const otherEntry = pastEntry(before.other.entries, placeOf(command.otherEntryId));
-      return (
-        oneEntry !== undefined &&
-        otherEntry !== undefined &&
-        oneEntry.otherEntryId === command.otherEntryId &&
-        otherEntry.otherEntryId === command.entryId &&
-        after.one.balance === before.one.balance - oneEntry.change &&
-        after.other.balance === before.other.balance - otherEntry.change
-      );
-    },
   },
 }) {}

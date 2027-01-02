@@ -51,13 +51,4 @@ export class InvitationAnswering extends Domain.Decision(AnswerInvitation, {
       input: { ...sharedThingOf(answered), accept: String(accept) },
     };
   },
-  transitions: {
-    AnAnswerNeverChangesTheOwner: ({ before, after }) =>
-      [...after.accounts, ...after.buckets, ...after.goals].every((one, place) => {
-        const was = [...before.accounts, ...before.buckets, ...before.goals][place];
-        return (
-          was !== undefined && "ownerId" in one && "ownerId" in was && one.ownerId === was.ownerId
-        );
-      }),
-  },
 }) {}

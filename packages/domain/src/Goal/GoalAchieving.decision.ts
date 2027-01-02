@@ -28,12 +28,4 @@ export class GoalAchieving extends Domain.Decision(AchieveGoal, {
     ];
   }),
   reply: () => ({ command: "AchieveGoal", input: {} }),
-  transitions: {
-    OnlyAnOpenGoalIsAchieved: ({ before, after }) =>
-      before.goal._tag === "Open" && after.goal._tag === "Achieved",
-    AnAchievedGoalFreesItsName: ({ after }) => after.claim._tag === "Free",
-    AGoalIsAchievedOnlyByItsOwner: Effect.fn(function* ({ before }) {
-      return before.goal._tag === "Open" && before.goal.ownerId === (yield* CurrentUser);
-    }),
-  },
 }) {}

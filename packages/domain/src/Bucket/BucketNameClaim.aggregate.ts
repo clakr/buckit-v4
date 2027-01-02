@@ -17,8 +17,4 @@ export class BucketNameClaim extends Domain.Aggregate("BucketNameClaim", {
     BucketNameClaimed: (_, e) => ({ _tag: "Claimed" as const, bucketId: e.bucketId }),
     BucketNameFreed: () => ({ _tag: "Free" as const }),
   },
-  transitions: {
-    AClaimedNameNeverPassesToAnotherBucket: ({ before, after }) =>
-      before._tag === "Free" || after._tag === "Free" || after.bucketId === before.bucketId,
-  },
 }) {}

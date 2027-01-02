@@ -97,21 +97,4 @@ export class DebtStarting extends Domain.Decision(StartDebt, {
       ...coveredFor(started, events),
     };
   },
-  transitions: {
-    ADebtStartsOnce: ({ before }) => before.debt._tag === "Unstarted",
-    ADebtStartsWithItsWholeAmountOutstanding: ({ after, command }) =>
-      after.debt._tag === "Started" &&
-      after.debt.outstanding === command.amount &&
-      after.debt.outstanding > 0 &&
-      after.debt.direction === command.direction,
-    ADebtIsOfTheUserWhoAskedAndWithTheirContact: Effect.fn(function* ({ before, after }) {
-      const userId = yield* CurrentUser;
-      return (
-        after.debt._tag === "Started" &&
-        after.debt.ownerId === userId &&
-        before.contact._tag === "Created" &&
-        before.contact.ownerId === userId
-      );
-    }),
-  },
 }) {}

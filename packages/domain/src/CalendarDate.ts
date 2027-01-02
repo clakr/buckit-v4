@@ -21,7 +21,7 @@ export const earliestToday = (timeZone: string | null, now: DateTime.Utc): strin
     : todayIn(timeZone, now);
 
 /** Today's date in the user's time zone. Until they set one, the date where the day starts first, at UTC+14. */
-export const latestToday = (timeZone: string | null, now: DateTime.Utc): string =>
+const latestToday = (timeZone: string | null, now: DateTime.Utc): string =>
   timeZone === null
     ? DateTime.formatIsoDateUtc(DateTime.addDuration(now, "14 hours"))
     : todayIn(timeZone, now);

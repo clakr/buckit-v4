@@ -86,8 +86,4 @@ export class Bucket extends Domain.Aggregate("Bucket", {
     MemberLeft: (s, e) => (s._tag === "Open" ? withLeft(s, e) : s),
     OwnershipHandedOver: (s, e) => (s._tag === "Open" ? withNewOwner(s, e) : s),
   },
-  transitions: {
-    AClosedBucketStaysClosed: ({ before, after }) =>
-      before._tag !== "Closed" || after._tag === "Closed",
-  },
 }) {}

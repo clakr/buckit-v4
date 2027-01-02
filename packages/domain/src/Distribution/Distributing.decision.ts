@@ -31,14 +31,7 @@ import {
   totalOf,
   totalRefusal,
 } from "./distributing.ts";
-import {
-  bucketsNamedBy,
-  debtsNamedBy,
-  goalsNamedBy,
-  linesText,
-  whyNotLines,
-  areLines,
-} from "./lines.ts";
+import { bucketsNamedBy, debtsNamedBy, goalsNamedBy, linesText, linesRefusal } from "./lines.ts";
 import { purposesRefusal } from "./namedThings.ts";
 
 export class Distributing extends Domain.Decision(DistributeMoney, {
@@ -61,7 +54,8 @@ export class Distributing extends Domain.Decision(DistributeMoney, {
       const unfit = planRefusal(plan, cmd, state, userId);
       if (unfit !== undefined) return yield* unfit;
     }
-    if (!areLines(cmd)) return yield* Effect.fail(whyNotLines(cmd));
+    const linesWrong = linesRefusal(cmd);
+    if (linesWrong !== undefined) return yield* linesWrong;
     const unusable = purposesRefusal(buckets, goals, userId);
     if (unusable !== undefined) return yield* unusable;
     const earmarks = setAsideBy(cmd, state.earmarks);

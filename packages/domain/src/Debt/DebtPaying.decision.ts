@@ -5,7 +5,6 @@ import { entryId } from "../Account/Entry.id.ts";
 import { otherSideOn } from "../Account/otherSide.ts";
 import { MoneyInRecorded } from "../Account/RecordMoneyIn.command.ts";
 import { MoneyOutRecorded } from "../Account/RecordMoneyOut.command.ts";
-import { whole } from "../Amount.ts";
 import { amountRefusal } from "../amountRefusal.ts";
 import { todayFor } from "../CalendarDate.ts";
 import { CanUsePurpose } from "../CanUsePurpose.context.ts";
@@ -38,7 +37,7 @@ export class DebtPaying extends Domain.Decision(PayDebt, {
       debtId: debt.id,
       ownerId: own.ownerId,
       amount,
-      outstandingAfter: outstanding - whole(amount),
+      outstandingAfter: outstanding - amount,
       ...entry,
     };
     if (account === undefined || cmd.account === undefined) {
@@ -76,13 +75,5 @@ export class DebtPaying extends Domain.Decision(PayDebt, {
       input: { debtId, amount, date, ...accountInput(paid), ...noteOf(paid) },
       ...coveredFor(paid, events),
     };
-  },
-  transitions: {
-    APaymentTakesItsAmountFromWhatIsOutstanding: ({ before, after, command }) =>
-      before.debt._tag === "Started" &&
-      after.debt._tag === "Started" &&
-      after.debt.outstanding === before.debt.outstanding - whole(command.amount) &&
-      after.debt.outstanding < before.debt.outstanding &&
-      after.debt.outstanding >= 0,
   },
 }) {}

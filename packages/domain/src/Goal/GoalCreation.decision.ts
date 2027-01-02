@@ -60,18 +60,4 @@ export class GoalCreation extends Domain.Decision(CreateGoal, {
     const { amount, currency } = target;
     return { command: "CreateGoal", input: { ownerId, name, amount, currency, deadline } };
   },
-  transitions: {
-    AGoalIsCreatedOnce: ({ before }) => before.goal._tag === "Uncreated",
-    AGoalIsCreatedWithItsNameClaimed: ({ after, command }) =>
-      after.claim._tag === "Claimed" && after.claim.goalId === command.goalId,
-    AGoalIsCreatedForTheUserWhoAsked: Effect.fn(function* ({ after }) {
-      return after.goal._tag === "Open" && after.goal.ownerId === (yield* CurrentUser);
-    }),
-    AGoalIsCreatedWithItsTargetAndDeadline: ({ after, command }) =>
-      after.goal._tag === "Open" &&
-      after.goal.target.amount === command.target.amount &&
-      after.goal.target.amount > 0 &&
-      after.goal.target.currency === command.target.currency &&
-      after.goal.deadline === command.deadline,
-  },
 }) {}

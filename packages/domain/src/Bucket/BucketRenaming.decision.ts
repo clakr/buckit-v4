@@ -51,11 +51,4 @@ export class BucketRenaming extends Domain.Decision(RenameBucket, {
     const { name } = recorded(events, "BucketRenamed");
     return { command: "RenameBucket", input: { name } };
   },
-  transitions: {
-    ARenamedBucketHasItsNameClaimed: ({ after, command }) =>
-      after.bucket._tag === "Open" &&
-      after.bucket.name === command.name &&
-      after.newClaim._tag === "Claimed" &&
-      after.newClaim.bucketId === command.bucketId,
-  },
 }) {}

@@ -7,14 +7,13 @@
     "./*": "./src/*.ts"
   },
   "scripts": {
-    "test": "vitest run --exclude '**/*.prove.test.ts'"
+    "test": "vitest run"
   },
   "dependencies": {
     "@alchemy.run/domain": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {
-    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "vitest": "catalog:"
   }

@@ -48,12 +48,4 @@ export class BucketCreation extends Domain.Decision(CreateBucket, {
     const { ownerId, name } = recorded(events, "BucketCreated");
     return { command: "CreateBucket", input: { ownerId, name } };
   },
-  transitions: {
-    ABucketIsCreatedOnce: ({ before }) => before.bucket._tag === "Uncreated",
-    ABucketIsCreatedWithItsNameClaimed: ({ after, command }) =>
-      after.claim._tag === "Claimed" && after.claim.bucketId === command.bucketId,
-    ABucketIsCreatedForTheUserWhoAsked: Effect.fn(function* ({ after }) {
-      return after.bucket._tag === "Open" && after.bucket.ownerId === (yield* CurrentUser);
-    }),
-  },
 }) {}

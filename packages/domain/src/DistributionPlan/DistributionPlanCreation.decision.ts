@@ -7,14 +7,13 @@ import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentUser } from "../CurrentUser.context.ts";
 import { Debt } from "../Debt/Debt.aggregate.ts";
 import {
-  areLines,
+  linesRefusal,
   bucketsNamedBy,
   debtLinesOf,
   debtsNamedBy,
   earmarkLinesOf,
   goalsNamedBy,
   linesText,
-  whyNotLines,
 } from "../Distribution/lines.ts";
 import { Goal } from "../Goal/Goal.aggregate.ts";
 import { isBlank, isTooLong, longestName } from "../Name.ts";
@@ -34,7 +33,7 @@ import { DistributionPlanNameClaim } from "./DistributionPlanNameClaim.aggregate
 import { planNameClaimId } from "./DistributionPlanNameClaim.id.ts";
 import { DistributionPlanNameClaimed } from "./DistributionPlanNameClaimed.event.ts";
 import { DistributionPlanNameTaken } from "./DistributionPlanNameTaken.rejection.ts";
-import { canBeNamed, whyNotNamed } from "./planLines.ts";
+import { namedRefusal } from "./planLines.ts";
 
 export class DistributionPlanCreation extends Domain.Decision(CreateDistributionPlan, {
   reads: {
@@ -67,10 +66,11 @@ export class DistributionPlanCreation extends Domain.Decision(CreateDistribution
     const { currency } = cmd;
     if (!isCurrency(currency)) return yield* new UnknownCurrency({ currency });
     const unit = { currency, decimals: decimalsOf(currency) };
-    if (!areLines(cmd)) return yield* Effect.fail(whyNotLines(cmd));
+    const linesWrong = linesRefusal(cmd);
+    if (linesWrong !== undefined) return yield* linesWrong;
     const named = { buckets, goals, debts };
-    if (!canBeNamed(named, unit, userId))
-      return yield* Effect.fail(whyNotNamed(named, unit, userId));
+    const namesWrong = namedRefusal(named, unit, userId);
+    if (namesWrong !== undefined) return yield* namesWrong;
     return [
       plan.record(
         new DistributionPlanCreated({
@@ -94,13 +94,5 @@ export class DistributionPlanCreation extends Domain.Decision(CreateDistribution
       command: "CreateDistributionPlan",
       input: { planId, ownerId, name, currency, lines: linesText(created) },
     };
-  },
-  transitions: {
-    APlanIsCreatedOnce: ({ before }) => before.plan._tag === "Uncreated",
-    APlanIsCreatedWithItsNameClaimed: ({ after, command }) =>
-      after.claim._tag === "Claimed" && after.claim.planId === command.planId,
-    APlanIsCreatedForTheUserWhoAsked: Effect.fn(function* ({ after }) {
-      return after.plan._tag === "Open" && after.plan.ownerId === (yield* CurrentUser);
-    }),
   },
 }) {}

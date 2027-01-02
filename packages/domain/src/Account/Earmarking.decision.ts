@@ -1,6 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
-import { whole } from "../Amount.ts";
 import { Bucket } from "../Bucket/Bucket.aggregate.ts";
 import { BucketUsedInAccount } from "../Bucket/BucketUsedInAccount.event.ts";
 import { todayFor } from "../CalendarDate.ts";
@@ -12,7 +11,6 @@ import { Goal } from "../Goal/Goal.aggregate.ts";
 import { GoalUsedInAccount } from "../Goal/GoalUsedInAccount.event.ts";
 import { purposeOf } from "../Purpose.ts";
 import { noteOf, recorded } from "../recorded.ts";
-import { isOn } from "../Sharing/members.ts";
 import { Account, accountFor } from "./Account.aggregate.ts";
 import { EarmarkMoney, MoneyEarmarked, UnallocatedFundsExceeded } from "./EarmarkMoney.command.ts";
 import { heldWith } from "./earmarks.ts";
@@ -44,8 +42,8 @@ export class Earmarking extends Domain.Decision(EarmarkMoney, {
         new MoneyEarmarked({
           ...purpose,
           amount: cmd.amount,
-          heldAfter: heldWith(state.earmarks, { ...purpose, change: whole(cmd.amount) }),
-          earmarkedAfter: state.earmarked + whole(cmd.amount),
+          heldAfter: heldWith(state.earmarks, { ...purpose, change: cmd.amount }),
+          earmarkedAfter: state.earmarked + cmd.amount,
           ...entryOf(cmd, userId, agentId),
         }),
       ),
@@ -64,20 +62,5 @@ export class Earmarking extends Domain.Decision(EarmarkMoney, {
       command: "EarmarkMoney",
       input: { ...purposeOf(earmarked), amount, date, ...noteOf(earmarked) },
     };
-  },
-  transitions: {
-    AnEarmarkNeverExceedsUnallocatedFunds: ({ before, after, command }) =>
-      before.account._tag === "Open" &&
-      after.account._tag === "Open" &&
-      after.account.balance === before.account.balance &&
-      after.account.earmarked === before.account.earmarked + whole(command.amount) &&
-      after.account.earmarked <= after.account.balance,
-    AnEarmarkIsForAnOpenBucketOrGoalThatTheUserIsOn: Effect.fn(function* ({ before }) {
-      const userId = yield* CurrentUser;
-      const purposes = [...before.buckets, ...before.goals];
-      return (
-        purposes.length === 1 && purposes.every((one) => one._tag === "Open" && isOn(one, userId))
-      );
-    }),
   },
 }) {}

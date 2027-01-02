@@ -2,7 +2,7 @@ import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Schema from "effect/Schema";
-import { Amount, isExact, whole } from "../Amount.ts";
+import { Amount, isExact } from "../Amount.ts";
 import { amountRefusal } from "../amountRefusal.ts";
 import { BucketClosedInAccount } from "../Bucket/BucketClosedInAccount.event.ts";
 import { CalendarDate, isAfter, type Today, todayFor } from "../CalendarDate.ts";
@@ -220,7 +220,7 @@ export const accountFor = (
 
 /**
  * Whether a balance and what is earmarked in it, both sums of whole amounts, are exact, with what is
- * left unallocated. One comparison is one case for the prover, where three would be many.
+ * left unallocated.
  */
 export const areExact = (balance: number, earmarked: number) =>
   Math.max(Math.abs(balance), Math.abs(earmarked), Math.abs(balance - earmarked)) <=
@@ -230,7 +230,7 @@ export const areExact = (balance: number, earmarked: number) =>
  * What reversing a change to one bucket or goal does to it, and whether the account can then be exact.
  * An entry that changed another one too has that reversed at the same time.
  */
-export const earmarkReversal = (
+const earmarkReversal = (
   account: typeof openAccountState.Type,
   changed: typeof EarmarkChange.Type,
   balanceAfter: number,
@@ -246,20 +246,14 @@ export const earmarkReversal = (
   return { ...reversed, earmarkedAfter, exact };
 };
 
-/** One part of that. A proof can take over a part, but not look inside. */
-export const partOf = <Part extends keyof ReturnType<typeof earmarkReversal>>(
-  reversal: ReturnType<typeof earmarkReversal>,
-  part: Part,
-) => reversal[part];
-
 /** That reversal as an entry records it. */
 const recordedReversal = (purpose: Purpose, reversal: ReturnType<typeof earmarkReversal>) => ({
   ...purposeOf(purpose),
-  change: partOf(reversal, "change"),
-  ...(partOf(reversal, "isOwn") ? {} : { parts: partOf(reversal, "parts") }),
-  notTakenBack: partOf(reversal, "notTakenBack"),
-  heldAfter: partOf(reversal, "heldAfter"),
-  earmarkedAfter: partOf(reversal, "earmarkedAfter"),
+  change: reversal.change,
+  ...(reversal.isOwn ? {} : { parts: reversal.parts }),
+  notTakenBack: reversal.notTakenBack,
+  heldAfter: reversal.heldAfter,
+  earmarkedAfter: reversal.earmarkedAfter,
 });
 
 /** What reversing an entry of one bucket or goal, or none, does to its account, or why it can't be exact. */
@@ -278,7 +272,7 @@ export const reversalOn = (
   }
   const by = { madeBy: makerOf(account, entry), reversedBy: userId };
   const reversal = earmarkReversal(account, entry.earmark, balanceAfter, by);
-  if (!partOf(reversal, "exact")) return refusal;
+  if (!reversal.exact) return refusal;
   const earmark = recordedReversal(entry.earmark, reversal);
   return { _tag: "Reversed" as const, does: { change, balanceAfter, earmark } };
 };
@@ -295,7 +289,7 @@ const moveReversalOn = (
   const balanceAfter = account.balance + change;
   const by = { madeBy: makerOf(account, entry), reversedBy: userId };
   const reversal = earmarkReversal(account, to, balanceAfter, by, from);
-  if (!partOf(reversal, "exact")) {
+  if (!reversal.exact) {
     return new BalanceTooLarge({ balance: account.balance, amount: change });
   }
   const earmark = recordedReversal(to, reversal);
@@ -308,7 +302,7 @@ const coveredBy = (held: number, amount: number) => (held < amount ? held : amou
 
 /** What money that arrives does to an account, or why that can't be exact. */
 export const moneyInTo = (account: typeof openAccountState.Type, amount: number) => {
-  const balanceAfter = account.balance + whole(amount);
+  const balanceAfter = account.balance + amount;
   return areExact(balanceAfter, account.earmarked)
     ? { _tag: "Moved" as const, does: { amount, balanceAfter } }
     : new BalanceTooLarge({ balance: account.balance, amount });
@@ -330,15 +324,15 @@ export const moneyOutOf = (
   if (amount > account.balance) {
     return new BalanceExceeded({ balance: account.balance, amount });
   }
-  const does = { amount, balanceAfter: account.balance - whole(amount) };
+  const does = { amount, balanceAfter: account.balance - amount };
   if (isTwoPurposes(purpose)) return new NotOnePurpose();
   if (isNoPurpose(purpose)) return { _tag: "Moved" as const, does };
   const closed = closedRefusal(account.closedBuckets, purpose);
   if (closed !== undefined) return closed;
   const held = heldFor(account.earmarks, purpose);
-  const usable = canUsePurpose ? held : Math.min(partOfUser(account, purpose, held, userId), held);
+  const usable = canUsePurpose ? held : partOfUser(account, purpose, held, userId);
   if (usable === 0) return { _tag: "Moved" as const, does };
-  const taken = coveredBy(usable, whole(amount));
+  const taken = coveredBy(usable, amount);
   const earmark = {
     ...outcomeOf(account, { ...purpose, change: 0 - taken }),
     ...(isOwnEnough(account, purpose, held, userId, taken)
@@ -478,9 +472,9 @@ export class Account extends Domain.Aggregate("Account", {
       if (refusal !== undefined) return yield* refusal;
       const { earliest } = today;
       if (isAfter(earliest, cmd.date)) return yield* new DatePassed({ date: cmd.date, earliest });
-      const difference = whole(cmd.balance) - account.balance;
+      const difference = cmd.balance - account.balance;
       if (!isExact(difference)) return yield* new InexactAmount({ amount: difference });
-      const unallocated = whole(cmd.balance) - account.earmarked;
+      const unallocated = cmd.balance - account.earmarked;
       if (!isExact(unallocated)) return yield* new InexactAmount({ amount: unallocated });
       return [
         new AccountReconciled({
@@ -539,7 +533,7 @@ export class Account extends Domain.Aggregate("Account", {
       const held = heldFor(account.earmarks, purpose);
       const setAsideBy = cmd.setAsideBy ?? userId;
       if (setAsideBy !== userId && account.ownerId !== userId) return yield* new NotOwner();
-      const part = Math.min(partOfUser(account, purpose, held, setAsideBy), held);
+      const part = partOfUser(account, purpose, held, setAsideBy);
       if (cmd.amount > part) {
         return yield* new EarmarkExceeded({ ...purpose, held: part, amount: cmd.amount });
       }
@@ -549,9 +543,9 @@ export class Account extends Domain.Aggregate("Account", {
           amount: cmd.amount,
           ...(setAsideBy === userId
             ? {}
-            : { parts: [{ userId: setAsideBy, change: 0 - whole(cmd.amount) }] }),
-          heldAfter: held - whole(cmd.amount),
-          earmarkedAfter: account.earmarked - whole(cmd.amount),
+            : { parts: [{ userId: setAsideBy, change: 0 - cmd.amount }] }),
+          heldAfter: held - cmd.amount,
+          earmarkedAfter: account.earmarked - cmd.amount,
           ...entryOf(cmd, userId, agentId),
         }),
       ];
@@ -592,13 +586,13 @@ export class Account extends Domain.Aggregate("Account", {
       ),
     MoneyOutRecorded: (s, e, { seq }) => {
       if (s._tag !== "Open") return s;
-      const change = 0 - whole(e.amount);
+      const change = 0 - e.amount;
       return withMovement(s, seq, e.userId, { change, date: e.date, ...debtEntryOf(e) }, e);
     },
     TransferSent: (s, e, { seq }) => {
       if (s._tag !== "Open") return s;
       const { otherSide, date } = e;
-      const change = 0 - whole(e.amount);
+      const change = 0 - e.amount;
       return withMovement(s, seq, e.userId, { change, date, otherEntryId: otherSide.entryId }, e);
     },
     TransferReceived: (s, e, { seq }) => {
@@ -641,7 +635,7 @@ export class Account extends Domain.Aggregate("Account", {
     },
     EarmarkReleased: (s, e, { seq }) => {
       if (s._tag !== "Open") return s;
-      const changed = { ...purposeOf(e), change: 0 - whole(e.amount), parts: e.parts };
+      const changed = { ...purposeOf(e), change: 0 - e.amount, parts: e.parts };
       return withEntry(
         withEarmark(s, e.userId, { ...e, ...changed }),
         seq,
@@ -692,7 +686,7 @@ export class Account extends Domain.Aggregate("Account", {
     EarmarkMoved: (s, e, { seq }) => {
       if (s._tag !== "Open") return s;
       const earmarkedAfter = s.earmarked;
-      const from = { ...purposeOf(e.from), change: 0 - whole(e.amount), parts: e.from.parts };
+      const from = { ...purposeOf(e.from), change: 0 - e.amount, parts: e.from.parts };
       const to = { ...purposeOf(e.to), change: e.amount };
       const taken = withEarmark(s, e.userId, { ...e.from, ...from, earmarkedAfter });
       return withEntry(
@@ -723,62 +717,5 @@ export class Account extends Domain.Aggregate("Account", {
       const { earmark, otherEarmark } = recorded(events, "EntryReversed");
       return { notTakenBack: (earmark?.notTakenBack ?? 0) + (otherEarmark?.notTakenBack ?? 0) };
     },
-  },
-  transitions: {
-    MoneyInAddsItsAmount: ({ before, after, command }) =>
-      command._tag !== "RecordMoneyIn" ||
-      (before._tag === "Open" &&
-        after._tag === "Open" &&
-        after.balance > before.balance &&
-        after.balance === before.balance + whole(command.amount)),
-    MoneyOutTakesItsAmountAndNeverOverdraws: ({ before, after, command }) =>
-      command._tag !== "RecordMoneyOut" ||
-      (before._tag === "Open" &&
-        after._tag === "Open" &&
-        after.balance < before.balance &&
-        after.balance === before.balance - whole(command.amount) &&
-        after.balance >= 0),
-    AReconciliationLeavesTheRealBalance: ({ after, command }) =>
-      command._tag !== "ReconcileAccount" ||
-      (after._tag === "Open" && after.balance === command.balance),
-    AReversalTakesBackAnEntryOnce: ({ before, after, command }) => {
-      if (command._tag !== "ReverseEntry") return true;
-      if (before._tag !== "Open" || after._tag !== "Open") return false;
-      const entry = pastEntry(before.entries, placeOf(command.entryId));
-      return (
-        entry !== undefined &&
-        entry.reversedBy === undefined &&
-        entry.otherEntryId === undefined &&
-        entry.debtEntryId === undefined &&
-        after.balance === before.balance - entry.change
-      );
-    },
-    AReleaseTakesItsAmountFromEarmarksAlone: ({ before, after, command }) =>
-      command._tag !== "ReleaseEarmark" ||
-      (before._tag === "Open" &&
-        after._tag === "Open" &&
-        after.balance === before.balance &&
-        after.earmarked === before.earmarked - whole(command.amount)),
-    MoneyOutTakesFromEarmarksOnlyWhatItsPurposeHolds: ({ before, after, command }) => {
-      if (command._tag !== "RecordMoneyOut") return true;
-      if (before._tag !== "Open" || after._tag !== "Open") return false;
-      const purpose = purposeOf(command);
-      const held = isNoPurpose(purpose) ? 0 : heldFor(before.earmarks, purpose);
-      const most = before.earmarked - coveredBy(held, whole(command.amount));
-      return after.earmarked >= most && after.earmarked <= before.earmarked;
-    },
-    MoneyInAndReconciliationsLeaveEarmarks: ({ before, after, command }) =>
-      (command._tag !== "RecordMoneyIn" && command._tag !== "ReconcileAccount") ||
-      (before._tag === "Open" && after._tag === "Open" && after.earmarked === before.earmarked),
-    AClosedAccountStaysClosed: ({ before, after }) =>
-      before._tag !== "Closed" || after._tag === "Closed",
-    // Others can only join it, or close a bucket or goal that holds money in it.
-    ABalanceChangesOnlyForSomeoneOnTheAccount: Effect.fn(function* ({ before, after }) {
-      return (
-        before._tag !== "Open" ||
-        (after._tag === "Open" && after.balance === before.balance) ||
-        isOn(before, yield* CurrentUser)
-      );
-    }),
   },
 }) {}

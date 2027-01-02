@@ -101,16 +101,4 @@ export class DebtReversal extends Domain.Decision(ReverseDebtEntry, {
       notTakenBack: onAccount?.earmark?.notTakenBack ?? 0,
     };
   },
-  transitions: {
-    AReversalTakesBackADebtsEntryOnce: ({ before, after, command }) => {
-      if (before.debt._tag !== "Started" || after.debt._tag !== "Started") return false;
-      const entry = pastEntry(before.debt.entries, placeOf(command.entryId));
-      return (
-        entry !== undefined &&
-        entry.reversedBy === undefined &&
-        after.debt.outstanding === before.debt.outstanding - entry.change &&
-        after.debt.outstanding >= 0
-      );
-    },
-  },
 }) {}

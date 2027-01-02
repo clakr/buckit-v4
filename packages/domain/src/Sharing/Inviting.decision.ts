@@ -56,13 +56,4 @@ export class Inviting extends Domain.Decision(InviteMember, {
       input: { ...sharedThingOf(invited), email: invited.email },
     };
   },
-  transitions: {
-    OnlyTheOwnerInvites: Effect.fn(function* ({ before }) {
-      const userId = yield* CurrentUser;
-      const things = [...before.accounts, ...before.buckets, ...before.goals];
-      return (
-        things.length === 1 && things.every((one) => "ownerId" in one && one.ownerId === userId)
-      );
-    }),
-  },
 }) {}

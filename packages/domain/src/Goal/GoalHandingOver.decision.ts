@@ -57,15 +57,4 @@ export class GoalHandingOver extends Domain.Decision(HandOverGoal, {
     const { ownerId } = recorded(events, "OwnershipHandedOver");
     return { command: "HandOverGoal", input: { newOwnerId: ownerId } };
   },
-  transitions: {
-    OnlyTheOwnerHandsOver: Effect.fn(function* ({ before }) {
-      return before.goal._tag === "Open" && before.goal.ownerId === (yield* CurrentUser);
-    }),
-    TheNewOwnerHasItsNameClaimed: ({ after, command }) =>
-      after.goal._tag === "Open" &&
-      after.goal.ownerId === command.newOwnerId &&
-      after.claim._tag === "Free" &&
-      after.newClaim._tag === "Claimed" &&
-      after.newClaim.goalId === command.goalId,
-  },
 }) {}

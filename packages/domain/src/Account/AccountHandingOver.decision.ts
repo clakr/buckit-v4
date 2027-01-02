@@ -57,15 +57,4 @@ export class AccountHandingOver extends Domain.Decision(HandOverAccount, {
     const { ownerId } = recorded(events, "OwnershipHandedOver");
     return { command: "HandOverAccount", input: { newOwnerId: ownerId } };
   },
-  transitions: {
-    OnlyTheOwnerHandsOver: Effect.fn(function* ({ before }) {
-      return before.account._tag === "Open" && before.account.ownerId === (yield* CurrentUser);
-    }),
-    TheNewOwnerHasItsNameClaimed: ({ after, command }) =>
-      after.account._tag === "Open" &&
-      after.account.ownerId === command.newOwnerId &&
-      after.claim._tag === "Free" &&
-      after.newClaim._tag === "Claimed" &&
-      after.newClaim.accountId === command.accountId,
-  },
 }) {}

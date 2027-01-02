@@ -17,8 +17,4 @@ export class ContactNameClaim extends Domain.Aggregate("ContactNameClaim", {
     ContactNameClaimed: (_, e) => ({ _tag: "Claimed" as const, contactId: e.contactId }),
     ContactNameFreed: () => ({ _tag: "Free" as const }),
   },
-  transitions: {
-    AClaimedNameNeverPassesToAnotherContact: ({ before, after }) =>
-      before._tag === "Free" || after._tag === "Free" || after.contactId === before.contactId,
-  },
 }) {}

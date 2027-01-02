@@ -47,13 +47,4 @@ export class InvitationCancelling extends Domain.Decision(CancelInvitation, {
       input: { ...sharedThingOf(cancelled), email: cancelled.email },
     };
   },
-  transitions: {
-    OnlyTheOwnerCancelsAnInvitation: Effect.fn(function* ({ before }) {
-      const userId = yield* CurrentUser;
-      const things = [...before.accounts, ...before.buckets, ...before.goals];
-      return (
-        things.length === 1 && things.every((one) => "ownerId" in one && one.ownerId === userId)
-      );
-    }),
-  },
 }) {}

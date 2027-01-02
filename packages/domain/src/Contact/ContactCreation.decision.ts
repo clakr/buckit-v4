@@ -48,12 +48,4 @@ export class ContactCreation extends Domain.Decision(CreateContact, {
     const { ownerId, name } = recorded(events, "ContactCreated");
     return { command: "CreateContact", input: { ownerId, name } };
   },
-  transitions: {
-    AContactIsCreatedOnce: ({ before }) => before.contact._tag === "Uncreated",
-    AContactIsCreatedWithItsNameClaimed: ({ after, command }) =>
-      after.claim._tag === "Claimed" && after.claim.contactId === command.contactId,
-    AContactIsCreatedForTheUserWhoAsked: Effect.fn(function* ({ after }) {
-      return after.contact._tag === "Created" && after.contact.ownerId === (yield* CurrentUser);
-    }),
-  },
 }) {}

@@ -17,8 +17,4 @@ export class DistributionPlanNameClaim extends Domain.Aggregate("DistributionPla
     DistributionPlanNameClaimed: (_, e) => ({ _tag: "Claimed" as const, planId: e.planId }),
     DistributionPlanNameFreed: () => ({ _tag: "Free" as const }),
   },
-  transitions: {
-    AClaimedNameNeverPassesToAnotherDistributionPlan: ({ before, after }) =>
-      before._tag === "Free" || after._tag === "Free" || after.planId === before.planId,
-  },
 }) {}

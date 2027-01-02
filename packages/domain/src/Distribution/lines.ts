@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import { EntryId } from "../Account/Entry.id.ts";
-import { Amount, isExact, whole } from "../Amount.ts";
+import { Amount, isExact } from "../Amount.ts";
 import type { BucketId } from "../Bucket/Bucket.id.ts";
 import { DebtId } from "../Debt/Debt.id.ts";
 import type { GoalId } from "../Goal/Goal.id.ts";
@@ -61,7 +61,7 @@ const isPercent = (percent: number): boolean =>
   percent > 0 && percent <= 100 && hundredthsOf(percent) / 100 === percent;
 
 /** Why these can't be the lines of a distribution or a plan, whatever the full amount is. */
-const linesRefusal = ({ earmarks, debts }: Lines) => {
+export const linesRefusal = ({ earmarks, debts }: Lines) => {
   const sizes: ReadonlyArray<LineSize> = [...earmarks, ...debts];
   if (sizes.length === 0) return new NothingToDistribute();
   if (earmarks.some((line) => isNoPurpose(line) || isTwoPurposes(line))) return new NotOnePurpose();
@@ -84,20 +84,9 @@ const linesRefusal = ({ earmarks, debts }: Lines) => {
   return hundredths > 10_000 ? new PercentagesTooHigh({ percent: hundredths / 100 }) : undefined;
 };
 
-// Two questions, because the prover takes the answers over without looking inside. It can branch on
-// the first and pass on the second, but can't tell whether a refusal it doesn't look at is there.
-export const areLines = (lines: Lines): boolean => linesRefusal(lines) === undefined;
-export const whyNotLines = (lines: Lines) => {
-  const refusal = linesRefusal(lines);
-  if (refusal === undefined) throw new Error("There is nothing wrong with these lines");
-  return refusal;
-};
-
 /** What a line comes to. Through BigInt, because the product can pass the largest exact number. */
 export const amountOfLine = ({ amount, percent = 0 }: LineSize, full: number): number =>
-  amount === undefined
-    ? Number((BigInt(full) * BigInt(hundredthsOf(percent))) / 10_000n)
-    : whole(amount);
+  amount === undefined ? Number((BigInt(full) * BigInt(hundredthsOf(percent))) / 10_000n) : amount;
 
 /** What a line of a distribution keeps of how it was asked for. */
 export const percentOf = ({ percent }: LineSize): { readonly percent?: number } =>

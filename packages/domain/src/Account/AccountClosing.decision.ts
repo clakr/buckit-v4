@@ -38,15 +38,4 @@ export class AccountClosing extends Domain.Decision(CloseAccount, {
     ];
   }),
   reply: () => ({ command: "CloseAccount", input: {} }),
-  transitions: {
-    OnlyAnEmptyAccountCloses: ({ before, after }) =>
-      before.account._tag === "Open" &&
-      before.account.balance === 0 &&
-      before.account.earmarked === 0 &&
-      after.account._tag === "Closed",
-    AClosedAccountFreesItsName: ({ after }) => after.claim._tag === "Free",
-    AnAccountIsClosedOnlyByItsOwner: Effect.fn(function* ({ before }) {
-      return before.account._tag === "Open" && before.account.ownerId === (yield* CurrentUser);
-    }),
-  },
 }) {}

@@ -80,16 +80,4 @@ export class AccountOpening extends Domain.Decision(OpenAccount, {
       input: { accountId, ownerId, name, currency, openingBalance, date, ...noteOf(opened) },
     };
   },
-  transitions: {
-    AnAccountOpensOnce: ({ before }) => before.account._tag === "Unopened",
-    AnAccountOpensWithItsNameClaimed: ({ after, command }) =>
-      after.claim._tag === "Claimed" && after.claim.accountId === command.accountId,
-    AnAccountOpensForTheUserWhoAsked: Effect.fn(function* ({ after }) {
-      return after.account._tag === "Open" && after.account.ownerId === (yield* CurrentUser);
-    }),
-    AnAccountOpensWithItsOpeningBalance: ({ after, command }) =>
-      after.account._tag === "Open" &&
-      after.account.balance === command.openingBalance &&
-      after.account.balance >= 0,
-  },
 }) {}

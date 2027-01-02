@@ -4,7 +4,7 @@ import { Account } from "../Account/Account.aggregate.ts";
 import { EarmarkReleased } from "../Account/EarmarkReleased.event.ts";
 import { heldFor } from "../Account/earmarks.ts";
 import { isOwnEnough, partsTaken } from "../Account/parts.ts";
-import { areSameAccounts, canRelease, whyNotReleased } from "../Account/usedAccounts.ts";
+import { areSameAccounts, releaseRefusal } from "../Account/usedAccounts.ts";
 import { todayFor } from "../CalendarDate.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentTimeZone } from "../CurrentTimeZone.context.ts";
@@ -70,8 +70,8 @@ export class GoalAbandoning extends Domain.Decision(AbandonGoal, {
       }
       const openings = holding.map(({ state }) => state.opened);
       const today = todayFor(yield* CurrentTimeZone, now);
-      if (!canRelease(date, openings, today))
-        return yield* Effect.fail(whyNotReleased(date, openings, today));
+      const refusal = releaseRefusal(date, openings, today);
+      if (refusal !== undefined) return yield* refusal;
     }
     return [
       ...open.flatMap(({ account, state, held }) => [
@@ -106,17 +106,5 @@ export class GoalAbandoning extends Domain.Decision(AbandonGoal, {
         ...(released === undefined ? {} : { date: released.date }),
       },
     };
-  },
-  transitions: {
-    AnAbandonedGoalHoldsNothingInAnyAccount: ({ after, command }) =>
-      after.goal._tag === "Abandoned" &&
-      after.accounts.every(
-        (account) =>
-          account._tag !== "Open" || heldFor(account.earmarks, { goalId: command.goalId }) === 0,
-      ),
-    AnAbandonedGoalFreesItsName: ({ after }) => after.claim._tag === "Free",
-    AGoalIsAbandonedOnlyByItsOwner: Effect.fn(function* ({ before }) {
-      return before.goal._tag === "Open" && before.goal.ownerId === (yield* CurrentUser);
-    }),
   },
 }) {}

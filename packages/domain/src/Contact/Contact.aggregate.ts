@@ -30,8 +30,4 @@ export class Contact extends Domain.Aggregate("Contact", {
     ContactCreated: (_, e) => ({ _tag: "Created" as const, ownerId: e.ownerId, name: e.name }),
     ContactRenamed: (s, e) => (s._tag === "Created" ? { ...s, name: e.name } : s),
   },
-  transitions: {
-    AContactKeepsItsOwner: ({ before, after }) =>
-      before._tag !== "Created" || (after._tag === "Created" && after.ownerId === before.ownerId),
-  },
 }) {}

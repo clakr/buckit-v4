@@ -160,23 +160,4 @@ export class Goal extends Domain.Aggregate("Goal", {
     OwnershipHandedOver: (s, e) =>
       s._tag === "Open" || s._tag === "Achieved" ? withNewOwner(s, e) : s,
   },
-  transitions: {
-    AnAchievedGoalStaysAchieved: ({ before, after }) =>
-      before._tag !== "Achieved" || after._tag === "Achieved",
-    AnAbandonedGoalStaysAbandoned: ({ before, after }) =>
-      before._tag !== "Abandoned" || after._tag === "Abandoned",
-    AGoalIsChangedAsAskedAndOnlyByItsOwner: Effect.fn(function* ({ before, after, command }) {
-      if (command._tag !== "ChangeGoal") return true;
-      const userId = yield* CurrentUser;
-      if (before._tag !== "Open" || after._tag !== "Open") return false;
-      return (
-        before.ownerId === userId &&
-        after.ownerId === before.ownerId &&
-        after.name === before.name &&
-        after.deadline === (command.deadline ?? before.deadline) &&
-        after.target.amount === (command.target?.amount ?? before.target.amount) &&
-        after.target.currency === (command.target?.currency ?? before.target.currency)
-      );
-    }),
-  },
 }) {}

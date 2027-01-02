@@ -4,7 +4,7 @@ import * as HashMap from "effect/HashMap";
 import * as Schema from "effect/Schema";
 import { EntryId, placeOf } from "../Account/Entry.id.ts";
 import { withPastEntry, withReversal } from "../Account/pastEntries.ts";
-import { Amount, whole } from "../Amount.ts";
+import { Amount } from "../Amount.ts";
 import { CalendarDate, isAfter, type Today, todayFor } from "../CalendarDate.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentTimeZone } from "../CurrentTimeZone.context.ts";
@@ -126,11 +126,10 @@ export class Debt extends Domain.Aggregate("Debt", {
       withEntry(
         s,
         seq,
-        { change: 0 - whole(e.amount), date: e.date, ...accountEntryOf(e) },
+        { change: 0 - e.amount, date: e.date, ...accountEntryOf(e) },
         e.outstandingAfter,
       ),
-    DebtWrittenOff: (s, e, { seq }) =>
-      withEntry(s, seq, { change: 0 - whole(e.amount), date: e.date }, 0),
+    DebtWrittenOff: (s, e, { seq }) => withEntry(s, seq, { change: 0 - e.amount, date: e.date }, 0),
     DebtEntryReversed: (s, e, { seq }) =>
       s._tag === "Started"
         ? withEntry(
@@ -140,27 +139,5 @@ export class Debt extends Domain.Aggregate("Debt", {
             e.outstandingAfter,
           )
         : s,
-  },
-  transitions: {
-    LessThanNothingIsNeverOutstanding: ({ before, after }) =>
-      after._tag === "Unstarted" ||
-      after.outstanding >= 0 ||
-      (before._tag === "Started" && before.outstanding < 0),
-    AWriteOffLeavesNothingOutstanding: ({ before, after, command }) =>
-      command._tag !== "WriteOffDebt" ||
-      (before._tag === "Started" &&
-        before.outstanding !== 0 &&
-        after._tag === "Started" &&
-        after.outstanding === 0),
-    AStartedDebtKeepsWhatItIs: ({ before, after }) =>
-      before._tag !== "Started" ||
-      (after._tag === "Started" &&
-        after.ownerId === before.ownerId &&
-        after.direction === before.direction &&
-        after.currency === before.currency &&
-        after.decimals === before.decimals),
-    ADebtChangesOnlyForItsOwner: Effect.fn(function* ({ before }) {
-      return before._tag !== "Started" || before.ownerId === (yield* CurrentUser);
-    }),
   },
 }) {}

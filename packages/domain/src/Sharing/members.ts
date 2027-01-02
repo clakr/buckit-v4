@@ -7,7 +7,7 @@ export const Member = Schema.Struct({ userId: UserId, email: Schema.String });
 
 /**
  * A list that is missing in what was stored before there was sharing. It is filled in when that is
- * read, because every field that can be missing doubles the cases of a proof.
+ * read.
  */
 export const addedList = <Item extends Schema.Constraint>(item: Item) =>
   Schema.Array(item).pipe(Schema.withDecodingDefaultTypeKey(Effect.succeed([])));

@@ -60,11 +60,4 @@ export class DistributionPlan extends Domain.Aggregate("DistributionPlan", {
     DistributionPlanClosed: (s) =>
       s._tag === "Open" ? { _tag: "Closed" as const, ownerId: s.ownerId } : s,
   },
-  transitions: {
-    AClosedPlanStaysClosed: ({ before, after }) =>
-      before._tag !== "Closed" || after._tag === "Closed",
-    APlanKeepsItsOwner: ({ before, after }) =>
-      before._tag === "Uncreated" ||
-      (after._tag !== "Uncreated" && after.ownerId === before.ownerId),
-  },
 }) {}

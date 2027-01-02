@@ -28,12 +28,4 @@ export class DistributionPlanClosing extends Domain.Decision(CloseDistributionPl
     ];
   }),
   reply: () => ({ command: "CloseDistributionPlan", input: {} }),
-  transitions: {
-    OnlyAnOpenPlanIsClosed: ({ before, after }) =>
-      before.plan._tag === "Open" && after.plan._tag === "Closed",
-    AClosedPlanFreesItsName: ({ after }) => after.claim._tag === "Free",
-    APlanIsClosedOnlyByItsOwner: Effect.fn(function* ({ before }) {
-      return before.plan._tag === "Open" && before.plan.ownerId === (yield* CurrentUser);
-    }),
-  },
 }) {}

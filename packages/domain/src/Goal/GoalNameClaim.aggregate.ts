@@ -17,8 +17,4 @@ export class GoalNameClaim extends Domain.Aggregate("GoalNameClaim", {
     GoalNameClaimed: (_, e) => ({ _tag: "Claimed" as const, goalId: e.goalId }),
     GoalNameFreed: () => ({ _tag: "Free" as const }),
   },
-  transitions: {
-    AClaimedNameNeverPassesToAnotherGoal: ({ before, after }) =>
-      before._tag === "Free" || after._tag === "Free" || after.goalId === before.goalId,
-  },
 }) {}

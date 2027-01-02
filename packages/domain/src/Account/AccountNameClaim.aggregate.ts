@@ -17,8 +17,4 @@ export class AccountNameClaim extends Domain.Aggregate("AccountNameClaim", {
     AccountNameClaimed: (_, e) => ({ _tag: "Claimed" as const, accountId: e.accountId }),
     AccountNameFreed: () => ({ _tag: "Free" as const }),
   },
-  transitions: {
-    AClaimedNameNeverPassesToAnotherAccount: ({ before, after }) =>
-      before._tag === "Free" || after._tag === "Free" || after.accountId === before.accountId,
-  },
 }) {}

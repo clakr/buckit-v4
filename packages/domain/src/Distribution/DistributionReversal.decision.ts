@@ -128,11 +128,4 @@ export class DistributionReversal extends Domain.Decision(ReverseDistribution, {
       earmarks: reversed.earmarks,
     };
   },
-  transitions: {
-    OnlyADistributionIsReversedAndOnlyOnce: ({ before, command }) => {
-      if (before.account._tag !== "Open") return false;
-      const past = pastDistribution(before.account.distributions, placeOf(command.entryId));
-      return past?._tag === "Distribution" && past.reversedBy === undefined;
-    },
-  },
 }) {}

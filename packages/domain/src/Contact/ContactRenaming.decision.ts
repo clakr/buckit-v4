@@ -51,11 +51,4 @@ export class ContactRenaming extends Domain.Decision(RenameContact, {
     const { name } = recorded(events, "ContactRenamed");
     return { command: "RenameContact", input: { name } };
   },
-  transitions: {
-    ARenamedContactHasItsNameClaimed: ({ after, command }) =>
-      after.contact._tag === "Created" &&
-      after.contact.name === command.name &&
-      after.newClaim._tag === "Claimed" &&
-      after.newClaim.contactId === command.contactId,
-  },
 }) {}

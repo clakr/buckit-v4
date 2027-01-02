@@ -4,7 +4,7 @@ import { Account } from "../Account/Account.aggregate.ts";
 import { EarmarkReleased } from "../Account/EarmarkReleased.event.ts";
 import { heldFor } from "../Account/earmarks.ts";
 import { isOwnEnough, partsTaken } from "../Account/parts.ts";
-import { areSameAccounts, canRelease, whyNotReleased } from "../Account/usedAccounts.ts";
+import { areSameAccounts, releaseRefusal } from "../Account/usedAccounts.ts";
 import { todayFor } from "../CalendarDate.ts";
 import { CurrentAgent } from "../CurrentAgent.context.ts";
 import { CurrentTimeZone } from "../CurrentTimeZone.context.ts";
@@ -68,8 +68,8 @@ export class BucketClosing extends Domain.Decision(CloseBucket, {
       }
       const openings = holding.map(({ state }) => state.opened);
       const today = todayFor(yield* CurrentTimeZone, now);
-      if (!canRelease(date, openings, today))
-        return yield* Effect.fail(whyNotReleased(date, openings, today));
+      const refusal = releaseRefusal(date, openings, today);
+      if (refusal !== undefined) return yield* refusal;
     }
     return [
       ...open.flatMap(({ account, state, held }) => [
@@ -101,18 +101,5 @@ export class BucketClosing extends Domain.Decision(CloseBucket, {
       command: "CloseBucket",
       input: released === undefined ? {} : { date: released.date },
     };
-  },
-  transitions: {
-    AClosedBucketHoldsNothingInAnyAccount: ({ after, command }) =>
-      after.bucket._tag === "Closed" &&
-      after.accounts.every(
-        (account) =>
-          account._tag !== "Open" ||
-          heldFor(account.earmarks, { bucketId: command.bucketId }) === 0,
-      ),
-    AClosedBucketFreesItsName: ({ after }) => after.claim._tag === "Free",
-    ABucketIsClosedOnlyByItsOwner: Effect.fn(function* ({ before }) {
-      return before.bucket._tag === "Open" && before.bucket.ownerId === (yield* CurrentUser);
-    }),
   },
 }) {}

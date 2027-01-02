@@ -49,16 +49,4 @@ export class AccountRenaming extends Domain.Decision(RenameAccount, {
     const { name } = recorded(events, "AccountRenamed");
     return { command: "RenameAccount", input: { name } };
   },
-  transitions: {
-    ARenamedAccountHasItsNameClaimed: ({ after, command }) =>
-      after.account._tag === "Open" &&
-      after.account.name === command.name &&
-      after.newClaim._tag === "Claimed" &&
-      after.newClaim.accountId === command.accountId,
-    ARenameLeavesTheMoneyAlone: ({ before, after }) =>
-      before.account._tag === "Open" &&
-      after.account._tag === "Open" &&
-      after.account.balance === before.account.balance &&
-      after.account.earmarked === before.account.earmarked,
-  },
 }) {}
