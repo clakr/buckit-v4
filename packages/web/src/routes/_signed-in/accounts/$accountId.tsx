@@ -25,14 +25,16 @@ import {
 import { settingsQuery } from "@/lib/settings";
 
 export const Route = createFileRoute("/_signed-in/accounts/$accountId")({
-  loader: ({ context: { queryClient }, params: { accountId } }) =>
-    Promise.all([
+  loader: async ({ context: { queryClient }, params: { accountId } }) => {
+    const [account] = await Promise.all([
       queryClient.fetchQuery(accountQuery(accountId)),
       queryClient.fetchInfiniteQuery(accountEntriesQuery(accountId)),
       queryClient.fetchQuery(bucketsQuery({})),
       queryClient.fetchQuery(goalsQuery({})),
       queryClient.fetchQuery(settingsQuery),
-    ]),
+    ]);
+    return { crumb: account.name };
+  },
   component: Account,
   notFoundComponent: NotFound,
 });

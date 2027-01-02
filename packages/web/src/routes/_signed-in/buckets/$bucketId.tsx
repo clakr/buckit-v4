@@ -6,11 +6,13 @@ import { HeldInAccounts, PurposePeople } from "@/components/purpose-details";
 import { accountsQuery, bucketQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/_signed-in/buckets/$bucketId")({
-  loader: ({ context: { queryClient }, params: { bucketId } }) =>
-    Promise.all([
+  loader: async ({ context: { queryClient }, params: { bucketId } }) => {
+    const [bucket] = await Promise.all([
       queryClient.fetchQuery(bucketQuery(bucketId)),
       queryClient.fetchQuery(accountsQuery({})),
-    ]),
+    ]);
+    return { crumb: bucket.name };
+  },
   component: Bucket,
   notFoundComponent: NotFound,
 });

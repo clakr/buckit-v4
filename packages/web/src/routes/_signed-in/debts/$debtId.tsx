@@ -8,8 +8,13 @@ import { debtEntriesOf, debtQuery } from "@/lib/queries";
 import { settingsQuery } from "@/lib/settings";
 
 export const Route = createFileRoute("/_signed-in/debts/$debtId")({
-  loader: ({ context: { queryClient }, params: { debtId } }) =>
-    Promise.all([queryClient.fetchQuery(debtQuery(debtId)), queryClient.fetchQuery(settingsQuery)]),
+  loader: async ({ context: { queryClient }, params: { debtId } }) => {
+    const [debt] = await Promise.all([
+      queryClient.fetchQuery(debtQuery(debtId)),
+      queryClient.fetchQuery(settingsQuery),
+    ]);
+    return { crumb: `Debt with ${debt.contact.name}` };
+  },
   component: Debt,
   notFoundComponent: NotFound,
 });

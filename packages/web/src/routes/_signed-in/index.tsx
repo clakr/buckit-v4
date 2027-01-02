@@ -1,11 +1,10 @@
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AccountsTable } from "@/components/accounts-table";
 import { BucketsTable } from "@/components/buckets-table";
 import { DebtsTable } from "@/components/debts-table";
 import { GoalsTable } from "@/components/goals-table";
 import { PlansTable } from "@/components/plans-table";
-import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -14,7 +13,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { signOut } from "@/lib/auth";
 import { money, shownDate } from "@/lib/format";
 import { type Overview as Shown, overviewQuery } from "@/lib/queries";
 
@@ -57,8 +55,6 @@ function Overview() {
         goals={overview.goals}
         userId={user.id}
       />
-      <p>Signed in as {user.email}</p>
-      <SignOut />
     </main>
   );
 }
@@ -151,25 +147,5 @@ function DebtTotals({ debtTotals }: Pick<Shown, "debtTotals">) {
         </TableBody>
       </Table>
     )
-  );
-}
-
-function SignOut() {
-  const { queryClient } = Route.useRouteContext();
-  const navigate = Route.useNavigate();
-  const signingOut = useMutation({
-    mutationFn: signOut,
-    onSuccess: async () => {
-      await navigate({ to: "/sign-in" });
-      queryClient.clear();
-    },
-  });
-  return (
-    <>
-      <Button disabled={signingOut.isPending} onClick={() => signingOut.mutate()}>
-        Sign out
-      </Button>
-      {signingOut.isError && <p role="alert">You are still signed in. Try again.</p>}
-    </>
   );
 }

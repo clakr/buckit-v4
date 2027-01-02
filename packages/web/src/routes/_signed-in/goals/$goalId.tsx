@@ -7,11 +7,13 @@ import { money, shownDate } from "@/lib/format";
 import { accountsQuery, goalQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/_signed-in/goals/$goalId")({
-  loader: ({ context: { queryClient }, params: { goalId } }) =>
-    Promise.all([
+  loader: async ({ context: { queryClient }, params: { goalId } }) => {
+    const [goal] = await Promise.all([
       queryClient.fetchQuery(goalQuery(goalId)),
       queryClient.fetchQuery(accountsQuery({})),
-    ]),
+    ]);
+    return { crumb: goal.name };
+  },
   component: Goal,
   notFoundComponent: NotFound,
 });

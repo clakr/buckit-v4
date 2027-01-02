@@ -1,4 +1,7 @@
-import { createFileRoute, Link, linkOptions, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { AppSidebar } from "@/components/app-sidebar";
+import { SiteHeader } from "@/components/site-header";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import { sessionQuery } from "@/lib/auth";
 
 export const Route = createFileRoute("/_signed-in")({
@@ -10,32 +13,22 @@ export const Route = createFileRoute("/_signed-in")({
   component: SignedIn,
 });
 
-const pages = [
-  { name: "Overview", link: linkOptions({ to: "/" }) },
-  { name: "Accounts", link: linkOptions({ to: "/accounts" }) },
-  { name: "Buckets", link: linkOptions({ to: "/buckets" }) },
-  { name: "Goals", link: linkOptions({ to: "/goals" }) },
-  { name: "Debts", link: linkOptions({ to: "/debts" }) },
-  { name: "Distributions", link: linkOptions({ to: "/distributions" }) },
-  { name: "Activity log", link: linkOptions({ to: "/activity" }) },
-  { name: "Settings", link: linkOptions({ to: "/settings" }) },
-  { name: "Invitations", link: linkOptions({ to: "/invitations" }) },
-  { name: "Connected agents", link: linkOptions({ to: "/agents" }) },
-];
-
 function SignedIn() {
+  const { user } = Route.useRouteContext();
   return (
-    <>
-      <nav>
-        <ul>
-          {pages.map(({ name, link }) => (
-            <li key={name}>
-              <Link {...link}>{name}</Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <Outlet />
-    </>
+    <div className="[--header-height:calc(--spacing(14))]">
+      <SidebarProvider
+        className="flex flex-col"
+        defaultOpen={!document.cookie.includes("sidebar_state=false")}
+      >
+        <SiteHeader />
+        <div className="flex flex-1">
+          <AppSidebar user={user} />
+          <div className="flex min-w-0 flex-1 flex-col gap-4 p-4">
+            <Outlet />
+          </div>
+        </div>
+      </SidebarProvider>
+    </div>
   );
 }
