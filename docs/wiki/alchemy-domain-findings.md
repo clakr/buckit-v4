@@ -231,3 +231,8 @@ Found on 2027-01-02 while building *Share accounts, buckets and goals*, on 2.0.0
 - A middleware can read aggregates and provide what it found to a command of an aggregate, which can't read others itself. It reads just before the write and not with it, so a change at that very moment is missed.
 - Right after a new view is deployed, it is empty until its history is worked out. On the local server, a read in the first half second showed the user's own goal as private.
 - Leaving a bucket that was used in accounts isn't recognised when the same request is sent again: it answers that the bucket wasn't found. `SPEC.md` has the details.
+
+## From testing random sequences
+
+- A middleware's `payload` is `{ input, commandId?, consistency? }`, not the command's own fields. `PurposeAccess` read the fields from the top, never found a bucket, and let everyone use everything set aside. Stories provide what a middleware provides, so none of them runs it: test a middleware through `clientInProcess`.
+- Even after a command sent with strong consistency, a list read from a projection can miss it. Pass the command's commits as `atLeast`.

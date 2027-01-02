@@ -152,7 +152,7 @@
 ## Technical choices
 
 - Domain model: Alchemy Domain (`@alchemy.run/domain`), hosted on Cloudflare.
-- Automated tests are domain stories. Rules therefore live in the domain model. Sign-in, the MCP layer and hosting stay thin and are checked by hand.
+- Automated tests are domain stories, plus one test of random sequences: two people do random things with shared accounts and buckets, and plain sums written apart from the model have to agree after every step. It leaves out debts, goals, and joining or leaving. Rules therefore live in the domain model. Sign-in, the MCP layer and hosting stay thin and are checked by hand.
 - `pnpm test` runs the stories.
 - A pre-commit hook runs `pnpm check` and `pnpm test`. `pnpm install` sets it up. There is no CI.
 - Record IDs are UUIDs made by the sender, so that a retry can send the same one. An entry is the exception: buckit makes its ID from the ID of its account or debt and the entry's place there, and the request ID covers retries.

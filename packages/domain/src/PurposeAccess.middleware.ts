@@ -18,8 +18,10 @@ export class PurposeAccess extends RpcMiddleware.Service<
 
 const Names = Schema.Struct(purposeFields);
 /** Money for a debt names it with the account it goes through. */
-const named = Schema.decodeUnknownOption(
-  Schema.Struct({ ...purposeFields, account: Schema.optionalKey(Names) }),
+const requested = Schema.decodeUnknownOption(
+  Schema.Struct({
+    input: Schema.Struct({ ...purposeFields, account: Schema.optionalKey(Names) }),
+  }),
 );
 
 export const PurposeAccessLive = Layer.effect(
@@ -29,8 +31,9 @@ export const PurposeAccessLive = Layer.effect(
     const goals = yield* Goal;
     return Effect.fn(function* (effect, { payload }) {
       const userId = yield* CurrentUser;
-      const input = Option.getOrElse(named(payload), () => ({}) as const);
-      const { bucketId, goalId } = { ...input, ...("account" in input ? input.account : {}) };
+      const request = Option.getOrUndefined(requested(payload));
+      if (request === undefined) return yield* Effect.provideService(effect, CanUsePurpose, false);
+      const { bucketId, goalId } = { ...request.input, ...request.input.account };
       const states = [
         ...(bucketId === undefined ? [] : [yield* buckets.get(bucketId)]),
         ...(goalId === undefined ? [] : [yield* goals.get(goalId)]),
