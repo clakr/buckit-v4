@@ -9,21 +9,22 @@ import {
 } from "@/components/ui/table";
 import { accountColumns } from "@/lib/accounts";
 
-/** The accounts page's search, filters and table, before its accounts are there. */
+/** The accounts page's tabs, search, filters and table, before its accounts are there. */
 export function AccountsLoading() {
-  const columns = Object.entries(accountColumns);
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-2">
-        <Skeleton className="h-8 w-full sm:w-64" />
-        {["currency", "state", "sharing"].map((filter) => (
-          <Skeleton key={filter} className="h-8 w-24" />
-        ))}
+      <div className="flex gap-2">
+        <Skeleton className="h-8 w-20" />
+        <Skeleton className="h-8 w-20" />
+      </div>
+      <div className="flex gap-2">
+        <Skeleton className="h-8 flex-1 sm:max-w-64" />
+        <Skeleton className="h-8 w-24" />
       </div>
       <Table>
         <TableHeader>
           <TableRow>
-            {columns.map(([id, name]) => (
+            {Object.entries(accountColumns).map(([id, name]) => (
               <TableHead key={id}>{name}</TableHead>
             ))}
           </TableRow>
@@ -31,11 +32,18 @@ export function AccountsLoading() {
         <TableBody>
           {["a", "b", "c", "d", "e"].map((row) => (
             <TableRow key={row}>
-              {columns.map(([id]) => (
-                <TableCell key={id}>
-                  <Skeleton className="h-4 w-24" />
-                </TableCell>
-              ))}
+              <TableCell>
+                <Skeleton className="h-4 w-28" />
+              </TableCell>
+              <TableCell>
+                <div className="flex items-center gap-2.5">
+                  <Skeleton className="size-8 rounded-full" />
+                  <div className="flex flex-col gap-1">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-4 w-32" />
+                  </div>
+                </div>
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>

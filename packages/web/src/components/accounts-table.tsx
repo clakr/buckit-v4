@@ -7,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { accountColumns, accountState } from "@/lib/accounts";
+import { accountState } from "@/lib/accounts";
 import { money } from "@/lib/format";
 import { peopleNames } from "@/lib/people";
 import type { Account } from "@/lib/queries";
@@ -24,9 +24,11 @@ export function AccountsTable({
     <Table>
       <TableHeader>
         <TableRow>
-          {Object.entries(accountColumns).map(([id, name]) => (
-            <TableHead key={id}>{name}</TableHead>
-          ))}
+          <TableHead>Account</TableHead>
+          <TableHead>Balance</TableHead>
+          <TableHead>Unallocated funds</TableHead>
+          <TableHead>Shared with</TableHead>
+          <TableHead>State</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>

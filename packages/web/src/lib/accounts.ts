@@ -1,13 +1,9 @@
-import type { Account, ListSearch } from "@/lib/queries";
-import { listSearch } from "@/lib/queries";
+import type { Account } from "@/lib/queries";
 
-/** The columns of a list of accounts. Their keys are what the address sorts by. */
+/** The columns of the accounts page. Their keys are what the address sorts by. */
 export const accountColumns = {
   name: "Account",
   balance: "Balance",
-  unallocated: "Unallocated funds",
-  people: "Shared with",
-  state: "State",
 } as const;
 
 export type AccountColumn = keyof typeof accountColumns;
@@ -34,16 +30,25 @@ export const accountStates = (account: Account): ReadonlyArray<AccountState> =>
         ...(account.overEarmarked ? (["overEarmarked"] as const) : []),
       ];
 
+export const isInState = (account: Account, state: AccountState) =>
+  accountStates(account).includes(state);
+
+export const isProblem = (state: AccountState) =>
+  state === "overdrawn" || state === "overEarmarked";
+
+export const hasProblem = (account: Account) => accountStates(account).some(isProblem);
+
 export const accountState = (account: Account) => {
   const [first, ...others] = accountStates(account).map((state) => stateNames[state]);
   return [first, ...others.map((name) => name.toLowerCase())].join(", ");
 };
 
 /** How the accounts page shows its list. What is left out is as the page starts. */
-export interface AccountsSearch extends ListSearch {
+export interface AccountsSearch {
   readonly name?: string;
   readonly currency?: ReadonlyArray<string>;
-  readonly state?: ReadonlyArray<AccountState>;
+  /** The chosen tab. Without one it is the tab of open accounts. */
+  readonly state?: Exclude<AccountState, "open">;
   readonly sharing?: ReadonlyArray<Sharing>;
   readonly sort?: AccountColumn;
   readonly descending?: true;
@@ -63,19 +68,17 @@ const chosen = <Choice>(value: unknown, isChoice: (one: unknown) => one is Choic
   return choices.length === 0 ? undefined : choices;
 };
 
+/** The tab of open accounts is the one the page starts with, so the address doesn't name it. */
+export const tabOf = (value: unknown) =>
+  isKeyOf(stateNames)(value) && value !== "open" ? value : undefined;
+
 /** Leaves out what it doesn't understand, as anyone can type an address. */
 export const accountsSearch = (search: Record<string, unknown>): AccountsSearch => {
-  const { all } = listSearch(search);
-  const isState = isKeyOf(stateNames);
   const page = Number(search["page"]);
   return {
-    all,
     name: isText(search["name"]) ? search["name"] : undefined,
     currency: chosen(search["currency"], isText),
-    state: chosen(
-      search["state"],
-      (one): one is AccountState => isState(one) && (one !== "closed" || all === true),
-    ),
+    state: tabOf(search["state"]),
     sharing: chosen(search["sharing"], isKeyOf(sharingNames)),
     sort: isKeyOf(accountColumns)(search["sort"]) ? search["sort"] : undefined,
     descending: String(search["descending"]) === "true" ? true : undefined,
