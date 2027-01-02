@@ -55,8 +55,12 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
   });
 }
 
+// Production has secrets of its own.
+const secrets = stage === "prod" ? ["--env-file", ".env.prod"] : [];
+
 const deploy = (env: Readonly<Record<string, string>>): string => {
-  const out = execFileSync("pnpm", ["exec", "alchemy", "deploy", "--stage", stage, "--yes"], {
+  const args = ["--stage", stage, "--yes", ...secrets];
+  const out = execFileSync("pnpm", ["exec", "alchemy", "deploy", ...args], {
     encoding: "utf8",
     env: { ...process.env, RESTORE_KEY: "", ...env },
     stdio: ["ignore", "pipe", "inherit"],

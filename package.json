@@ -4,9 +4,11 @@
   "type": "module",
   "scripts": {
     "backup:dev": "node packages/server/scripts/backup.ts dev",
+    "backup:prod": "node packages/server/scripts/backup.ts prod",
     "build": "pnpm --filter @buckit/web build",
     "check": "tsc -b && pnpm lint && oxfmt --check",
     "deploy:dev": "pnpm build && alchemy deploy --stage dev",
+    "deploy:prod": "pnpm build && alchemy deploy --stage prod --env-file .env.prod",
     "dev": "pnpm build && alchemy dev",
     "format": "oxfmt",
     "lint": "oxlint --deny-warnings",
@@ -14,6 +16,7 @@
     "mcp": "node scripts/mcp.ts",
     "prepare": "git config core.hooksPath .githooks || true",
     "restore:dev": "pnpm build && node packages/server/scripts/restore.ts dev",
+    "restore:prod": "pnpm build && node packages/server/scripts/restore.ts prod",
     "test": "pnpm -r test"
   },
   "devDependencies": {

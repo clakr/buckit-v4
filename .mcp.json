@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "buckit": {
+    "buckit-local": {
       "type": "http",
       "url": "http://localhost:1337/mcp"
     }

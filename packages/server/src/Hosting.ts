@@ -11,7 +11,10 @@ import { standInEnv } from "./StandIn.ts";
 export const addressBinding = "ADDRESS";
 
 /** The stages that may be deployed, each at its own address. */
-const domains: Readonly<Record<string, string>> = { dev: "dev.buckit.clakr.dev" };
+const domains: Readonly<Record<string, string>> = {
+  dev: "dev.buckit.clakr.dev",
+  prod: "buckit.clakr.dev",
+};
 
 /**
  * Near Milan, where Cloudflare keeps the databases. One request makes many trips to the stored data, so

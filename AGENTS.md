@@ -21,6 +21,7 @@ Before editing files for a substantial task:
 - Stories in `packages/domain/test` define behaviour. Write or change the story first.
 - Don't write ADRs. A new term goes in `GLOSSARY.md`, a rule in a story, anything else in `SPEC.md`.
 - The dev server holds the user's real data. Test on the local server (`pnpm local start`, `pnpm mcp <tool>`), or on a throwaway one when it has to be deployed, and ask before anything that could lose or change what is recorded on dev.
+- In the agents' settings, `buckit-dev` is the dev server and `buckit-local` is the local server.
 - Run `pnpm format` before you finish. It also sorts imports.
 - Check a change with `pnpm check` and `pnpm test`, which a commit also runs.
 - Type assertions (`as`, `!`) are refused by the linter; `as const` is fine. Narrow the type instead of disabling the rule.
